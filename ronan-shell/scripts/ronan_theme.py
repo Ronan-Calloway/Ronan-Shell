@@ -882,6 +882,9 @@ def apply_css_theme(css, theme=None):
     out = _CSS_TOKEN_RE.sub(_replace, text)
     if t.get("ui_style") == "cyber-hud":
         out = out + "\n" + _render_cyber_hud_gtk_css(t)
+    widgets_cfg = _read_settings_raw().get("widgets", {})
+    if isinstance(widgets_cfg, dict) and widgets_cfg.get("style") == "cloud-glass":
+        out = out + "\n" + _render_sky_glass_widget_css(t)
     return out.encode("utf-8") if is_bytes else out
 
 
@@ -1221,6 +1224,210 @@ progressbar.osd-bar progress {{
   border: 1px solid rgba({aqua}, 0.42);
   border-top: 2px solid rgba({sec}, 0.65);
   border-radius: 6px;
+}}
+"""
+
+
+def _render_sky_glass_widget_css(t):
+    """Soft 'Skybound Glass' desktop-widget overrides (Cloud Glass, translucent) for skybound-duo."""
+    return f"""
+/* === RONAN SHELL SKYBOUND GLASS DESKTOP WIDGETS (Cloud Glass) === */
+.w-glass-card {{
+  background-color: rgba(203, 219, 236, 0.34);
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  border-radius: 18px;
+  padding: 13px 16px;
+  box-shadow: 0 6px 18px rgba(27, 34, 51, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.30);
+}}
+.w-clock-card {{
+  background-color: rgba(203, 219, 236, 0.30);
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  border-radius: 18px;
+  padding: 13px 16px;
+  box-shadow: 0 6px 18px rgba(27, 34, 51, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}}
+.w-time {{
+  color: #1b2233;
+  font-family: "CaskaydiaCove Nerd Font", sans-serif;
+  font-size: 44px;
+  font-weight: 700;
+  letter-spacing: 0;
+}}
+.w-date {{
+  color: #8a5310;
+  font-family: "CaskaydiaCove Nerd Font", sans-serif;
+  font-size: 11px;
+  font-weight: bold;
+  letter-spacing: 0.4px;
+}}
+.w-greet {{
+  color: #174f85;
+  font-family: "CaskaydiaCove Nerd Font", sans-serif;
+  font-size: 12px;
+  font-weight: bold;
+}}
+.w-arch-line {{
+  color: #33415c;
+  font-family: "CaskaydiaCove Nerd Font", sans-serif;
+  font-size: 10.5px;
+  letter-spacing: 0.2px;
+}}
+.w-card-hdr {{
+  color: #1b2233;
+  font-family: "CaskaydiaCove Nerd Font", sans-serif;
+  font-size: 12px;
+  font-weight: bold;
+  letter-spacing: 0.2px;
+  padding-bottom: 2px;
+}}
+.w-sub {{
+  color: #33415c;
+  font-family: "CaskaydiaCove Nerd Font", sans-serif;
+  font-size: 10.5px;
+}}
+.w-val {{
+  color: #1b2233;
+  font-family: "CaskaydiaCove Nerd Font", sans-serif;
+  font-size: 11px;
+  font-weight: bold;
+}}
+.w-cal-dow {{
+  color: #8a5310;
+  font-family: "CaskaydiaCove Nerd Font", sans-serif;
+  font-size: 10px;
+  font-weight: bold;
+}}
+.w-cal-day {{
+  color: #1b2233;
+  font-family: "CaskaydiaCove Nerd Font", sans-serif;
+  font-size: 10.5px;
+  padding: 2px 0;
+}}
+.w-cal-today {{
+  background-color: #3f8fd8;
+  color: #ffffff;
+  border-radius: 99px;
+  font-family: "CaskaydiaCove Nerd Font", sans-serif;
+  font-size: 10.5px;
+  font-weight: bold;
+  padding: 1px 0;
+  margin: 1px 5px;
+}}
+.w-disk-bar trough,
+.w-media-bar trough {{
+  min-height: 6px;
+  border-radius: 99px;
+  background-color: rgba(27, 34, 51, 0.14);
+}}
+.w-disk-bar progress,
+.w-media-bar progress {{
+  min-height: 6px;
+  border-radius: 99px;
+  background-image: linear-gradient(90deg, #3f8fd8, #c9822a);
+}}
+.w-ctr-pill {{
+  background-color: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(27, 34, 51, 0.14);
+  border-radius: 99px;
+  padding: 3px 10px;
+  color: #43506b;
+  font-family: "CaskaydiaCove Nerd Font", sans-serif;
+  font-size: 10px;
+}}
+.w-ctr-pill.up {{
+  border-color: rgba(46, 125, 82, 0.45);
+  background-color: rgba(46, 125, 82, 0.12);
+  color: #2e7d52;
+}}
+.w-track {{
+  color: #1b2233;
+  font-family: "CaskaydiaCove Nerd Font", sans-serif;
+  font-size: 13px;
+  font-weight: bold;
+}}
+.w-artist {{
+  color: #43506b;
+  font-family: "CaskaydiaCove Nerd Font", sans-serif;
+  font-size: 10.5px;
+}}
+.w-media-btn {{
+  background-color: rgba(255, 255, 255, 0.15);
+  border: 1px solid rgba(27, 34, 51, 0.14);
+  border-radius: 99px;
+  color: #1b2233;
+}}
+.w-media-btn:hover {{
+  background-color: rgba(63, 143, 216, 0.18);
+  border-color: rgba(63, 143, 216, 0.55);
+  color: #2f6fae;
+}}
+.w-proc-row {{
+  color: #1b2233;
+  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-size: 10.5px;
+}}
+.w-action-btn {{
+  background-color: rgba(255, 255, 255, 0.15);
+  border: 1px solid rgba(27, 34, 51, 0.14);
+  border-radius: 14px;
+  color: #1b2233;
+}}
+.w-action-btn:hover {{
+  background-color: rgba(63, 143, 216, 0.18);
+  border-color: rgba(63, 143, 216, 0.55);
+  color: #2f6fae;
+}}
+.w-lyrics-box {{
+  border-top: 1px solid rgba(27, 34, 51, 0.12);
+}}
+.w-lyric-dim {{
+  color: rgba(51, 65, 92, 0.72);
+  font-family: "CaskaydiaCove Nerd Font", sans-serif;
+  font-size: 10px;
+}}
+.w-lyric-cur {{
+  color: #c9822a;
+  font-family: "CaskaydiaCove Nerd Font", sans-serif;
+  font-size: 11px;
+  font-weight: bold;
+}}
+.w-lyric-meta {{
+  color: rgba(67, 80, 107, 0.80);
+  font-family: "CaskaydiaCove Nerd Font", sans-serif;
+  font-size: 9px;
+  font-weight: bold;
+}}
+.w-player-pill {{
+  background-color: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(27, 34, 51, 0.14);
+  border-radius: 99px;
+  color: #43506b;
+  font-family: "CaskaydiaCove Nerd Font", sans-serif;
+}}
+.w-player-pill:hover {{
+  background-color: rgba(63, 143, 216, 0.14);
+  color: #1b2233;
+}}
+.w-player-pill.active {{
+  background-color: rgba(63, 143, 216, 0.20);
+  border-color: rgba(63, 143, 216, 0.55);
+  color: #2f6fae;
+}}
+.w-player-pill.pinned {{
+  background-color: rgba(46, 125, 82, 0.16);
+  border-color: rgba(46, 125, 82, 0.45);
+  color: #2e7d52;
+}}
+.w-mini-btn {{
+  background-color: rgba(255, 255, 255, 0.20);
+  border: 1px solid rgba(27, 34, 51, 0.14);
+  border-radius: 99px;
+  color: #43506b;
+}}
+.w-mini-btn:hover {{
+  background-color: rgba(63, 143, 216, 0.18);
+  border-color: rgba(63, 143, 216, 0.55);
+  color: #2f6fae;
 }}
 """
 

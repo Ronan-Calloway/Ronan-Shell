@@ -78,6 +78,7 @@ DEFAULT_SETTINGS = {
     },
     "widgets": {
         "enabled": True,
+        "style": "default",
         "show_clock": True,
         "show_calendar": True,
         "show_storage": True,

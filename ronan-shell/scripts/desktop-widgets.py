@@ -315,15 +315,21 @@ def _hex_to_rgb(hex_color):
 _SCANLINE_PATTERN = None
 _CACHED_THEME = {}
 _CACHED_CYBER = False
+_CACHED_SKY_GLASS = False
 _CACHED_RGB = {}
 
 
 def _refresh_widget_theme_cache():
-    global _CACHED_THEME, _CACHED_CYBER, _CACHED_RGB
+    global _CACHED_THEME, _CACHED_CYBER, _CACHED_SKY_GLASS, _CACHED_RGB
     ronan_theme.invalidate_cache()
     t = ronan_theme.get_theme_fast()
     _CACHED_THEME = t
-    _CACHED_CYBER = t.get("ui_style") == "cyber-hud"
+    try:
+        wstyle = shell_config.load_settings().get("widgets", {}).get("style", "default")
+    except Exception:
+        wstyle = "default"
+    _CACHED_SKY_GLASS = wstyle == "cloud-glass"
+    _CACHED_CYBER = t.get("ui_style") == "cyber-hud" and not _CACHED_SKY_GLASS
     _CACHED_RGB = {
         k: ronan_theme.hex_to_rgb_float(t[k])
         for k in ("aqua", "secondary", "tertiary", "accent", "green", "blue", "red", "text", "subtext_hi", "muted", "bg_deep")
@@ -337,6 +343,10 @@ _refresh_widget_theme_cache()
 
 def _is_cyber_hud():
     return _CACHED_CYBER
+
+
+def _is_sky_glass():
+    return _CACHED_SKY_GLASS
 
 
 def _get_scanline_pattern():
@@ -1314,8 +1324,12 @@ class CircularGauge(Gtk.DrawingArea):
         cx = w / 2.0
         cy = ring_h / 2.0
         radius = min(w, ring_h) / 2.0 - 5.0
-        tr, tg, tb = _CACHED_RGB["text"]
-        sr, sg, sb = _CACHED_RGB["subtext_hi"]
+        if _CACHED_SKY_GLASS:
+            tr, tg, tb = _hex_to_rgb("#1b2233")
+            sr, sg, sb = _hex_to_rgb("#43506b")
+        else:
+            tr, tg, tb = _CACHED_RGB["text"]
+            sr, sg, sb = _CACHED_RGB["subtext_hi"]
 
         if _CACHED_CYBER:
             sr2, sg2, sb2 = _CACHED_RGB["secondary"]
@@ -1367,14 +1381,15 @@ class CircularGauge(Gtk.DrawingArea):
                 cr.arc(cx, cy, radius, start, end)
                 cr.stroke()
 
-        cr.select_font_face("JetBrainsMono Nerd Font", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
-        cr.set_font_size(11.5)
+        font_face = "CaskaydiaCove Nerd Font" if _CACHED_SKY_GLASS else "JetBrainsMono Nerd Font"
+        cr.select_font_face(font_face, cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+        cr.set_font_size(12.5 if _CACHED_SKY_GLASS else 11.5)
         ext = cr.text_extents(self._val_text)
         cr.set_source_rgba(tr, tg, tb, 0.98)
         cr.move_to(cx - ext.width / 2.0 - ext.x_bearing, cy + ext.height / 2.0)
         cr.show_text(self._val_text)
 
-        cr.set_font_size(9.5)
+        cr.set_font_size(10.0 if _CACHED_SKY_GLASS else 9.5)
         ext2 = cr.text_extents(self._label)
         cr.set_source_rgba(sr, sg, sb, 0.88)
         cr.move_to(cx - ext2.width / 2.0 - ext2.x_bearing, h - 2.5)
@@ -1538,14 +1553,22 @@ class AudioVisualizer(Gtk.DrawingArea):
         min_h = 3.5
 
         t = _CACHED_THEME
-        tr, tg, tb = _CACHED_RGB["text"]
+        if _CACHED_SKY_GLASS:
+            tr, tg, tb = _hex_to_rgb("#1b2233")
+        else:
+            tr, tg, tb = _CACHED_RGB["text"]
         gkey = (w, t.get("id"), t.get("accent"))
         if self._grad_key != gkey or self._grad is None:
             grad = cairo.LinearGradient(0, 0, w, 0)
-            grad.add_color_stop_rgba(0.0, *_CACHED_RGB["aqua"], 0.95)
-            grad.add_color_stop_rgba(0.35, *_CACHED_RGB["tertiary"], 0.95)
-            grad.add_color_stop_rgba(0.70, *_CACHED_RGB["accent"], 0.95)
-            grad.add_color_stop_rgba(1.0, *_CACHED_RGB["secondary"], 0.95)
+            if _CACHED_SKY_GLASS:
+                grad.add_color_stop_rgba(0.0, *_CACHED_RGB["blue"], 0.95)
+                grad.add_color_stop_rgba(0.55, *_CACHED_RGB["accent"], 0.95)
+                grad.add_color_stop_rgba(1.0, *_CACHED_RGB["secondary"], 0.95)
+            else:
+                grad.add_color_stop_rgba(0.0, *_CACHED_RGB["aqua"], 0.95)
+                grad.add_color_stop_rgba(0.35, *_CACHED_RGB["tertiary"], 0.95)
+                grad.add_color_stop_rgba(0.70, *_CACHED_RGB["accent"], 0.95)
+                grad.add_color_stop_rgba(1.0, *_CACHED_RGB["secondary"], 0.95)
             self._grad = grad
             self._grad_key = gkey
         grad = self._grad
@@ -1631,13 +1654,17 @@ class SparklineGraph(Gtk.DrawingArea):
         if w < 10 or h < 10:
             return False
 
-        tr, tg, tb = _CACHED_RGB["text"]
+        sky = _CACHED_SKY_GLASS
+        if sky:
+            tr, tg, tb = _hex_to_rgb("#1b2233")
+        else:
+            tr, tg, tb = _CACHED_RGB["text"]
         cyber = _CACHED_CYBER
 
         # Subtle grid lines
         cr.set_line_width(1.0)
-        cr.set_source_rgba(tr, tg, tb, 0.08)
-        for frac in (0.25, 0.5, 0.75):
+        cr.set_source_rgba(tr, tg, tb, 0.06 if sky else 0.08)
+        for frac in ((0.5,) if sky else (0.25, 0.5, 0.75)):
             y = h * frac
             cr.move_to(0, y)
             cr.line_to(w, y)
@@ -1668,7 +1695,13 @@ class SparklineGraph(Gtk.DrawingArea):
                 cr.line_to(x, y)
             cr.line_to(w, h)
             cr.close_path()
-            cr.set_source_rgba(r, g, b, fill_alpha)
+            if sky:
+                fg = cairo.LinearGradient(0, 0, 0, h)
+                fg.add_color_stop_rgba(0.0, r, g, b, fill_alpha * 1.6)
+                fg.add_color_stop_rgba(1.0, r, g, b, 0.0)
+                cr.set_source(fg)
+            else:
+                cr.set_source_rgba(r, g, b, fill_alpha)
             cr.fill()
 
             # Stroke curve
@@ -1697,18 +1730,40 @@ class SparklineGraph(Gtk.DrawingArea):
                 cr.set_source_rgba(sr2, sg2, sb2, 0.98)
                 cr.arc(tx, last_y, 1.8, 0, 2 * math.pi)
                 cr.fill()
+            elif sky:
+                tx = min(last_x, w - 3.5)
+                cr.set_source_rgba(r, g, b, 0.22)
+                cr.arc(tx, last_y, 4.5, 0, 2 * math.pi)
+                cr.fill()
+                cr.set_source_rgba(r, g, b, 0.98)
+                cr.arc(tx, last_y, 2.2, 0, 2 * math.pi)
+                cr.fill()
 
-        draw_series(self._ram_hist, _CACHED_RGB["accent"], 0.10)
-        draw_series(self._cpu_hist, _CACHED_RGB["aqua"], 0.22)
+        if sky:
+            draw_series(self._ram_hist, _hex_to_rgb("#c9822a"), 0.12)
+            draw_series(self._cpu_hist, _hex_to_rgb("#3f8fd8"), 0.18)
+        else:
+            draw_series(self._ram_hist, _CACHED_RGB["accent"], 0.10)
+            draw_series(self._cpu_hist, _CACHED_RGB["aqua"], 0.22)
 
         # Mini legend top-left
-        cr.select_font_face("JetBrainsMono Nerd Font", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
-        cr.set_font_size(9.0)
-        cr.set_source_rgba(*_CACHED_RGB["aqua"], 0.90)
+        cr.select_font_face(
+            "CaskaydiaCove Nerd Font" if sky else "JetBrainsMono Nerd Font",
+            cairo.FONT_SLANT_NORMAL,
+            cairo.FONT_WEIGHT_BOLD,
+        )
+        cr.set_font_size(9.5 if sky else 9.0)
+        if sky:
+            cr.set_source_rgba(*_hex_to_rgb("#3f8fd8"), 0.95)
+        else:
+            cr.set_source_rgba(*_CACHED_RGB["aqua"], 0.90)
         cr.move_to(4, 11)
         cr.show_text("CPU")
-        cr.set_source_rgba(*_CACHED_RGB["accent"], 0.90)
-        cr.move_to(30, 11)
+        if sky:
+            cr.set_source_rgba(*_hex_to_rgb("#c9822a"), 0.95)
+        else:
+            cr.set_source_rgba(*_CACHED_RGB["accent"], 0.90)
+        cr.move_to(34 if sky else 30, 11)
         cr.show_text("RAM")
         return False
 
@@ -2712,13 +2767,20 @@ class LeftDesktopWidgets(Gtk.Window):
             self.cal_hdr.set_text(f"CAL.00 // {mon}")
             self.net_hdr.set_text("NET.02 // UPLINK")
             self.ctr_hdr.set_text("CTR.03 // NODES")
+        elif _is_sky_glass():
+            self.cal_hdr.set_text(f"{calendar.month_name[lt.tm_mon]} {lt.tm_year}")
+            self.net_hdr.set_text("Storage & Network")
+            self.ctr_hdr.set_text("Containers")
         else:
             self.cal_hdr.set_text(mon)
             self.net_hdr.set_text("STORAGE & NETWORK")
             self.ctr_hdr.set_text("CONTAINERS")
 
     def _rebuild_calendar(self, year, month, today):
-        mon = f"{calendar.month_name[month].upper()} {year}"
+        if _is_sky_glass():
+            mon = f"{calendar.month_name[month]} {year}"
+        else:
+            mon = f"{calendar.month_name[month].upper()} {year}"
         self.cal_hdr.set_text(f"CAL.00 // {mon}" if _is_cyber_hud() else mon)
         for c in self.cal_grid.get_children():
             self.cal_grid.remove(c)
@@ -2741,7 +2803,10 @@ class LeftDesktopWidgets(Gtk.Window):
             return True
         lt = time.localtime()
         self.time_lbl.set_text(time.strftime("%H:%M", lt))
-        self.date_lbl.set_text(time.strftime("%a · %d %b %Y", lt).upper())
+        if _is_sky_glass():
+            self.date_lbl.set_text(time.strftime("%a · %d %b %Y", lt))
+        else:
+            self.date_lbl.set_text(time.strftime("%a · %d %b %Y", lt).upper())
         hr = lt.tm_hour
         if 5 <= hr < 12:
             g = "Good Morning, Ronan"
@@ -2910,10 +2975,16 @@ class RightDesktopWidgets(Gtk.Window):
         rings = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
         rings.set_homogeneous(True)
         t = _refresh_widget_theme_cache()
-        self.g_cpu = CircularGauge("CPU", t["aqua"])
-        self.g_gpu = CircularGauge("GPU", t["secondary"])
-        self.g_ram = CircularGauge("RAM", t["accent"])
-        self.g_bat = CircularGauge("BAT", t["green"])
+        if _is_sky_glass():
+            self.g_cpu = CircularGauge("CPU", "#3f8fd8")
+            self.g_gpu = CircularGauge("GPU", "#c9822a")
+            self.g_ram = CircularGauge("RAM", "#c94b52")
+            self.g_bat = CircularGauge("BAT", "#2e7d52")
+        else:
+            self.g_cpu = CircularGauge("CPU", t["aqua"])
+            self.g_gpu = CircularGauge("GPU", t["secondary"])
+            self.g_ram = CircularGauge("RAM", t["accent"])
+            self.g_bat = CircularGauge("BAT", t["green"])
         for g in (self.g_cpu, self.g_gpu, self.g_ram, self.g_bat):
             rings.pack_start(g, True, True, 0)
         self.sys_card.pack_start(rings, False, False, 0)
@@ -3146,16 +3217,25 @@ class RightDesktopWidgets(Gtk.Window):
             dot = "●" if self._pulse_on else "○"
             self.sys_hdr.set_text(f"SYS.01 // TELEMETRY {dot}")
             self.proc_hdr.set_text("PROC.04 // TASKS")
+        elif _is_sky_glass():
+            self.sys_hdr.set_text("System")
+            self.proc_hdr.set_text("Processes")
         else:
             self.sys_hdr.set_text("SYSTEM MONITOR")
             self.proc_hdr.set_text("TOP PROCESSES")
 
     def refresh_theme(self):
         t = _refresh_widget_theme_cache()
-        self.g_cpu.set_color_hex(t["aqua"])
-        self.g_gpu.set_color_hex(t["secondary"])
-        self.g_ram.set_color_hex(t["accent"])
-        self.g_bat.set_color_hex(t["green"])
+        if _is_sky_glass():
+            self.g_cpu.set_color_hex("#3f8fd8")
+            self.g_gpu.set_color_hex("#c9822a")
+            self.g_ram.set_color_hex("#c94b52")
+            self.g_bat.set_color_hex("#2e7d52")
+        else:
+            self.g_cpu.set_color_hex(t["aqua"])
+            self.g_gpu.set_color_hex(t["secondary"])
+            self.g_ram.set_color_hex(t["accent"])
+            self.g_bat.set_color_hex(t["green"])
         self.apply_config()
         self.spark.queue_draw()
         self.jarvis_sys.queue_draw()
@@ -3355,7 +3435,13 @@ class RightDesktopWidgets(Gtk.Window):
             def _apply():
                 if not self._alive:
                     return False
-                self.proc_lbl.set_text(text)
+                if _is_sky_glass() and parsed:
+                    rows = []
+                    for name, cpu_f, mem_f in parsed[:4]:
+                        rows.append(f"{name[:12]:<12} {cpu_f:>5.1f}%  {mem_f:>4.1f}% mem")
+                    self.proc_lbl.set_text("\n".join(rows))
+                else:
+                    self.proc_lbl.set_text(text)
                 self.jarvis_proc.set_procs(parsed)
                 return False
             GLib.idle_add(_apply)
@@ -3565,7 +3651,7 @@ class RightDesktopWidgets(Gtk.Window):
     def _set_art(self, path):
         if not self._alive:
             return False
-        pix = ronan_common.rounded_pixbuf(path, 50, 50, radius=12)
+        pix = ronan_common.rounded_pixbuf(path, 50, 50, radius=14 if _is_sky_glass() else 12)
         if pix is None:
             return False
         for c in self.art_box.get_children():

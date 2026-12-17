@@ -1555,6 +1555,19 @@ class RonanSettingsApp(Gtk.Window):
             "Enable Desktop Widgets",
             self._make_switch(w["enabled"], lambda v: self._set_widget("enabled", v)),
             "Transparent dashboard pinned directly above wallpaper",
+        )
+        self._add_row(
+            c0,
+            "Widget Style",
+            self._make_segmented(
+                (
+                    ("default", "Theme Default"),
+                    ("cloud-glass", "Cloud Glass"),
+                ),
+                w.get("style", "default"),
+                self._set_widget_style,
+            ),
+            "Theme Default follows each theme's HUD style · Cloud Glass uses soft translucent cards",
             last=True,
         )
         vbox.pack_start(w0, False, False, 0)
@@ -1601,6 +1614,13 @@ class RonanSettingsApp(Gtk.Window):
         self._save()
         shell_config.apply_widgets_settings(self.cfg)
         self._flash_status("Widgets updated")
+
+    def _set_widget_style(self, val):
+        self.cfg["widgets"]["style"] = val
+        self._save()
+        if not ronan_common.send_daemon_cmd("reload-theme"):
+            shell_config.apply_widgets_settings(self.cfg)
+        self._flash_status("Widget style: Cloud Glass" if val == "cloud-glass" else "Widget style: Theme Default")
 
     # ---------- Page 5: Appearance ----------
     def _build_appearance_page(self):
