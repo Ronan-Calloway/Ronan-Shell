@@ -1,0 +1,7 @@
+show=drun
+allow_images=true
+width=720
+lines=8
+term=kitty
+prompt=Launch
+key_exit=Escape

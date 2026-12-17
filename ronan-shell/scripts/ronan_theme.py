@@ -1,0 +1,2868 @@
+#!/usr/bin/python3
+"""Centralized Theme Engine for Ronan Shell (Waybar, GTK, Cairo, Niri, Wofi, Mako, Kitty, Hyprlock, Starship, Fastfetch)."""
+import copy
+import glob
+import json
+import os
+import re
+import shutil
+import signal
+import subprocess
+import time
+
+import ronan_common
+
+THEMES_DIR = os.path.join(ronan_common.CONFIG_DIR, "themes")
+SETTINGS_FILE = os.path.join(ronan_common.CONFIG_DIR, "shell-settings.json")
+ACTIVE_THEME_CACHE = os.path.join(ronan_common.CACHE_DIR, "active-theme.json")
+
+THEME_ORDER = [
+    "moonlit-pack",
+    "rune-dragon",
+    "gruvbox-bar",
+    "crimson-fang",
+    "bloodmoon-drake",
+    "sunlit-glade",
+    "amber-studio",
+    "skybound-duo",
+    "catppuccin-mocha",
+]
+
+BUILTIN_THEMES = {
+    "moonlit-pack": {
+        "id": "moonlit-pack",
+        "name": "Moonlit Pack",
+        "ui_style": "cyber-hud",
+        "description": "Lunar Tactical Cyber-HUD · cobalt & moonlight glow (4K)",
+        "wallpaper": os.path.expanduser("~/Pictures/moonlit-pack-4k.png"),
+        "bg_deep": "#090e1a",
+        "bg_surface": "#0d1524",
+        "bg_card": "#121d30",
+        "bg_card_alt": "#18253d",
+        "bg_hover": "#213354",
+        "bg_muted": "#31466d",
+        "text": "#e6eef8",
+        "text_bright": "#f5e6d8",
+        "subtext_hi": "#c5d4e8",
+        "subtext": "#9bb0cc",
+        "muted": "#7c92b3",
+        "dim": "#627899",
+        "accent": "#00e5ff",
+        "accent_name": "Cyber Cyan",
+        "accent_dark": "#0099cc",
+        "secondary": "#f5e6d8",
+        "tertiary": "#6cb6ff",
+        "aqua": "#00f0ff",
+        "green": "#6ee0a8",
+        "blue": "#60a5fa",
+        "red": "#ff4d6d",
+        "niri_grad_from": "#00f0ff",
+        "niri_grad_to": "#0088cc",
+        "niri_inactive": "#004c5c88",
+        "preview_colors": ["#051118", "#00e5ff", "#00f0ff", "#f5e6d8", "#ff4d6d"],
+        "accent_presets": [
+            ("Cyber Cyan", "#00e5ff"),
+            ("Electric Aqua", "#00f0ff"),
+            ("Lunar Ivory", "#f5e6d8"),
+            ("Cobalt", "#3898ff"),
+            ("Aurora", "#6ee0a8"),
+            ("Crimson", "#ff4d6d"),
+        ],
+        "kitty": {
+            "label": "Moonlit Pack (Cyber-HUD Edition)",
+            "opacity": "0.86",
+            "foreground": "#e6eef8",
+            "background": "#051118",
+            "selection_foreground": "#051118",
+            "selection_background": "#00e5ff",
+            "cursor": "#00f0ff",
+            "cursor_text_color": "#051118",
+            "url_color": "#00f0ff",
+            "active_border_color": "#00f0ff",
+            "inactive_border_color": "#004c5c",
+            "bell_border_color": "#f5e6d8",
+            "active_tab_foreground": "#051118",
+            "active_tab_background": "#00e5ff",
+            "inactive_tab_foreground": "#8ae8f2",
+            "inactive_tab_background": "#081c26",
+            "tab_bar_background": "#040d14",
+            "palette": [
+                "#0b1c26", "#f26d85", "#6ee0a8", "#f0d8c8",
+                "#3898ff", "#9d8cff", "#00e5ff", "#c5d4e8",
+                "#244757", "#ff859d", "#87ebb9", "#f5e6d8",
+                "#6cb6ff", "#b8a9ff", "#00f0ff", "#e6eef8",
+            ],
+        },
+    },
+    "rune-dragon": {
+        "id": "rune-dragon",
+        "name": "Rune Dragon",
+        "ui_style": "cyber-hud",
+        "description": "Eclipse Tactical Cyber-HUD · obsidian slate & flame rune",
+        "wallpaper": os.path.expanduser("~/Pictures/Wallpapers/08-rune-dragon.png"),
+        "bg_deep": "#0a0f18",
+        "bg_surface": "#0e1522",
+        "bg_card": "#141d2d",
+        "bg_card_alt": "#1a2538",
+        "bg_hover": "#233149",
+        "bg_muted": "#364866",
+        "text": "#e8eef7",
+        "text_bright": "#fff0de",
+        "subtext_hi": "#c8d4e5",
+        "subtext": "#9eacc2",
+        "muted": "#7d8ca6",
+        "dim": "#61708a",
+        "accent": "#ff7a29",
+        "accent_name": "Flame Rune",
+        "accent_dark": "#d9540f",
+        "secondary": "#ffd7a8",
+        "tertiary": "#7ea6db",
+        "aqua": "#ff9e44",
+        "green": "#6ee0a8",
+        "blue": "#7ea6db",
+        "red": "#ff5252",
+        "niri_grad_from": "#ff7a29",
+        "niri_grad_to": "#ffd7a8",
+        "niri_inactive": "#2a364c88",
+        "preview_colors": ["#0a0f18", "#ff7a29", "#ff9e44", "#ffd7a8", "#7ea6db"],
+        "accent_presets": [
+            ("Flame Rune", "#ff7a29"),
+            ("Eclipse Gold", "#ffd7a8"),
+            ("Solar Amber", "#ff9e44"),
+            ("Moonlit Steel", "#7ea6db"),
+            ("Ochre Glow", "#d7854b"),
+            ("Crimson Ember", "#ff5252"),
+        ],
+        "kitty": {
+            "label": "Rune Dragon (Obsidian Cyber-HUD Edition)",
+            "opacity": "0.86",
+            "foreground": "#e8eef7",
+            "background": "#090e16",
+            "selection_foreground": "#090e16",
+            "selection_background": "#ff7a29",
+            "cursor": "#ff9e44",
+            "cursor_text_color": "#090e16",
+            "url_color": "#ffd7a8",
+            "active_border_color": "#ff7a29",
+            "inactive_border_color": "#2a364c",
+            "bell_border_color": "#ffd7a8",
+            "active_tab_foreground": "#090e16",
+            "active_tab_background": "#ff7a29",
+            "inactive_tab_foreground": "#c8d4e5",
+            "inactive_tab_background": "#0e1522",
+            "tab_bar_background": "#070b12",
+            "palette": [
+                "#141d2d", "#ff5252", "#6ee0a8", "#ffd7a8",
+                "#7ea6db", "#b388ff", "#ff9e44", "#c8d4e5",
+                "#364866", "#ff7676", "#87ebb9", "#fff0de",
+                "#9bc0ee", "#cbb0ff", "#ffb366", "#e8eef7",
+            ],
+        },
+    },
+    "gruvbox-bar": {
+        "id": "gruvbox-bar",
+        "name": "Gruvbox Amber",
+        "description": "Warm tavern amber & soft dark earth",
+        "wallpaper": os.path.expanduser("~/Pictures/wintom-bar-16x10.png"),
+        "bg_deep": "#1d2021",
+        "bg_surface": "#202324",
+        "bg_card": "#282828",
+        "bg_card_alt": "#3c3836",
+        "bg_hover": "#504945",
+        "bg_muted": "#665c54",
+        "text": "#ebdbb2",
+        "text_bright": "#fbf1c7",
+        "subtext_hi": "#d5c4a1",
+        "subtext": "#bdae93",
+        "muted": "#a89984",
+        "dim": "#928374",
+        "accent": "#fe8019",
+        "accent_name": "Orange",
+        "accent_dark": "#d65d0e",
+        "secondary": "#fabd2f",
+        "tertiary": "#d79921",
+        "aqua": "#8ec07c",
+        "green": "#b8bb26",
+        "blue": "#83a598",
+        "red": "#fb4934",
+        "niri_grad_from": "#fe8019",
+        "niri_grad_to": "#fabd2f",
+        "niri_inactive": "#50494588",
+        "preview_colors": ["#282828", "#fe8019", "#fabd2f", "#8ec07c", "#fb4934"],
+        "accent_presets": [
+            ("Orange", "#fe8019"),
+            ("Yellow", "#fabd2f"),
+            ("Aqua", "#8ec07c"),
+            ("Blue", "#83a598"),
+            ("Green", "#b8bb26"),
+            ("Red", "#fb4934"),
+        ],
+        "kitty": {
+            "label": "Kitty Gruvbox Material Dark (Soft Ricing)",
+            "opacity": "0.84",
+            "foreground": "#ddc7a1",
+            "background": "#282828",
+            "selection_foreground": "#282828",
+            "selection_background": "#d8a657",
+            "cursor": "#ddc7a1",
+            "cursor_text_color": "#282828",
+            "url_color": "#d8a657",
+            "active_border_color": "#e78a4e",
+            "inactive_border_color": "#5a524c",
+            "bell_border_color": "#d8a657",
+            "active_tab_foreground": "#1d2021",
+            "active_tab_background": "#d8a657",
+            "inactive_tab_foreground": "#d4be98",
+            "inactive_tab_background": "#202324",
+            "tab_bar_background": "#1d2021",
+            "palette": [
+                "#32302f", "#ea6962", "#a9b665", "#d8a657",
+                "#7daea3", "#d3869b", "#89b482", "#d4be98",
+                "#7c6f64", "#ea6962", "#a9b665", "#d8a657",
+                "#7daea3", "#d3869b", "#89b482", "#ddc7a1",
+            ],
+        },
+    },
+    "catppuccin-mocha": {
+        "id": "catppuccin-mocha",
+        "name": "Catppuccin Mocha",
+        "description": "Soothing pastel mauve & deep espresso",
+        "wallpaper": "",
+        "bg_deep": "#11111b",
+        "bg_surface": "#181825",
+        "bg_card": "#1e1e2e",
+        "bg_card_alt": "#313244",
+        "bg_hover": "#45475a",
+        "bg_muted": "#585b70",
+        "text": "#cdd6f4",
+        "text_bright": "#f5e0dc",
+        "subtext_hi": "#bac2de",
+        "subtext": "#a6adc8",
+        "muted": "#9399b2",
+        "dim": "#7f849c",
+        "accent": "#cba6f7",
+        "accent_name": "Mauve",
+        "accent_dark": "#b48ead",
+        "secondary": "#f5c2e7",
+        "tertiary": "#b4befe",
+        "aqua": "#89dceb",
+        "green": "#a6e3a1",
+        "blue": "#89b4fa",
+        "red": "#f38ba8",
+        "niri_grad_from": "#cba6f7",
+        "niri_grad_to": "#89dceb",
+        "niri_inactive": "#45475a88",
+        "preview_colors": ["#1e1e2e", "#cba6f7", "#89dceb", "#f5c2e7", "#a6e3a1"],
+        "accent_presets": [
+            ("Mauve", "#cba6f7"),
+            ("Pink", "#f5c2e7"),
+            ("Sky", "#89dceb"),
+            ("Blue", "#89b4fa"),
+            ("Green", "#a6e3a1"),
+            ("Red", "#f38ba8"),
+        ],
+        "kitty": {
+            "label": "Kitty Catppuccin Mocha (Translucent)",
+            "opacity": "0.68",
+            "foreground": "#cdd6f4",
+            "background": "#1e1e2e",
+            "selection_foreground": "#1e1e2e",
+            "selection_background": "#f5e0dc",
+            "cursor": "#f5e0dc",
+            "cursor_text_color": "#1e1e2e",
+            "url_color": "#f5e0dc",
+            "active_border_color": "#b4befe",
+            "inactive_border_color": "#6c7086",
+            "bell_border_color": "#f9e2af",
+            "active_tab_foreground": "#11111b",
+            "active_tab_background": "#cba6f7",
+            "inactive_tab_foreground": "#cdd6f4",
+            "inactive_tab_background": "#181825",
+            "tab_bar_background": "#11111b",
+            "palette": [
+                "#45475a", "#f38ba8", "#a6e3a1", "#f9e2af",
+                "#89b4fa", "#f5c2e7", "#94e2d5", "#bac2de",
+                "#585b70", "#f38ba8", "#a6e3a1", "#f9e2af",
+                "#89b4fa", "#f5c2e7", "#94e2d5", "#a6adc8",
+            ],
+        },
+    },
+    "crimson-fang": {
+        "id": "crimson-fang",
+        "name": "Crimson Fang",
+        "description": "Noir charcoal shadow, slate beam & crimson eye",
+        "wallpaper": os.path.expanduser("~/Pictures/Wallpapers/03-crimson-fang.png"),
+        "bg_deep": "#0c0e10",
+        "bg_surface": "#121518",
+        "bg_card": "#191d22",
+        "bg_card_alt": "#22272e",
+        "bg_hover": "#2d343d",
+        "bg_muted": "#424c57",
+        "text": "#e6eaee",
+        "text_bright": "#f5f7fa",
+        "subtext_hi": "#c6cfd6",
+        "subtext": "#9ea9b3",
+        "muted": "#7d8994",
+        "dim": "#626e78",
+        "accent": "#ef3b4a",
+        "accent_name": "Crimson",
+        "accent_dark": "#c92836",
+        "secondary": "#88b8c4",
+        "tertiary": "#c94c5a",
+        "aqua": "#62b6cb",
+        "green": "#7ca8a0",
+        "blue": "#7ba3c4",
+        "red": "#ff4d5a",
+        "niri_grad_from": "#ef3b4a",
+        "niri_grad_to": "#88b8c4",
+        "niri_inactive": "#2d343d99",
+        "preview_colors": ["#121518", "#ef3b4a", "#88b8c4", "#62b6cb", "#c94c5a"],
+        "accent_presets": [
+            ("Crimson", "#ef3b4a"),
+            ("Slate Ice", "#88b8c4"),
+            ("Teal Beam", "#62b6cb"),
+            ("Rose Splatter", "#c94c5a"),
+            ("Scarlet", "#ff4d5a"),
+            ("Steel Blue", "#7ba3c4"),
+        ],
+        "kitty": {
+            "label": "Crimson Fang (Noir Charcoal & Scarlet)",
+            "opacity": "0.84",
+            "foreground": "#e6eaee",
+            "background": "#121518",
+            "selection_foreground": "#0c0e10",
+            "selection_background": "#ef3b4a",
+            "cursor": "#ef3b4a",
+            "cursor_text_color": "#0c0e10",
+            "url_color": "#88b8c4",
+            "active_border_color": "#ef3b4a",
+            "inactive_border_color": "#424c57",
+            "bell_border_color": "#88b8c4",
+            "active_tab_foreground": "#0c0e10",
+            "active_tab_background": "#ef3b4a",
+            "inactive_tab_foreground": "#c6cfd6",
+            "inactive_tab_background": "#121518",
+            "tab_bar_background": "#0c0e10",
+            "palette": [
+                "#191d22", "#ef3b4a", "#7ca8a0", "#d9a97c",
+                "#7ba3c4", "#c94c5a", "#62b6cb", "#c6cfd6",
+                "#424c57", "#ff5c6a", "#92bdb5", "#ebbf94",
+                "#94bad9", "#de6674", "#88b8c4", "#f5f7fa",
+            ],
+        },
+    },
+    "bloodmoon-drake": {
+        "id": "bloodmoon-drake",
+        "name": "Bloodmoon Drake",
+        "description": "Eclipse plum night, crimson moon & cyan wings",
+        "wallpaper": os.path.expanduser("~/Pictures/Wallpapers/04-bloodmoon-drake.png"),
+        "bg_deep": "#110c14",
+        "bg_surface": "#18111d",
+        "bg_card": "#221728",
+        "bg_card_alt": "#2f1f38",
+        "bg_hover": "#412b4d",
+        "bg_muted": "#593e69",
+        "text": "#f4e6f2",
+        "text_bright": "#fff5ec",
+        "subtext_hi": "#d9c2d9",
+        "subtext": "#b89bb8",
+        "muted": "#947696",
+        "dim": "#755978",
+        "accent": "#ff4778",
+        "accent_name": "Bloodmoon",
+        "accent_dark": "#d42654",
+        "secondary": "#4ce0d2",
+        "tertiary": "#ffb84d",
+        "aqua": "#4ce0d2",
+        "green": "#6ad4b8",
+        "blue": "#9b8cff",
+        "red": "#ff5468",
+        "niri_grad_from": "#ff4778",
+        "niri_grad_to": "#4ce0d2",
+        "niri_inactive": "#412b4d99",
+        "preview_colors": ["#18111d", "#ff4778", "#4ce0d2", "#ffb84d", "#6ad4b8"],
+        "accent_presets": [
+            ("Bloodmoon", "#ff4778"),
+            ("Wing Cyan", "#4ce0d2"),
+            ("Solar Horn", "#ffb84d"),
+            ("Nebula Violet", "#9b8cff"),
+            ("Crimson", "#ff5468"),
+            ("Teal Mist", "#6ad4b8"),
+        ],
+        "kitty": {
+            "label": "Bloodmoon Drake (Eclipse Plum & Wing Cyan)",
+            "opacity": "0.84",
+            "foreground": "#f4e6f2",
+            "background": "#160f1b",
+            "selection_foreground": "#110c14",
+            "selection_background": "#ff4778",
+            "cursor": "#4ce0d2",
+            "cursor_text_color": "#110c14",
+            "url_color": "#4ce0d2",
+            "active_border_color": "#ff4778",
+            "inactive_border_color": "#593e69",
+            "bell_border_color": "#ffb84d",
+            "active_tab_foreground": "#110c14",
+            "active_tab_background": "#ff4778",
+            "inactive_tab_foreground": "#d9c2d9",
+            "inactive_tab_background": "#18111d",
+            "tab_bar_background": "#110c14",
+            "palette": [
+                "#221728", "#ff5468", "#6ad4b8", "#ffb84d",
+                "#9b8cff", "#ff4778", "#4ce0d2", "#d9c2d9",
+                "#593e69", "#ff7585", "#86e6cc", "#ffd07a",
+                "#b5a8ff", "#ff6e95", "#76ece0", "#fff5ec",
+            ],
+        },
+    },
+    "sunlit-glade": {
+        "id": "sunlit-glade",
+        "name": "Sunlit Glade",
+        "description": "Misty pine-teal forest & sunlit chartreuse canopy",
+        "wallpaper": os.path.expanduser("~/Pictures/Wallpapers/05-sunlit-glade.png"),
+        "bg_deep": "#10191e",
+        "bg_surface": "#152128",
+        "bg_card": "#1c2c34",
+        "bg_card_alt": "#253942",
+        "bg_hover": "#314b56",
+        "bg_muted": "#456370",
+        "text": "#e8f3ec",
+        "text_bright": "#f4fbe4",
+        "subtext_hi": "#c6ded2",
+        "subtext": "#9bbab0",
+        "muted": "#789990",
+        "dim": "#5e7d76",
+        "accent": "#b8e868",
+        "accent_name": "Sunleaf",
+        "accent_dark": "#8fc244",
+        "secondary": "#6ec6d4",
+        "tertiary": "#e6b55c",
+        "aqua": "#62d0be",
+        "green": "#9fe070",
+        "blue": "#6cb0d4",
+        "red": "#ef767a",
+        "niri_grad_from": "#b8e868",
+        "niri_grad_to": "#6ec6d4",
+        "niri_inactive": "#314b5699",
+        "preview_colors": ["#152128", "#b8e868", "#6ec6d4", "#e6b55c", "#62d0be"],
+        "accent_presets": [
+            ("Sunleaf", "#b8e868"),
+            ("Forest Mist", "#6ec6d4"),
+            ("Glade Mint", "#62d0be"),
+            ("Meadow", "#9fe070"),
+            ("Ear Amber", "#e6b55c"),
+            ("Stream Blue", "#6cb0d4"),
+        ],
+        "kitty": {
+            "label": "Sunlit Glade (Pine Teal & Sunleaf)",
+            "opacity": "0.84",
+            "foreground": "#e8f3ec",
+            "background": "#131e24",
+            "selection_foreground": "#10191e",
+            "selection_background": "#b8e868",
+            "cursor": "#b8e868",
+            "cursor_text_color": "#10191e",
+            "url_color": "#6ec6d4",
+            "active_border_color": "#b8e868",
+            "inactive_border_color": "#456370",
+            "bell_border_color": "#e6b55c",
+            "active_tab_foreground": "#10191e",
+            "active_tab_background": "#b8e868",
+            "inactive_tab_foreground": "#c6ded2",
+            "inactive_tab_background": "#152128",
+            "tab_bar_background": "#10191e",
+            "palette": [
+                "#1c2c34", "#ef767a", "#9fe070", "#e6b55c",
+                "#6cb0d4", "#c59be6", "#62d0be", "#c6ded2",
+                "#456370", "#f59396", "#b8e868", "#f2cb7e",
+                "#88c7e6", "#d6b5f0", "#7ee3d2", "#f4fbe4",
+            ],
+        },
+    },
+    "amber-studio": {
+        "id": "amber-studio",
+        "name": "Amber Studio",
+        "description": "Studio marigold gold, royal indigo & auburn",
+        "wallpaper": os.path.expanduser("~/Pictures/Wallpapers/06-amber-studio.png"),
+        "bg_deep": "#111422",
+        "bg_surface": "#171b2e",
+        "bg_card": "#1f243b",
+        "bg_card_alt": "#29304d",
+        "bg_hover": "#374066",
+        "bg_muted": "#4d5885",
+        "text": "#eef0f9",
+        "text_bright": "#fff8e8",
+        "subtext_hi": "#cbd1e8",
+        "subtext": "#a1aac9",
+        "muted": "#7d88ab",
+        "dim": "#626c8c",
+        "accent": "#ffb830",
+        "accent_name": "Marigold",
+        "accent_dark": "#d99316",
+        "secondary": "#5c85ff",
+        "tertiary": "#e08262",
+        "aqua": "#5cc8d4",
+        "green": "#74cf8e",
+        "blue": "#6e94ff",
+        "red": "#f06575",
+        "niri_grad_from": "#ffb830",
+        "niri_grad_to": "#5c85ff",
+        "niri_inactive": "#37406699",
+        "preview_colors": ["#171b2e", "#ffb830", "#5c85ff", "#e08262", "#74cf8e"],
+        "accent_presets": [
+            ("Marigold", "#ffb830"),
+            ("Hoodie Blue", "#5c85ff"),
+            ("Auburn", "#e08262"),
+            ("Royal Sky", "#6e94ff"),
+            ("Teal Ink", "#5cc8d4"),
+            ("Emerald", "#74cf8e"),
+        ],
+        "kitty": {
+            "label": "Amber Studio (Marigold & Royal Indigo)",
+            "opacity": "0.84",
+            "foreground": "#eef0f9",
+            "background": "#15192b",
+            "selection_foreground": "#111422",
+            "selection_background": "#ffb830",
+            "cursor": "#ffb830",
+            "cursor_text_color": "#111422",
+            "url_color": "#5c85ff",
+            "active_border_color": "#ffb830",
+            "inactive_border_color": "#4d5885",
+            "bell_border_color": "#e08262",
+            "active_tab_foreground": "#111422",
+            "active_tab_background": "#ffb830",
+            "inactive_tab_foreground": "#cbd1e8",
+            "inactive_tab_background": "#171b2e",
+            "tab_bar_background": "#111422",
+            "palette": [
+                "#1f243b", "#f06575", "#74cf8e", "#ffb830",
+                "#5c85ff", "#b08cff", "#5cc8d4", "#cbd1e8",
+                "#4d5885", "#f58592", "#91dba6", "#ffcc66",
+                "#7da0ff", "#c4a8ff", "#7fd7e0", "#fff8e8",
+            ],
+        },
+    },
+    "skybound-duo": {
+        "id": "skybound-duo",
+        "name": "Skybound Duo",
+        "ui_style": "cyber-hud",
+        "description": "Cerulean sky wings, canyon flame & crimson cloak",
+        "wallpaper": os.path.expanduser("~/Pictures/Wallpapers/07-skybound-duo.png"),
+        "bg_deep": "#111520",
+        "bg_surface": "#171d2b",
+        "bg_card": "#1f2738",
+        "bg_card_alt": "#2a344a",
+        "bg_hover": "#384561",
+        "bg_muted": "#4f5f82",
+        "text": "#ebf1f8",
+        "text_bright": "#fff6ed",
+        "subtext_hi": "#cad6e8",
+        "subtext": "#9eb0cc",
+        "muted": "#7c8fab",
+        "dim": "#60718c",
+        "accent": "#4ca6ff",
+        "accent_name": "Skywing",
+        "accent_dark": "#2680db",
+        "secondary": "#f2a649",
+        "tertiary": "#e85d63",
+        "aqua": "#5ad4c8",
+        "green": "#75d98e",
+        "blue": "#6fb8ff",
+        "red": "#f05a65",
+        "niri_grad_from": "#4ca6ff",
+        "niri_grad_to": "#f2a649",
+        "niri_inactive": "#38456199",
+        "preview_colors": ["#171d2b", "#4ca6ff", "#f2a649", "#e85d63", "#75d98e"],
+        "accent_presets": [
+            ("Skywing", "#4ca6ff"),
+            ("Wing Gold", "#f2a649"),
+            ("Cloak Red", "#e85d63"),
+            ("Aero Cyan", "#5ad4c8"),
+            ("Slime Green", "#75d98e"),
+            ("Cerulean", "#6fb8ff"),
+        ],
+        "kitty": {
+            "label": "Skybound Duo (Cerulean Wings & Canyon Flame)",
+            "opacity": "0.84",
+            "foreground": "#ebf1f8",
+            "background": "#151b29",
+            "selection_foreground": "#111520",
+            "selection_background": "#4ca6ff",
+            "cursor": "#f2a649",
+            "cursor_text_color": "#111520",
+            "url_color": "#5ad4c8",
+            "active_border_color": "#4ca6ff",
+            "inactive_border_color": "#4f5f82",
+            "bell_border_color": "#f2a649",
+            "active_tab_foreground": "#111520",
+            "active_tab_background": "#4ca6ff",
+            "inactive_tab_foreground": "#cad6e8",
+            "inactive_tab_background": "#171d2b",
+            "tab_bar_background": "#111520",
+            "palette": [
+                "#1f2738", "#e85d63", "#75d98e", "#f2a649",
+                "#4ca6ff", "#a98cff", "#5ad4c8", "#cad6e8",
+                "#4f5f82", "#f2797e", "#91e3a5", "#f7bd72",
+                "#6fb8ff", "#bea8ff", "#7be0d6", "#fff6ed",
+            ],
+        },
+    },
+}
+
+_HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
+def hex_to_rgb_tuple(hx):
+    h = hx.lstrip("#")
+    return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+
+
+def hex_to_rgb_float(hx):
+    r, g, b = hex_to_rgb_tuple(hx)
+    return r / 255.0, g / 255.0, b / 255.0
+
+
+def hex_to_rgb_css(hx):
+    r, g, b = hex_to_rgb_tuple(hx)
+    return f"{r}, {g}, {b}"
+
+
+def _atomic_write(path, content):
+    real = os.path.realpath(os.path.expanduser(path))
+    parent = os.path.dirname(real)
+    os.makedirs(parent, exist_ok=True)
+    tmp = real + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        fh.write(content)
+    os.replace(tmp, real)
+
+
+_SETTINGS_CACHE = (0.0, None, {})  # (last_stat_ts, mtime_ns, data)
+_THEME_CACHE = (0.0, None, None, None)  # (last_stat_ts, settings_mtime_ns, active_cache_mtime_ns, dict)
+_ALL_THEMES_CACHE = None
+
+
+def invalidate_cache():
+    """Clear in-memory settings and active theme caches after theme/settings mutations."""
+    global _SETTINGS_CACHE, _THEME_CACHE, _ALL_THEMES_CACHE
+    _SETTINGS_CACHE = (0.0, None, {})
+    _THEME_CACHE = (0.0, None, None, None)
+    _ALL_THEMES_CACHE = None
+
+
+def _file_mtime_ns(path):
+    try:
+        return os.stat(path).st_mtime_ns
+    except OSError:
+        return None
+
+
+def _read_settings_raw():
+    global _SETTINGS_CACHE
+    now = time.monotonic()
+    last_ts, cached_mtime, cached_data = _SETTINGS_CACHE
+    if now - last_ts < 0.5 and cached_mtime is not None:
+        return cached_data
+
+    mtime = _file_mtime_ns(SETTINGS_FILE)
+    if mtime is not None and mtime == cached_mtime:
+        _SETTINGS_CACHE = (now, mtime, cached_data)
+        return cached_data
+
+    if mtime is not None:
+        try:
+            with open(SETTINGS_FILE, "r", encoding="utf-8") as fh:
+                data = json.load(fh)
+            if isinstance(data, dict):
+                _SETTINGS_CACHE = (now, mtime, data)
+                return data
+        except (OSError, json.JSONDecodeError):
+            pass
+    _SETTINGS_CACHE = (now, mtime, {})
+    return {}
+
+
+def _merge_theme(base, override):
+    out = copy.deepcopy(base)
+    if not isinstance(override, dict):
+        return out
+    for k, v in override.items():
+        if isinstance(v, dict) and isinstance(out.get(k), dict):
+            out[k] = _merge_theme(out[k], v)
+        else:
+            out[k] = v
+    return out
+
+
+def _load_all_themes_map():
+    themes = {k: copy.deepcopy(v) for k, v in BUILTIN_THEMES.items()}
+    if os.path.isdir(THEMES_DIR):
+        for path in sorted(glob.glob(os.path.join(THEMES_DIR, "*.json"))):
+            try:
+                with open(path, "r", encoding="utf-8") as fh:
+                    raw = json.load(fh)
+                if not isinstance(raw, dict):
+                    continue
+                tid = str(raw.get("id") or os.path.splitext(os.path.basename(path))[0]).strip()
+                if not tid:
+                    continue
+                base = themes.get(tid, BUILTIN_THEMES["gruvbox-bar"])
+                merged = _merge_theme(base, raw)
+                merged["id"] = tid
+                if not merged.get("name"):
+                    merged["name"] = tid.replace("-", " ").title()
+                themes[tid] = merged
+            except (OSError, json.JSONDecodeError):
+                continue
+    return themes
+
+
+def list_themes():
+    themes_map = _load_all_themes_map()
+    ordered = []
+    seen = set()
+    for tid in THEME_ORDER:
+        if tid in themes_map:
+            ordered.append(themes_map[tid])
+            seen.add(tid)
+    for tid in sorted(themes_map.keys()):
+        if tid not in seen:
+            ordered.append(themes_map[tid])
+    return ordered
+
+
+def get_active_theme_id():
+    app = _read_settings_raw().get("appearance", {})
+    tid = app.get("theme", "gruvbox-bar")
+    themes_map = _load_all_themes_map()
+    return tid if tid in themes_map else "gruvbox-bar"
+
+
+def _load_active_theme_cached():
+    global _THEME_CACHE
+    now = time.monotonic()
+    last_ts, cached_s_mtime, cached_a_mtime, cached_theme = _THEME_CACHE
+    if cached_theme is not None and (now - last_ts) < 0.5:
+        return cached_theme
+
+    s_mtime = _file_mtime_ns(SETTINGS_FILE)
+    a_mtime = _file_mtime_ns(ACTIVE_THEME_CACHE)
+    if (
+        cached_theme is not None
+        and s_mtime == cached_s_mtime
+        and a_mtime == cached_a_mtime
+    ):
+        _THEME_CACHE = (now, s_mtime, a_mtime, cached_theme)
+        return cached_theme
+
+    app = _read_settings_raw().get("appearance", {})
+    target_id = app.get("theme", "gruvbox-bar")
+    theme = None
+    if a_mtime is not None:
+        try:
+            with open(ACTIVE_THEME_CACHE, "r", encoding="utf-8") as fh:
+                cached = json.load(fh)
+            if isinstance(cached, dict) and cached.get("id") == target_id:
+                theme = cached
+        except (OSError, json.JSONDecodeError):
+            pass
+    if theme is None:
+        themes_map = _load_all_themes_map()
+        theme = copy.deepcopy(themes_map.get(target_id, themes_map["gruvbox-bar"]))
+    custom_accent = app.get("accent", "")
+    if isinstance(custom_accent, str) and _HEX_RE.match(custom_accent):
+        theme = dict(theme)
+        theme["accent"] = custom_accent
+        if app.get("accent_name"):
+            theme["accent_name"] = app["accent_name"]
+    _THEME_CACHE = (now, s_mtime, a_mtime, theme)
+    return theme
+
+
+def get_theme_fast():
+    """Return read-only mtime-cached active theme dict with zero disk I/O within 0.5s window."""
+    return _load_active_theme_cached()
+
+
+def get_theme(theme_id=None):
+    if theme_id is None:
+        return dict(_load_active_theme_cached())
+
+    themes_map = _load_all_themes_map()
+    return copy.deepcopy(themes_map.get(theme_id, themes_map["gruvbox-bar"]))
+
+
+def get_accent_presets(theme_id=None):
+    theme = get_theme(theme_id)
+    presets = theme.get("accent_presets") or BUILTIN_THEMES["gruvbox-bar"]["accent_presets"]
+    return [(str(name), str(hx)) for name, hx in presets]
+
+
+_CSS_TOKEN_RE = re.compile(
+    r"#[0-9a-fA-F]{6}\b"
+    r"|rgba\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*,",
+    re.IGNORECASE,
+)
+
+
+def apply_css_theme(css, theme=None):
+    """Map canonical Gruvbox hex & rgba tokens in GTK CSS to the active theme in a single pass."""
+    is_bytes = isinstance(css, (bytes, bytearray))
+    text = css.decode("utf-8") if is_bytes else str(css)
+    t = theme or get_theme()
+
+    hex_map = {
+        "#fe8019": t["accent"],
+        "#d65d0e": t["accent_dark"],
+        "#fabd2f": t["secondary"],
+        "#d8a657": t["secondary"],
+        "#d79921": t["tertiary"],
+        "#8ec07c": t["aqua"],
+        "#89b482": t["aqua"],
+        "#b8bb26": t["green"],
+        "#a9b665": t["green"],
+        "#83a598": t["blue"],
+        "#7ebae4": t["blue"],
+        "#7daea3": t["blue"],
+        "#fb4934": t["red"],
+        "#ea6962": t["red"],
+        "#ebdbb2": t["text"],
+        "#ddc7a1": t["text"],
+        "#e6edf3": t["text"],
+        "#fbf1c7": t["text_bright"],
+        "#d5c4a1": t["subtext_hi"],
+        "#bdae93": t["subtext"],
+        "#a89984": t["muted"],
+        "#928374": t["dim"],
+        "#7c6f64": t["dim"],
+        "#665c54": t["bg_muted"],
+        "#504945": t["bg_hover"],
+        "#3c3836": t["bg_card_alt"],
+        "#32302f": t["bg_card_alt"],
+        "#282828": t["bg_card"],
+        "#1c1e2b": t["bg_card"],
+        "#1c1e29": t["bg_card"],
+        "#202324": t["bg_surface"],
+        "#1d2021": t["bg_deep"],
+        "#111218": t["bg_deep"],
+    }
+
+    rgba_map = {
+        (254, 128, 25): hex_to_rgb_css(t["accent"]),
+        (203, 166, 247): hex_to_rgb_css(t["accent"]),
+        (250, 189, 47): hex_to_rgb_css(t["secondary"]),
+        (215, 153, 33): hex_to_rgb_css(t["tertiary"]),
+        (142, 192, 124): hex_to_rgb_css(t["aqua"]),
+        (184, 187, 38): hex_to_rgb_css(t["green"]),
+        (131, 165, 152): hex_to_rgb_css(t["blue"]),
+        (126, 186, 228): hex_to_rgb_css(t["blue"]),
+        (251, 73, 52): hex_to_rgb_css(t["red"]),
+        (235, 219, 178): hex_to_rgb_css(t["text"]),
+        (189, 174, 147): hex_to_rgb_css(t["subtext"]),
+        (102, 92, 84): hex_to_rgb_css(t["bg_muted"]),
+        (80, 73, 69): hex_to_rgb_css(t["bg_hover"]),
+        (60, 56, 54): hex_to_rgb_css(t["bg_card_alt"]),
+        (40, 40, 40): hex_to_rgb_css(t["bg_card"]),
+        (32, 35, 36): hex_to_rgb_css(t["bg_surface"]),
+        (29, 32, 33): hex_to_rgb_css(t["bg_deep"]),
+        (20, 22, 23): hex_to_rgb_css(t["bg_deep"]),
+        (21, 22, 30): hex_to_rgb_css(t["bg_deep"]),
+    }
+
+    def _replace(match):
+        tok = match.group(0)
+        if tok.startswith("#"):
+            return hex_map.get(tok.lower(), tok)
+        nums = tuple(int(x) for x in re.findall(r"\d{1,3}", tok)[:3])
+        if nums in rgba_map:
+            return f"rgba({rgba_map[nums]},"
+        return tok
+
+    out = _CSS_TOKEN_RE.sub(_replace, text)
+    if t.get("ui_style") == "cyber-hud":
+        out = out + "\n" + _render_cyber_hud_gtk_css(t)
+    return out.encode("utf-8") if is_bytes else out
+
+
+def _render_cyber_hud_gtk_css(t):
+    """Bespoke Lunar Tactical Cyber-HUD overrides applied strictly to cyber-hud themes."""
+    deep = hex_to_rgb_css(t["bg_deep"])
+    acc = hex_to_rgb_css(t["accent"])
+    aqua = hex_to_rgb_css(t["aqua"])
+    sec = hex_to_rgb_css(t["secondary"])
+    red = hex_to_rgb_css(t["red"])
+    return f"""
+/* === RONAN SHELL LUNAR CYBER-HUD OVERLAY (moonlit-pack only) === */
+.w-glass-card {{
+  background-color: rgba({deep}, 0.56);
+  border: 1px solid rgba({aqua}, 0.24);
+  border-radius: 4px;
+  box-shadow: inset 0 1px 0 rgba({sec}, 0.14), inset 0 -1px 0 rgba({acc}, 0.12);
+}}
+.w-clock-card {{
+  background-color: rgba({deep}, 0.50);
+  border: 1px solid rgba({aqua}, 0.28);
+  border-top: 2px solid rgba({sec}, 0.55);
+  border-radius: 4px;
+  box-shadow: inset 0 1px 0 rgba({aqua}, 0.18);
+}}
+.w-time {{
+  color: {t["secondary"]};
+  letter-spacing: 2px;
+}}
+.w-date {{
+  color: {t["aqua"]};
+  letter-spacing: 1.4px;
+}}
+.w-greet {{
+  color: {t["text"]};
+}}
+.w-arch-line {{
+  color: {t["accent"]};
+  letter-spacing: 0.6px;
+}}
+.w-card-hdr {{
+  color: {t["aqua"]};
+  letter-spacing: 1.5px;
+  border-bottom: 1px solid rgba({aqua}, 0.18);
+  padding-bottom: 4px;
+}}
+.w-cal-today {{
+  background-color: {t["secondary"]};
+  color: {t["bg_deep"]};
+  border-radius: 3px;
+}}
+.w-disk-bar trough,
+.w-media-bar trough {{
+  border-radius: 2px;
+  background-color: rgba({aqua}, 0.12);
+}}
+.w-disk-bar progress,
+.w-media-bar progress {{
+  border-radius: 2px;
+  background-image: linear-gradient(90deg, {t["aqua"]}, {t["accent"]}, {t["secondary"]});
+}}
+.w-ctr-chip,
+.w-player-pill,
+.w-media-btn,
+.w-mini-btn,
+.w-action-btn {{
+  border-radius: 3px;
+  border-color: rgba({aqua}, 0.22);
+}}
+.w-ctr-chip:hover,
+.w-player-pill:hover,
+.w-media-btn:hover,
+.w-mini-btn:hover,
+.w-action-btn:hover {{
+  border-color: rgba({sec}, 0.65);
+  background-color: rgba({acc}, 0.22);
+}}
+.w-player-pill.active {{
+  border-color: rgba({sec}, 0.70);
+  color: {t["secondary"]};
+  background-color: rgba({acc}, 0.22);
+}}
+.w-cyber-media {{
+  background-color: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 12px 15px;
+  box-shadow: none;
+}}
+.w-cyber-actions-bare {{
+  background-color: transparent;
+  border: none;
+  border-bottom: 1.5px solid rgba({aqua}, 0.55);
+  border-radius: 0;
+  padding: 2px 4px 7px 4px;
+  box-shadow: none;
+}}
+.w-cyber-actions-bare .w-action-btn {{
+  background-color: rgba({deep}, 0.62);
+  border: 1px solid rgba({aqua}, 0.42);
+  border-top: 1.5px solid rgba({sec}, 0.60);
+  border-radius: 2px 9px 2px 9px;
+  color: {t["aqua"]};
+  padding: 5px 6px;
+}}
+.w-cyber-actions-bare .w-action-btn:hover {{
+  background-color: rgba({acc}, 0.28);
+  border-color: {t["secondary"]};
+  color: {t["secondary"]};
+}}
+
+/* Floating Cyber Deck Dock */
+.dock-container {{
+  background-color: rgba({deep}, 0.74);
+  border: 1px solid rgba({aqua}, 0.30);
+  border-top: 1.5px solid rgba({sec}, 0.45);
+  border-radius: 6px;
+  box-shadow: inset 0 1px 0 rgba({aqua}, 0.24), inset 0 -1px 0 rgba({acc}, 0.18);
+}}
+.dock-item {{
+  border-radius: 4px;
+}}
+.dock-item:hover {{
+  background-color: rgba({acc}, 0.18);
+  border-color: rgba({aqua}, 0.60);
+}}
+.dock-dot {{
+  min-width: 10px;
+  min-height: 2.5px;
+  border-radius: 1px;
+}}
+.dock-dot.running {{
+  background-color: rgba({aqua}, 0.75);
+}}
+.dock-dot.focused {{
+  min-width: 22px;
+  background-color: {t["secondary"]};
+}}
+.android-nav-btn {{
+  border-radius: 4px;
+}}
+
+/* Tactical Popups, Quick Settings, Notifications, OSD & Edge Drawer */
+.center-popup,
+.qs-popup,
+.wifi-popup,
+.bt-popup {{
+  background-color: rgba({deep}, 0.84);
+  border: 1px solid rgba({aqua}, 0.32);
+  border-top: 2px solid rgba({sec}, 0.55);
+  border-radius: 6px;
+  box-shadow: inset 0 1px 0 rgba({aqua}, 0.18);
+}}
+window#ronan-launcher .launcher-top-card,
+window#ronan-launcher .launcher-col,
+window#ronan-launcher .launcher-search-card,
+window#kali-launcher .launcher-top-card,
+window#kali-launcher .launcher-col,
+window#kali-launcher .launcher-search-card {{
+  background-color: rgba({deep}, 0.90);
+  border: 1px solid rgba({aqua}, 0.34);
+  border-top: 2px solid rgba({sec}, 0.55);
+  border-radius: 6px;
+  box-shadow: none;
+}}
+window#ronan-db-launcher .launcher-panel,
+window#ronan-bsd-launcher .launcher-panel,
+window#ronan-nix-launcher .nix-panel {{
+  background-color: rgba({deep}, 0.90);
+  border: 1px solid rgba({aqua}, 0.34);
+  border-top: 2px solid rgba({sec}, 0.55);
+  border-radius: 6px;
+  box-shadow: none;
+}}
+window#ronan-db-launcher .launcher-col,
+window#ronan-bsd-launcher .launcher-col {{
+  background-color: transparent;
+  border: none;
+  border-right: 1px solid rgba({aqua}, 0.16);
+  border-radius: 0;
+  box-shadow: none;
+}}
+.launcher-row,
+.launcher-heading,
+.nix-row,
+.nix-title,
+.kali-title {{
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+}}
+.center-card,
+.cal-card,
+.lyrics-card,
+.cal-notice,
+.cal-hol-row,
+.qs-profile-card,
+.qs-sliders-card,
+.media-mini-card,
+.mixer-card,
+.notif-card,
+.qs-tile,
+.mode-card,
+.pad-status {{
+  border-radius: 4px;
+  border-color: rgba({aqua}, 0.20);
+}}
+.qs-tile:hover,
+.media-btn:hover,
+.nav-arrow:hover,
+.cal-nav-btn:hover,
+.cal-hol-row:hover {{
+  border-color: rgba({sec}, 0.62);
+}}
+.cal-day {{
+  border-radius: 3px;
+}}
+.cal-day.today {{
+  background-color: {t["secondary"]};
+  color: {t["bg_deep"]};
+  border-color: {t["secondary"]};
+}}
+.nav-arrow,
+.nav-pill,
+.today-btn,
+.media-btn,
+.qs-pill-btn,
+.circle-btn,
+.media-mini-btn {{
+  border-radius: 4px;
+}}
+.nav-pill.active {{
+  background-color: rgba({acc}, 0.24);
+  border-color: rgba({sec}, 0.55);
+  color: {t["secondary"]};
+}}
+scale.android-slider trough,
+scale.android-slider highlight {{
+  border-radius: 3px;
+}}
+scale.android-slider slider {{
+  border-radius: 3px;
+}}
+.osd-pill {{
+  background-color: rgba({deep}, 0.88);
+  border: 1px solid rgba({aqua}, 0.42);
+  border-top: 1.5px solid rgba({sec}, 0.62);
+  border-radius: 5px;
+}}
+progressbar.osd-bar trough,
+progressbar.osd-bar progress {{
+  border-radius: 2px;
+}}
+.notif-toast {{
+  background-color: rgba({deep}, 0.88);
+  border: 1px solid rgba({aqua}, 0.30);
+  border-left: 3px solid {t["aqua"]};
+  border-radius: 5px;
+}}
+.notif-toast.critical {{
+  border-left-color: {t["red"]};
+  border-color: rgba({red}, 0.45);
+}}
+.edge-panel {{
+  background-color: rgba({deep}, 0.88);
+  border: 1px solid rgba({aqua}, 0.36);
+  border-radius: 6px 0 0 6px;
+}}
+.edge-handle-pill {{
+  background-color: rgba({aqua}, 0.42);
+  border-color: rgba({sec}, 0.45);
+  border-radius: 2px;
+}}
+
+/* Tactical App Grid / Launchpad */
+.launchpad-bg {{
+  background-color: rgba({deep}, 0.86);
+  border-top: 2px solid rgba({aqua}, 0.55);
+  border-bottom: 1px solid rgba({aqua}, 0.35);
+}}
+.lp-title {{
+  color: {t["secondary"]};
+  letter-spacing: 1.5px;
+}}
+.lp-search {{
+  background-color: rgba({deep}, 0.72);
+  border: 1px solid rgba({aqua}, 0.34);
+  border-radius: 4px;
+  caret-color: {t["secondary"]};
+}}
+.lp-search:focus {{
+  border-color: {t["secondary"]};
+  background-color: rgba({deep}, 0.90);
+}}
+.lp-action-btn {{
+  background-color: rgba({deep}, 0.62);
+  border: 1px solid rgba({aqua}, 0.28);
+  border-radius: 4px;
+}}
+.lp-action-btn:hover {{
+  border-color: {t["secondary"]};
+  background-color: rgba({acc}, 0.24);
+}}
+.cat-pill {{
+  background-color: rgba({deep}, 0.50);
+  border: 1px solid rgba({aqua}, 0.20);
+  border-radius: 3px;
+}}
+.cat-pill:hover {{
+  border-color: rgba({aqua}, 0.55);
+  background-color: rgba({acc}, 0.16);
+}}
+.cat-pill.active {{
+  background-color: {t["secondary"]};
+  border-color: {t["secondary"]};
+  color: {t["bg_deep"]};
+}}
+.grid-tile {{
+  border-radius: 5px;
+  border: 1px solid transparent;
+  transition: background-color 60ms linear, border-color 60ms linear;
+}}
+.grid-tile:hover,
+.grid-tile:focus {{
+  background-color: rgba({acc}, 0.16);
+  border-color: rgba({aqua}, 0.55);
+}}
+.folder-box {{
+  background-color: rgba({deep}, 0.72);
+  border: 1px solid rgba({aqua}, 0.30);
+  border-radius: 5px;
+}}
+.folder-box.category-folder {{
+  border-color: rgba({sec}, 0.38);
+}}
+.folder-modal,
+.prompt-card {{
+  background-color: rgba({deep}, 0.94);
+  border: 1px solid rgba({aqua}, 0.42);
+  border-top: 2px solid rgba({sec}, 0.65);
+  border-radius: 6px;
+}}
+"""
+
+
+def render_waybar_css(theme, bar_pos="top", bar_opacity=0.78, plugin_bar_modules=None):
+    """Render complete Waybar style.css using the active theme palette."""
+    t = theme or get_theme()
+    pos = bar_pos if bar_pos in ("top", "bottom", "left", "right") else "top"
+    vertical = pos in ("left", "right")
+    alpha = max(0.35, min(0.98, float(bar_opacity)))
+    border_prop = {
+        "top": "border-bottom",
+        "bottom": "border-top",
+        "left": "border-right",
+        "right": "border-left",
+    }[pos]
+    inset_shadow = {
+        "top": "inset 0 -1px 0 rgba(255, 255, 255, 0.06)",
+        "bottom": "inset 0 1px 0 rgba(255, 255, 255, 0.06)",
+        "left": "inset -1px 0 0 rgba(255, 255, 255, 0.06)",
+        "right": "inset 1px 0 0 rgba(255, 255, 255, 0.06)",
+    }[pos]
+
+    surf_rgb = hex_to_rgb_css(t["bg_surface"])
+    card_rgb = hex_to_rgb_css(t["bg_card"])
+    alt_rgb = hex_to_rgb_css(t["bg_card_alt"])
+    muted_rgb = hex_to_rgb_css(t["bg_muted"])
+    text_rgb = hex_to_rgb_css(t["text"])
+    acc_rgb = hex_to_rgb_css(t["accent"])
+    aqua_rgb = hex_to_rgb_css(t["aqua"])
+    blue_rgb = hex_to_rgb_css(t["blue"])
+    red_rgb = hex_to_rgb_css(t["red"])
+    avatar_path = os.path.expanduser("~/.cache/ronan-shell/avatar-circle.png")
+
+    base_font = "10.5px" if vertical else "11.5px"
+    mod_min_w = ""
+    mod_pad = "4px 0" if vertical else "0 6px"
+    mod_margin = "1px 3px" if vertical else "3px 1px"
+    pill_pad = "7px 0" if vertical else "0 8px"
+    sysmon_pad = "8px 0" if vertical else "0 10px"
+    sysmon_font = "10.5px" if vertical else "11.5px"
+    hermes_pad = "8px 0" if vertical else "0 10px"
+    hermes_font = "10.5px" if vertical else "11.5px"
+    launcher_font = "10.5px" if vertical else "11.5px"
+    ws_margin = "2px 2px" if vertical else "3px 2px"
+    ws_pad = "2px 1px" if vertical else "0 2px"
+    ws_radius = "99px"
+    ws_min_w = ""
+    ws_btn_w = "0"
+    ws_btn_h = "18px"
+    ws_btn_pad = "1px 5px" if vertical else "0 5px"
+    ws_btn_margin = "1.5px 1px" if vertical else "2px 1.5px"
+    ws_btn_radius = "99px"
+    clock_pad = "6px 0" if vertical else "0 8px"
+    clock_font = "10.5px" if vertical else "11.5px"
+    bat_pad = "5px 0" if vertical else "0 6px"
+    bat_font = "10.5px" if vertical else "11.5px"
+    net_pad = "4px 0" if vertical else "0 7px"
+    qs_pad = "4px 0" if vertical else "0 6px"
+    prof_w = "18px" if vertical else "24px"
+    prof_h = "22px" if vertical else "18px"
+    prof_pad = "2px 0" if vertical else "0 2px"
+    prof_sz = "18px 18px"
+
+    lines = [
+        f"@define-color base {t['bg_card']};",
+        f"@define-color surface0 {t['bg_card_alt']};",
+        f"@define-color surface1 {t['bg_hover']};",
+        f"@define-color text {t['text']};",
+        f"@define-color subtext0 {t['subtext']};",
+        f"@define-color mauve {t['accent']};",
+        f"@define-color pink {t['secondary']};",
+        f"@define-color lavender {t['tertiary']};",
+        f"@define-color sky {t['aqua']};",
+        "",
+        "* {",
+        '  font-family: "JetBrainsMono Nerd Font", sans-serif;',
+        f"  font-size: {base_font};",
+        "  font-weight: 600;",
+        "  min-width: 0;",
+        "  min-height: 0;",
+        "}",
+        "",
+        "window#waybar {",
+        f"  background: rgba({surf_rgb}, {alpha:.2f});",
+        "  color: @text;",
+        f"  {border_prop}: 1px solid rgba({acc_rgb}, 0.28);",
+        f"  box-shadow: {inset_shadow};",
+        "}",
+        "",
+        ".modules-left {",
+        f"  margin: {'8px 0' if vertical else '0 8px'};",
+        "}",
+        ".modules-center {",
+        f"  margin: {'6px 0' if vertical else '0 8px'};",
+        "}",
+        ".modules-right {",
+        f"  margin: {'8px 0' if vertical else '0 8px'};",
+        "}",
+        "",
+        "#custom-launcher,",
+        "#custom-db-apps,",
+        "#custom-nix-apps,",
+        "#custom-bsd-apps,",
+        "#custom-kali-apps,",
+        "#custom-sysmon,",
+        "#custom-hermes,",
+        "#network,",
+        "#custom-network,",
+        "#bluetooth,",
+        "#pulseaudio,",
+        "#clock,",
+        "#battery,",
+        "#custom-profile,",
+        "#custom-quick-settings {",
+        f"  {mod_min_w.rstrip()}" if mod_min_w else "",
+        f"  padding: {mod_pad};",
+        f"  margin: {mod_margin};",
+        "  border-radius: 6px;",
+        "  background: transparent;",
+        "  color: @text;",
+        "  transition: background-color 150ms ease, color 150ms ease;",
+        "}",
+        "",
+        "#custom-launcher {",
+        f"  background: rgba({acc_rgb}, 0.18);",
+        "  color: @mauve;",
+        f"  padding: {pill_pad};",
+        f"  font-size: {launcher_font};",
+        "}",
+        "",
+        "#custom-db-apps {",
+        f"  background: rgba({aqua_rgb}, 0.16);",
+        "  color: @sky;",
+        f"  padding: {pill_pad};",
+        "}",
+        "",
+        "#custom-nix-apps {",
+        f"  background: rgba({blue_rgb}, 0.16);",
+        f"  color: {t['blue']};",
+        f"  padding: {pill_pad};",
+        "}",
+        "",
+        "#custom-nix-apps.stopped {",
+        f"  background: rgba({muted_rgb}, 0.25);",
+        "  color: @subtext0;",
+        "}",
+        "",
+        "#custom-bsd-apps {",
+        f"  background: rgba({red_rgb}, 0.16);",
+        f"  color: {t['red']};",
+        f"  padding: {pill_pad};",
+        "}",
+        "",
+        "#custom-bsd-apps.stopped {",
+        f"  background: rgba({muted_rgb}, 0.25);",
+        "  color: @subtext0;",
+        "}",
+        "",
+        "#custom-kali-apps {",
+        f"  background: rgba({blue_rgb}, 0.18);",
+        f"  color: {t['blue']};",
+        f"  padding: {pill_pad};",
+        "}",
+        "",
+        "#custom-kali-apps.stopped {",
+        f"  background: rgba({muted_rgb}, 0.25);",
+        "  color: @subtext0;",
+        "}",
+        "",
+        "#workspaces {",
+        f"  {ws_min_w.rstrip()}" if ws_min_w else "",
+        f"  margin: {ws_margin};",
+        f"  padding: {ws_pad};",
+        f"  background: rgba({alt_rgb}, 0.48);",
+        f"  border: 1px solid rgba({text_rgb}, 0.10);",
+        f"  border-radius: {ws_radius};",
+        "}",
+        "",
+        "#workspaces button {",
+        "  all: unset;",
+        f"  min-width: {ws_btn_w};",
+        f"  min-height: {ws_btn_h};",
+        f"  padding: {ws_btn_pad};",
+        f"  margin: {ws_btn_margin};",
+        f"  border-radius: {ws_btn_radius};",
+        "  background: transparent;",
+        "  color: @subtext0;",
+        "  font-size: 10.5px;",
+        "  font-weight: 700;",
+        "  transition: background-color 150ms ease, color 150ms ease;",
+        "}",
+        "",
+        "#workspaces button label {",
+        "  padding: 0;",
+        "  margin: 0;",
+        "}",
+        "",
+        "#workspaces button:hover {",
+        f"  background: rgba({acc_rgb}, 0.22);",
+        "  color: @text;",
+        "}",
+        "",
+        "#workspaces button.active {",
+        "  background: @mauve;",
+        f"  color: {t['bg_deep']};",
+        "}",
+        "",
+        "#workspaces button.urgent {",
+        f"  background: {t['red']};",
+        f"  color: {t['bg_deep']};",
+        "}",
+        "",
+        "#custom-sysmon {",
+        f"  background: rgba({alt_rgb}, 0.48);",
+        f"  border: 1px solid rgba({text_rgb}, 0.10);",
+        f"  color: {t['green']};",
+        f"  font-size: {sysmon_font};",
+        f"  padding: {sysmon_pad};",
+        "}",
+        "",
+        "#custom-sysmon.warm {",
+        f"  color: {t['secondary']};",
+        "}",
+        "",
+        "#custom-sysmon.critical {",
+        f"  color: {t['red']};",
+        "}",
+        "",
+        "#custom-hermes {",
+        f"  background: rgba({acc_rgb}, 0.14);",
+        f"  border: 1px solid rgba({acc_rgb}, 0.28);",
+        "  color: @mauve;",
+        f"  font-size: {hermes_font};",
+        f"  padding: {hermes_pad};",
+        "}",
+        "",
+        "#custom-hermes.stopped {",
+        "  color: @subtext0;",
+        f"  border-color: rgba({text_rgb}, 0.12);",
+        "}",
+        "",
+        "#custom-hermes:hover {",
+        f"  background: rgba({acc_rgb}, 0.26);",
+        "  color: @text;",
+        "}",
+        "",
+        "#network,",
+        "#custom-network {",
+        "  color: @lavender;",
+        f"  padding: {net_pad};",
+        "}",
+        "",
+        "#network.disconnected,",
+        "#network.disabled,",
+        "#custom-network.disconnected,",
+        "#custom-network.disabled {",
+        f"  color: {t['red']};",
+        "}",
+        "",
+        "#custom-network.no-internet,",
+        "#custom-network.portal {",
+        f"  color: {t['secondary']};",
+        "}",
+        "",
+        "#bluetooth {",
+        "  color: @sky;",
+        "}",
+        "",
+        "#pulseaudio {",
+        "  color: @pink;",
+        "}",
+        "",
+        "#clock {",
+        "  color: @text;",
+        "  font-weight: 700;",
+        f"  font-size: {clock_font};",
+        f"  padding: {clock_pad};",
+        "}",
+        "",
+        "#battery {",
+        f"  color: {t['text']};",
+        f"  font-size: {bat_font};",
+        f"  padding: {bat_pad};",
+        "}",
+        "",
+        "#battery.charging,",
+        "#battery.plugged {",
+        f"  color: {t['green']};",
+        "}",
+        "",
+        "#battery.warning:not(.charging) {",
+        f"  color: {t['secondary']};",
+        "}",
+        "",
+        "#battery.critical:not(.charging) {",
+        f"  color: {t['red']};",
+        "}",
+        "",
+        "#custom-profile {",
+        "  color: @text;",
+        f"  min-width: {prof_w};",
+        f"  min-height: {prof_h};",
+        f"  padding: {prof_pad};",
+        f'  background-image: url("{avatar_path}");',
+        "  background-repeat: no-repeat;",
+        f"  background-size: {prof_sz};",
+        "  background-position: center;",
+        "}",
+        "",
+        "#custom-quick-settings {",
+        "  color: @mauve;",
+        f"  padding: {qs_pad};",
+        "}",
+        "",
+        "#custom-launcher:hover {",
+        f"  background: rgba({acc_rgb}, 0.30);",
+        "  color: @text;",
+        "}",
+        "",
+        "#custom-db-apps:hover {",
+        f"  background: rgba({aqua_rgb}, 0.28);",
+        "  color: @text;",
+        "}",
+        "",
+        "#custom-bsd-apps:hover {",
+        f"  background: rgba({red_rgb}, 0.28);",
+        "  color: @text;",
+        "}",
+        "",
+        "#custom-kali-apps:hover {",
+        f"  background: rgba({blue_rgb}, 0.30);",
+        "  color: @text;",
+        "}",
+        "",
+        "#custom-sysmon:hover,",
+        "#network:hover,",
+        "#custom-network:hover,",
+        "#bluetooth:hover,",
+        "#pulseaudio:hover,",
+        "#clock:hover,",
+        "#battery:hover,",
+        "#custom-profile:hover,",
+        "#custom-quick-settings:hover {",
+        f"  background: rgba({text_rgb}, 0.12);",
+        "  color: @text;",
+        "}",
+        "",
+        "tooltip {",
+        f"  background: rgba({card_rgb}, 0.94);",
+        "  color: @text;",
+        f"  border: 1px solid rgba({acc_rgb}, 0.36);",
+        "  border-radius: 9px;",
+        "}",
+        "",
+        "tooltip label {",
+        "  color: @text;",
+        "  padding: 2px 4px;",
+        "}",
+    ]
+
+    if plugin_bar_modules:
+        lines.append("")
+        lines.append("/* === RONAN PLUGINS === */")
+        for pmod in plugin_bar_modules:
+            sel = f"#custom-plugin-{pmod['id']}"
+            lines.append(
+                f"{sel} {{\n"
+                f"  background: rgba({alt_rgb}, 0.56);\n"
+                f"  border: 1px solid rgba({text_rgb}, 0.12);\n"
+                "  border-radius: 7px;\n"
+                "  padding: 0 9px;\n"
+                "  margin: 4px 2px;\n"
+                "  color: @mauve;\n"
+                "}\n"
+                f"{sel}:hover {{\n"
+                f"  background: rgba({text_rgb}, 0.12);\n"
+                "  color: @text;\n"
+                "}"
+            )
+    if t.get("ui_style") == "cyber-hud" and not vertical:
+        deep_rgb = hex_to_rgb_css(t["bg_deep"])
+        sec_rgb = hex_to_rgb_css(t["secondary"])
+        lines.extend(
+            [
+                "",
+                "/* === RONAN SHELL LUNAR CYBER-HUD SPLIT WAYBAR (moonlit-pack only) === */",
+                "window#waybar {",
+                "  background: transparent;",
+                "  border: none;",
+                "  box-shadow: none;",
+                "}",
+                ".modules-left,",
+                ".modules-right {",
+                f"  background: rgba({deep_rgb}, 0.84);",
+                f"  border: 1px solid rgba({aqua_rgb}, 0.30);",
+                f"  border-bottom: 1.5px solid rgba({acc_rgb}, 0.58);",
+                "  border-radius: 4px;",
+                "  margin: 3px 6px 0 6px;",
+                "  padding: 0 4px;",
+                "}",
+                ".modules-center {",
+                f"  background: rgba({deep_rgb}, 0.78);",
+                f"  border: 1px solid rgba({sec_rgb}, 0.34);",
+                f"  border-bottom: 1.5px solid rgba({sec_rgb}, 0.65);",
+                "  border-radius: 4px;",
+                "  margin: 3px 6px 0 6px;",
+                "  padding: 0 6px;",
+                "}",
+                "#custom-launcher,",
+                "#custom-db-apps,",
+                "#custom-nix-apps,",
+                "#custom-bsd-apps,",
+                "#custom-kali-apps,",
+                "#workspaces,",
+                "#custom-sysmon,",
+                "#custom-hermes,",
+                "#clock,",
+                "#network,",
+                "#custom-network,",
+                "#bluetooth,",
+                "#pulseaudio,",
+                "#battery,",
+                "#custom-profile,",
+                "#custom-quick-settings {",
+                "  border-radius: 3px;",
+                "}",
+                "#clock {",
+                f"  color: {t['secondary']};",
+                "  letter-spacing: 0.8px;",
+                "}",
+                "#workspaces button {",
+                "  border-radius: 2px;",
+                "}",
+                "#workspaces button.focused {",
+                f"  background: {t['secondary']};",
+                f"  color: {t['bg_deep']};",
+                "}",
+                "tooltip {",
+                f"  background: rgba({deep_rgb}, 0.94);",
+                f"  border: 1px solid rgba({aqua_rgb}, 0.45);",
+                "  border-radius: 4px;",
+                "}",
+            ]
+        )
+
+    return "\n".join(lines) + "\n"
+
+
+def apply_wofi_theme(theme):
+    path = os.path.expanduser("~/.config/wofi/style.css")
+    if not os.path.isdir(os.path.dirname(os.path.realpath(path))):
+        return
+    card_rgb = hex_to_rgb_css(theme["bg_card"])
+    alt_rgb = hex_to_rgb_css(theme["bg_card_alt"])
+    acc_rgb = hex_to_rgb_css(theme["accent"])
+    sec_rgb = hex_to_rgb_css(theme["secondary"])
+    css = (
+        "* {\n"
+        '  font-family: "JetBrainsMono Nerd Font", sans-serif;\n'
+        "  font-size: 13.5px;\n"
+        "}\n\n"
+        "window {\n"
+        f"  background-color: rgba({card_rgb}, 0.86);\n"
+        f"  color: {theme['text']};\n"
+        f"  border: 1px solid rgba({acc_rgb}, 0.36);\n"
+        "  border-radius: 16px;\n"
+        "}\n\n"
+        "#input {\n"
+        "  margin: 12px;\n"
+        "  padding: 10px 14px;\n"
+        f"  background-color: rgba({alt_rgb}, 0.86);\n"
+        f"  color: {theme['text']};\n"
+        f"  border: 1px solid rgba({sec_rgb}, 0.35);\n"
+        "  border-radius: 10px;\n"
+        "}\n\n"
+        "#inner-box {\n"
+        "  margin: 4px 12px 12px;\n"
+        "}\n\n"
+        "#entry {\n"
+        "  padding: 8px 10px;\n"
+        "  border-radius: 9px;\n"
+        f"  color: {theme['text']};\n"
+        "}\n\n"
+        "#entry:selected {\n"
+        f"  background-color: rgba({acc_rgb}, 0.24);\n"
+        f"  color: {theme['secondary']};\n"
+        "}\n\n"
+        "#text:selected {\n"
+        f"  color: {theme['secondary']};\n"
+        "}\n"
+    )
+    _atomic_write(path, css)
+
+
+def apply_mako_theme(theme):
+    path = os.path.expanduser("~/.config/mako/config")
+    if not os.path.isdir(os.path.dirname(os.path.realpath(path))):
+        return
+    cfg = (
+        "font=JetBrainsMono Nerd Font 10\n"
+        f"background-color={theme['bg_deep']}e6\n"
+        f"text-color={theme['text']}\n"
+        f"border-color={theme['accent']}58\n"
+        f"progress-color=over {theme['accent']}\n"
+        "border-size=1\n"
+        "border-radius=16\n"
+        "padding=14\n"
+        "margin=0\n"
+        "width=350\n"
+        "height=160\n"
+        "icons=1\n"
+        "icon-location=left\n"
+        "max-visible=4\n"
+        "default-timeout=5000\n"
+        "anchor=top-right\n"
+        "layer=overlay\n\n"
+        "[mode=do-not-disturb]\n"
+        "invisible=1\n"
+    )
+    _atomic_write(path, cfg)
+    if shutil.which("makoctl"):
+        ronan_common.run_output("makoctl", "reload")
+
+
+_CYBER_OPEN_SHADER = '''    window-open {
+        duration-ms 150
+        curve "ease-out-expo"
+        custom-shader r"
+            vec4 open_color(vec3 coords_geo, vec3 size_geo) {
+                if (coords_geo.x < 0.0 || coords_geo.x > 1.0 || coords_geo.y < 0.0 || coords_geo.y > 1.0) {
+                    return vec4(0.0);
+                }
+                float p = niri_clamped_progress;
+                float sweep = p * 1.12;
+                if (coords_geo.y > sweep) {
+                    return vec4(0.0);
+                }
+                vec3 coords_tex = niri_geo_to_tex * coords_geo;
+                vec4 color = texture2D(niri_tex, coords_tex.st);
+                float edge = smoothstep(sweep - 0.12, sweep, coords_geo.y);
+                vec3 holo = mix(vec3(0.0, 0.941, 1.0), vec3(0.961, 0.902, 0.847), edge);
+                color.rgb = mix(color.rgb, holo, edge * (1.0 - p) * 0.65);
+                color *= smoothstep(0.0, 0.25, p);
+                return color;
+            }
+        "
+    }'''
+
+_DEFAULT_OPEN_BLOCK = '''    window-open {
+        duration-ms 160
+        curve "ease-out-expo"
+    }'''
+
+_CYBER_CLOSE_SHADER = '''    window-close {
+        duration-ms 130
+        curve "ease-out-quad"
+        custom-shader r"
+            vec4 close_color(vec3 coords_geo, vec3 size_geo) {
+                if (coords_geo.x < 0.0 || coords_geo.x > 1.0 || coords_geo.y < 0.0 || coords_geo.y > 1.0) {
+                    return vec4(0.0);
+                }
+                float p = niri_clamped_progress;
+                float cut = 1.0 - p * 1.08;
+                if (coords_geo.y > cut) {
+                    return vec4(0.0);
+                }
+                vec3 coords_tex = niri_geo_to_tex * coords_geo;
+                vec4 color = texture2D(niri_tex, coords_tex.st);
+                float edge = smoothstep(cut - 0.12, cut, coords_geo.y);
+                vec3 holo = vec3(0.0, 0.941, 1.0);
+                color.rgb = mix(color.rgb, holo, edge * 0.60);
+                color *= (1.0 - p * 0.85);
+                return color;
+            }
+        "
+    }'''
+
+_DEFAULT_CLOSE_BLOCK = '''    window-close {
+        duration-ms 140
+        curve "ease-out-quad"
+    }'''
+
+def _cyber_border_block(theme):
+    grad_from = theme.get("niri_grad_from", theme.get("aqua", "#00f0ff"))
+    grad_to = theme.get("niri_grad_to", theme.get("accent_dark", "#00a3cc"))
+    acc = theme.get("accent", "#00e5ff")
+    red = theme.get("red", "#ff4d6d")
+    return f'''    border {{
+        on
+        width 2
+        active-gradient from="{grad_from}" to="{grad_to}" angle=135
+        inactive-color "{acc}50"
+        urgent-color "{red}"
+    }}'''
+
+
+_DEFAULT_BORDER_BLOCK = '''    border {
+        off
+        width 4
+        active-color   "#707070"
+        inactive-color "#d0d0d0"
+        urgent-color   "#cc4444"
+    }'''
+
+
+def _cyber_shadow_block(theme):
+    acc = theme.get("accent", "#00e5ff")
+    bg_card = theme.get("bg_card", "#005566")
+    return f'''    shadow {{
+        on
+        softness 14
+        spread 3
+        offset x=0 y=0
+        color "{acc}78"
+        inactive-color "{bg_card}44"
+    }}'''
+
+_DEFAULT_SHADOW_BLOCK = '''    shadow {
+        on
+        softness 36
+        spread 2
+        offset x=0 y=8
+        color "#00000066"
+    }'''
+
+_CYBER_TAB_BLOCK = '''    tab-indicator {
+        width 5
+        gap 4
+        length total-proportion=0.72
+        active-color "#00f0ff"
+        inactive-color "#00e5ff44"
+        corner-radius 1
+    }'''
+
+_DEFAULT_LAYER_NOISE = {
+    "^ronan-widget-": "0.015",
+    "^ronan-settings$": "0.015",
+}
+
+_LAYER_RADII = {
+    "^ronan-notifications$": (5, 18),
+    "^ronan-dock$": (6, 20),
+    "^ronan-edge-drawer$": (6, 20),
+    "^ronan-widget-": (4, 20),
+    "^ronan-center$": (6, 18),
+    "^ronan-quick-settings$": (6, 26),
+    "^ronan-wifi-popup$": (6, 24),
+    "^ronan-bluetooth-popup$": (6, 24),
+    "^ronan-osd$": (5, 99),
+    "^ronan-cyber-launcher$": (6, 16),
+}
+
+
+def _find_matching_brace(text, open_idx):
+    """Return index of matching '}' for '{' at `open_idx`, respecting strings and comments."""
+    depth = 0
+    i = open_idx
+    n = len(text)
+    in_str = False
+    while i < n:
+        ch = text[i]
+        if in_str:
+            if ch == "\\" and i + 1 < n:
+                i += 2
+                continue
+            if ch == '"':
+                in_str = False
+        else:
+            if ch == "/" and i + 1 < n and text[i + 1] == "/":
+                nl = text.find("\n", i)
+                if nl == -1:
+                    return -1
+                i = nl + 1
+                continue
+            if ch == '"':
+                in_str = True
+            elif ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+                if depth == 0:
+                    return i
+        i += 1
+    return -1
+
+
+def _replace_kdl_blocks(kdl, block_name, transform_fn):
+    """Apply `transform_fn(block_str)` to each top-level or indented `block_name { ... }` block."""
+    pattern = re.compile(rf"(^[ \t]*{re.escape(block_name)}\s*\{{)", re.MULTILINE)
+    out = []
+    pos = 0
+    while True:
+        m = pattern.search(kdl, pos)
+        if not m:
+            out.append(kdl[pos:])
+            break
+        start = m.start(1)
+        brace_open = m.end(1) - 1
+        brace_close = _find_matching_brace(kdl, brace_open)
+        if brace_close == -1:
+            out.append(kdl[pos:])
+            break
+        out.append(kdl[pos:start])
+        out.append(transform_fn(kdl[start : brace_close + 1]))
+        pos = brace_close + 1
+    return "".join(out)
+
+
+def apply_niri_theme(theme, config_path=None):
+    path = config_path or os.path.expanduser("~/.config/niri/config.kdl")
+    real = os.path.realpath(path)
+    if not os.path.isfile(real):
+        return
+    try:
+        with open(real, "r", encoding="utf-8") as fh:
+            kdl = fh.read()
+    except OSError:
+        return
+
+    def _patch_focus_ring(match):
+        block = match.group(0)
+        block = re.sub(
+            r'active-gradient\s+from="[^"]*"\s+to="[^"]*"',
+            f'active-gradient from="{theme["niri_grad_from"]}" to="{theme["niri_grad_to"]}"',
+            block,
+        )
+        block = re.sub(
+            r'inactive-color\s+"[^"]*"',
+            f'inactive-color "{theme["niri_inactive"]}"',
+            block,
+        )
+        return block
+
+    is_cyber = theme.get("ui_style") == "cyber-hud"
+    updated = re.sub(r"focus-ring\s*\{[^}]*\}", _patch_focus_ring, kdl, count=1)
+
+    updated = _replace_kdl_blocks(
+        updated,
+        "border",
+        lambda _blk: _cyber_border_block(theme) if is_cyber else _DEFAULT_BORDER_BLOCK,
+    )
+    updated = _replace_kdl_blocks(updated, "tab-indicator", lambda _blk: "")
+    updated = re.sub(r"\n{3,}", "\n", updated)
+    updated = _replace_kdl_blocks(
+        updated,
+        "shadow",
+        lambda _blk: (_cyber_shadow_block(theme) + "\n" + _CYBER_TAB_BLOCK) if is_cyber else _DEFAULT_SHADOW_BLOCK,
+    )
+
+    updated = _replace_kdl_blocks(
+        updated,
+        "window-open",
+        lambda _blk: _CYBER_OPEN_SHADER if is_cyber else _DEFAULT_OPEN_BLOCK,
+    )
+    updated = _replace_kdl_blocks(
+        updated,
+        "window-close",
+        lambda _blk: _CYBER_CLOSE_SHADER if is_cyber else _DEFAULT_CLOSE_BLOCK,
+    )
+
+    extreme_bat = False
+
+    def _patch_animations_block(block):
+        if is_cyber:
+            blk = re.sub(r"(\bslowdown\s+)[0-9.]+", r"\g<1>0.75", block)
+            blk = re.sub(
+                r"(workspace-switch\s*\{\s*\n\s*spring\s+)[^\n]+",
+                r"\1damping-ratio=1.0 stiffness=850 epsilon=0.0001",
+                blk,
+            )
+            blk = re.sub(
+                r"((?:horizontal-view-movement|window-movement|window-resize)\s*\{\s*\n\s*spring\s+)[^\n]+",
+                r"\1damping-ratio=1.0 stiffness=820 epsilon=0.0001",
+                blk,
+            )
+        else:
+            blk = re.sub(r"(\bslowdown\s+)[0-9.]+", r"\g<1>0.9", block)
+            blk = re.sub(
+                r"(workspace-switch\s*\{\s*\n\s*spring\s+)[^\n]+",
+                r"\1damping-ratio=0.82 stiffness=680 epsilon=0.0001",
+                blk,
+            )
+            blk = re.sub(
+                r"(window-movement\s*\{\s*\n\s*spring\s+)[^\n]+",
+                r"\1damping-ratio=0.82 stiffness=620 epsilon=0.0001",
+                blk,
+            )
+            blk = re.sub(
+                r"((?:horizontal-view-movement|window-resize)\s*\{\s*\n\s*spring\s+)[^\n]+",
+                r"\1damping-ratio=0.84 stiffness=620 epsilon=0.0001",
+                blk,
+            )
+        blk = re.sub(r"\n[ \t]*off\s*//\s*ronan-extreme-battery-anim-off\b[^\n]*", "", blk)
+        if extreme_bat:
+            blk = re.sub(r"(animations\s*\{)", r"\1\n    off // ronan-extreme-battery-anim-off", blk, count=1)
+        return blk
+
+    updated = _replace_kdl_blocks(updated, "animations", _patch_animations_block)
+
+    win_rad = 6 if is_cyber else 14
+    updated = re.sub(
+        r"(// Global macOS rounded corners[^\n]*\nwindow-rule\s*\{[^}]*geometry-corner-radius\s+)\d+",
+        rf"\g<1>{win_rad}",
+        updated,
+        count=1,
+    )
+
+    def _patch_layer_rule(block):
+        ns_m = re.search(r'match\s+namespace="([^"]*)"', block)
+        if not ns_m:
+            return block
+        ns = ns_m.group(1)
+        out = block
+        if ns == "^ronan-launcher$":
+            out = re.sub(r"\s*background-effect\s*\{[^}]*\}", "", out)
+            out = re.sub(r"\s*geometry-corner-radius\s+\d+", "", out)
+            return out
+        if ns in ("^ronan-dock$", "^ronan-db-launcher$", "^ronan-nix-launcher$", "^ronan-bsd-launcher$"):
+            out = re.sub(r"\s*background-effect\s*\{[^}]*\}", "", out)
+            if ns in _LAYER_RADII:
+                rad = _LAYER_RADII[ns][0] if is_cyber else _LAYER_RADII[ns][1]
+                out = re.sub(r"(\bgeometry-corner-radius\s+)\d+", rf"\g<1>{rad}", out)
+            return out
+        if ns in ("^waybar$", "^ronan-widget-"):
+            blur_val = "false" if (is_cyber or extreme_bat) else "true"
+            out = re.sub(r"(\bblur\s+)(?:true|false)", rf"\g<1>{blur_val}", out)
+        elif extreme_bat:
+            out = re.sub(r"(\bblur\s+)true", r"\g<1>false", out)
+        if ns in _LAYER_RADII:
+            rad = _LAYER_RADII[ns][0] if is_cyber else _LAYER_RADII[ns][1]
+            out = re.sub(r"(\bgeometry-corner-radius\s+)\d+", rf"\g<1>{rad}", out)
+        noise_val = "0.0" if is_cyber else _DEFAULT_LAYER_NOISE.get(ns, "0.02")
+        out = re.sub(r"(\bnoise\s+)[0-9.]+", rf"\g<1>{noise_val}", out)
+        return out
+
+    updated = _replace_kdl_blocks(updated, "layer-rule", _patch_layer_rule)
+
+    if updated != kdl:
+        if shutil.which("niri"):
+            tmp_check = real + ".validate.tmp"
+            _atomic_write(tmp_check, updated)
+            try:
+                res = subprocess.run(
+                    ["niri", "validate", "-c", tmp_check],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.PIPE,
+                    text=True,
+                    timeout=5,
+                )
+            finally:
+                try:
+                    os.unlink(tmp_check)
+                except OSError:
+                    pass
+            if res.returncode != 0:
+                raise RuntimeError(f"niri validate failed: {res.stderr.strip()}")
+        _atomic_write(real, updated)
+    if config_path is None and shutil.which("niri") and ronan_common.niri_socket():
+        ronan_common.niri_msg("action", "load-config-file")
+
+
+def apply_kitty_theme(theme):
+    path = os.path.expanduser("~/.config/kitty/kitty.conf")
+    if not os.path.isdir(os.path.dirname(os.path.realpath(path))):
+        return
+    k = theme.get("kitty") or BUILTIN_THEMES["gruvbox-bar"]["kitty"]
+    pal = k["palette"]
+    lines = [
+        f"# Ronan Shell — {k.get('label', theme['name'])}",
+        "font_family      JetBrainsMono Nerd Font",
+        "bold_font        auto",
+        "italic_font      auto",
+        "bold_italic_font auto",
+        "font_size        10.0",
+        "",
+        f"background_opacity         {k.get('opacity', '0.84')}",
+        "dynamic_background_opacity yes",
+        "window_padding_width       12",
+        "confirm_os_window_close    0",
+        "enable_audio_bell          no",
+        "",
+        f"# {theme['name']} Palette",
+        f"foreground              {k['foreground']}",
+        f"background              {k['background']}",
+        f"selection_foreground    {k['selection_foreground']}",
+        f"selection_background    {k['selection_background']}",
+        "",
+        f"cursor                  {k['cursor']}",
+        f"cursor_text_color       {k['cursor_text_color']}",
+        "cursor_shape            beam",
+        "",
+        f"url_color               {k['url_color']}",
+        f"active_border_color     {k['active_border_color']}",
+        f"inactive_border_color   {k['inactive_border_color']}",
+        f"bell_border_color       {k['bell_border_color']}",
+        "",
+        "# Tabs",
+        f"active_tab_foreground   {k['active_tab_foreground']}",
+        f"active_tab_background   {k['active_tab_background']}",
+        f"inactive_tab_foreground {k['inactive_tab_foreground']}",
+        f"inactive_tab_background {k['inactive_tab_background']}",
+        f"tab_bar_background      {k['tab_bar_background']}",
+        "",
+        "# Normal",
+    ]
+    for i in range(8):
+        lines.append(f"color{i:<2d} {pal[i]}")
+    lines.extend(["", "# Bright"])
+    for i in range(8, 16):
+        lines.append(f"color{i:<2d} {pal[i]}")
+    if theme.get("ui_style") == "cyber-hud":
+        lines.extend(
+            [
+                "",
+                "# Cyber-HUD Window Frame & Angled Titlebar Tabs",
+                "tab_bar_edge         top",
+                "tab_bar_min_tabs     1",
+                "tab_bar_style        powerline",
+                "tab_powerline_style  angled",
+                "tab_title_template   \" ╲ {title} ╱ \"",
+                "active_tab_font_style bold",
+                "window_border_width  2pt",
+                "draw_minimal_borders no",
+            ]
+        )
+    _atomic_write(path, "\n".join(lines) + "\n")
+    ronan_common.run_output("pkill", "-USR1", "-u", str(os.getuid()), "-x", "kitty")
+
+
+_GTK_CYBER_START = "/* RONAN-CYBER-WINDOW-START */"
+_GTK_CYBER_END = "/* RONAN-CYBER-WINDOW-END */"
+_GTK_EXCLUDES = (
+    ":not(#ronan-bar):not(#ronan-dock):not(#ronan-app-grid):not(#ronan-bsd-app-grid)"
+    ":not(#ronan-launcher):not(#ronan-db-launcher):not(#ronan-bsd-launcher)"
+    ":not(#ronan-cyber-launcher):not(#ronan-center):not(#ronan-quick-settings)"
+    ":not(#ronan-wifi-popup):not(#ronan-bluetooth-popup):not(#ronan-osd)"
+    ":not(#ronan-notify):not(#ronan-edge-drawer):not(#ronan-fly-pie)"
+    ":not(#ronan-fly-pie-settings):not(#ronan-settings):not(.launchpad-bg)"
+)
+
+
+def _strip_gtk_cyber_block(css_text):
+    pattern = re.compile(
+        rf"\n*{re.escape(_GTK_CYBER_START)}.*?{re.escape(_GTK_CYBER_END)}\n*",
+        re.DOTALL,
+    )
+    cleaned = pattern.sub("\n", css_text or "")
+    cleaned = cleaned.rstrip()
+    return (cleaned + "\n") if cleaned else ""
+
+
+def apply_gtk_cyber_window_theme(theme):
+    """Apply or remove bright cyan cyber CSD frames/headerbars in GTK3 and GTK4 user CSS."""
+    is_cyber = theme.get("ui_style") == "cyber-hud"
+    targets = (
+        (os.path.expanduser("~/.config/gtk-3.0/gtk.css"), 3),
+        (os.path.expanduser("~/.config/gtk-4.0/gtk.css"), 4),
+    )
+    for css_path, ver in targets:
+        parent = os.path.dirname(os.path.realpath(css_path))
+        if not os.path.isdir(parent):
+            continue
+        existing = ""
+        if os.path.isfile(css_path):
+            try:
+                with open(css_path, "r", encoding="utf-8") as fh:
+                    existing = fh.read()
+            except OSError:
+                existing = ""
+        base = _strip_gtk_cyber_block(existing)
+        if not is_cyber:
+            if base != existing:
+                _atomic_write(css_path, base)
+            continue
+
+        aq = theme.get("aqua", "#00f0ff")
+        acc = theme.get("accent", "#00e5ff")
+        sec = theme.get("secondary", "#f5e6d8")
+        txt = theme.get("text", "#e6eef8")
+        acc_rgb = hex_to_rgb_css(acc)
+        deep_rgb = hex_to_rgb_css(theme.get("bg_deep", "#051118"))
+        frame_selector = (
+            f"window.csd{_GTK_EXCLUDES} > decoration"
+            if ver == 3
+            else f"window.csd{_GTK_EXCLUDES}"
+        )
+        block = (
+            f"{_GTK_CYBER_START}\n"
+            f"{frame_selector} {{\n"
+            f"  border: 2px solid {aq};\n"
+            f"  border-radius: 6px;\n"
+            f"  box-shadow: 0 0 12px rgba({acc_rgb}, 0.50), inset 0 0 8px rgba({acc_rgb}, 0.18);\n"
+            f"}}\n"
+            f"window.csd{_GTK_EXCLUDES} headerbar,\n"
+            f"window.csd{_GTK_EXCLUDES} .titlebar {{\n"
+            f"  background-image: linear-gradient(180deg, rgba({acc_rgb}, 0.16) 0%, rgba({deep_rgb}, 0.96) 100%);\n"
+            f"  border-top: 2px solid {aq};\n"
+            f"  border-bottom: 1px solid {acc};\n"
+            f"  box-shadow: inset 0 1px 0 {sec};\n"
+            f"  color: {txt};\n"
+            f"}}\n"
+            f"window.csd{_GTK_EXCLUDES} headerbar:backdrop,\n"
+            f"window.csd{_GTK_EXCLUDES} .titlebar:backdrop {{\n"
+            f"  border-top-color: rgba({acc_rgb}, 0.42);\n"
+            f"  border-bottom-color: rgba({acc_rgb}, 0.24);\n"
+            f"}}\n"
+            f"{_GTK_CYBER_END}\n"
+        )
+        new_text = (base + "\n" + block) if base else block
+        if new_text != existing:
+            _atomic_write(css_path, new_text)
+
+
+def apply_hyprlock_theme(theme):
+    path = os.path.expanduser("~/.config/hypr/hyprlock.conf")
+    if not os.path.isdir(os.path.dirname(os.path.realpath(path))):
+        return
+
+    t = dict(theme)
+    try:
+        import shell_config
+        app = shell_config.load_settings().get("appearance", {})
+        acc_ov = app.get("accent")
+        if (
+            app.get("theme") == t.get("id")
+            and isinstance(acc_ov, str)
+            and re.match(r"^#[0-9a-fA-F]{6}$", acc_ov)
+        ):
+            t["accent"] = acc_ov
+    except Exception:
+        pass
+
+    deep = hex_to_rgb_css(t["bg_deep"])
+    surf = hex_to_rgb_css(t["bg_surface"])
+    card = hex_to_rgb_css(t["bg_card"])
+    acc = hex_to_rgb_css(t["accent"])
+    sec = hex_to_rgb_css(t["secondary"])
+    blue = hex_to_rgb_css(t["blue"])
+    green = hex_to_rgb_css(t["green"])
+    red = hex_to_rgb_css(t["red"])
+    txt = hex_to_rgb_css(t["text"])
+    sub = hex_to_rgb_css(t["subtext"])
+    sub_hex = t["subtext"].lstrip("#")
+    scripts = os.path.expanduser("~/.config/ronan-shell/scripts")
+    cache = os.path.expanduser("~/.cache/ronan-shell")
+
+    conf = f"""# Ronan Shell Cyber Lockscreen — {t['name']}
+general {{
+    hide_cursor = false
+    ignore_empty_input = true
+    grace = 0
+    fractional_scaling = 2
+}}
+
+background {{
+    monitor =
+    path = {cache}/lock-wallpaper
+    color = rgba({deep}, 1.0)
+    blur_passes = 3
+    blur_size = 7
+    noise = 0.018
+    contrast = 1.04
+    brightness = 0.54
+    vibrancy = 0.24
+}}
+
+# ==========================================================
+# HUD PANELS: 2x Supersampled PyCairo Cyber Frames
+# ==========================================================
+image {{
+    monitor =
+    path = {cache}/lock-left-hud.png
+    size = 192
+    rounding = 0
+    border_size = 0
+    position = 28, -24
+    halign = left
+    valign = top
+    zindex = 2
+    reload_time = 4
+    reload_cmd = /usr/bin/python3 {scripts}/render-lock-hud.py --dynamic
+}}
+
+image {{
+    monitor =
+    path = {cache}/lock-right-hud.png
+    size = 192
+    rounding = 0
+    border_size = 0
+    position = -28, -24
+    halign = right
+    valign = top
+    zindex = 2
+    reload_time = 4
+}}
+
+image {{
+    monitor =
+    path = {cache}/lock-chrono-hud.png
+    size = 184
+    rounding = 0
+    border_size = 0
+    position = 0, 236
+    halign = center
+    valign = center
+    zindex = 1
+}}
+
+image {{
+    monitor =
+    path = {cache}/lock-center-hud.png
+    size = 340
+    rounding = 0
+    border_size = 0
+    position = 0, -56
+    halign = center
+    valign = center
+    zindex = 1
+}}
+
+image {{
+    monitor =
+    path = {cache}/lock-bottom-hud.png
+    size = 76
+    rounding = 0
+    border_size = 0
+    position = 0, 24
+    halign = center
+    valign = bottom
+    zindex = 1
+}}
+
+# ==========================================================
+# CHRONO.00 // TEMPORAL SYNC (Top-Center Visor)
+# ==========================================================
+label {{
+    monitor =
+    text = cmd[update:60000] date +"%A  //  %d %B %Y" | tr '[:lower:]' '[:upper:]'
+    color = rgba({acc}, 0.96)
+    font_size = 11
+    font_family = JetBrainsMono Nerd Font Bold
+    position = 0, 278
+    halign = center
+    valign = center
+    zindex = 3
+}}
+
+label {{
+    monitor =
+    text = cmd[update:1000] date +"%H:%M"
+    color = rgba({txt}, 0.98)
+    font_size = 76
+    font_family = JetBrainsMono Nerd Font ExtraBold
+    position = -40, 216
+    halign = center
+    valign = center
+    zindex = 3
+}}
+
+label {{
+    monitor =
+    text = cmd[update:1000] date +":%S"
+    color = rgba({acc}, 0.95)
+    font_size = 22
+    font_family = JetBrainsMono Nerd Font Bold
+    position = 166, 228
+    halign = center
+    valign = center
+    zindex = 3
+}}
+
+label {{
+    monitor =
+    text = cmd[update:60000] date +"%Z · SYNC"
+    color = rgba({sub}, 0.85)
+    font_size = 9
+    font_family = JetBrainsMono Nerd Font Bold
+    position = 166, 198
+    halign = center
+    valign = center
+    zindex = 3
+}}
+
+# ==========================================================
+# AUTH.01 // BIOMETRIC SECURITY GATE (Center Console)
+# ==========================================================
+image {{
+    monitor =
+    path = {cache}/avatar
+    size = 96
+    rounding = -1
+    border_size = 2
+    border_color = rgba({acc}, 0.95)
+    position = 0, 8
+    halign = center
+    valign = center
+    zindex = 3
+}}
+
+label {{
+    monitor =
+    text = OPERATOR // $USER
+    color = rgba({txt}, 0.96)
+    font_size = 14
+    font_family = JetBrainsMono Nerd Font Bold
+    position = 0, -72
+    halign = center
+    valign = center
+    zindex = 3
+}}
+
+label {{
+    monitor =
+    text = 󰌾  SESSION ENCRYPTED · AWAITING KEY
+    color = rgba({acc}, 0.84)
+    font_size = 10
+    font_family = JetBrainsMono Nerd Font
+    position = 0, -96
+    halign = center
+    valign = center
+    zindex = 3
+}}
+
+input-field {{
+    monitor =
+    size = 336, 46
+    outline_thickness = 2
+    dots_size = 0.26
+    dots_spacing = 0.32
+    dots_center = true
+    dots_rounding = 2
+    outer_color = rgba({acc}, 0.84)
+    inner_color = rgba({deep}, 0.88)
+    font_color = rgb({txt})
+    fade_on_empty = false
+    placeholder_text = <span foreground="##{sub_hex}">󰌋  ENTER PASSKEY...</span>
+    hide_input = false
+    rounding = 6
+    check_color = rgb({green})
+    fail_color = rgb({red})
+    fail_text = <b>⚠ ACCESS DENIED [$ATTEMPTS]</b>
+    capslock_color = rgb({sec})
+    position = 0, -152
+    halign = center
+    valign = center
+    zindex = 4
+}}
+
+# ==========================================================
+# PWR.04 // TACTICAL POWER MATRIX (Bottom Hitboxes)
+# ==========================================================
+shape {{
+    monitor =
+    size = 122, 36
+    color = rgba({blue}, 0.12)
+    rounding = 5
+    border_size = 1
+    border_color = rgba({blue}, 0.45)
+    position = -198, 33
+    halign = center
+    valign = bottom
+    zindex = 2
+    onclick = systemctl suspend
+}}
+label {{
+    monitor =
+    text = 󰤄 SLEEP
+    text_align = center
+    color = rgba({blue}, 0.98)
+    font_size = 11
+    font_family = JetBrainsMono Nerd Font Bold
+    position = -198, 44
+    halign = center
+    valign = bottom
+    zindex = 3
+}}
+
+shape {{
+    monitor =
+    size = 122, 36
+    color = rgba({acc}, 0.12)
+    rounding = 5
+    border_size = 1
+    border_color = rgba({acc}, 0.45)
+    position = -66, 33
+    halign = center
+    valign = bottom
+    zindex = 2
+    onclick = systemctl hibernate
+}}
+label {{
+    monitor =
+    text = 󰋊 HIBERNATE
+    text_align = center
+    color = rgba({acc}, 0.98)
+    font_size = 11
+    font_family = JetBrainsMono Nerd Font Bold
+    position = -66, 44
+    halign = center
+    valign = bottom
+    zindex = 3
+}}
+
+shape {{
+    monitor =
+    size = 122, 36
+    color = rgba({sec}, 0.12)
+    rounding = 5
+    border_size = 1
+    border_color = rgba({sec}, 0.45)
+    position = 66, 33
+    halign = center
+    valign = bottom
+    zindex = 2
+    onclick = systemctl reboot
+}}
+label {{
+    monitor =
+    text = 󰜉 REBOOT
+    text_align = center
+    color = rgba({sec}, 0.98)
+    font_size = 11
+    font_family = JetBrainsMono Nerd Font Bold
+    position = 66, 44
+    halign = center
+    valign = bottom
+    zindex = 3
+}}
+
+shape {{
+    monitor =
+    size = 122, 36
+    color = rgba({red}, 0.12)
+    rounding = 5
+    border_size = 1
+    border_color = rgba({red}, 0.45)
+    position = 198, 33
+    halign = center
+    valign = bottom
+    zindex = 2
+    onclick = systemctl poweroff
+}}
+label {{
+    monitor =
+    text = 󰐥 POWEROFF
+    text_align = center
+    color = rgba({red}, 0.98)
+    font_size = 11
+    font_family = JetBrainsMono Nerd Font Bold
+    position = 198, 44
+    halign = center
+    valign = bottom
+    zindex = 3
+}}
+"""
+    _atomic_write(path, conf)
+
+    # Regenerate HUD PNG assets to match the new theme palette when Cairo is available
+    hud_script = os.path.join(scripts, "render-lock-hud.py")
+    if os.path.isfile(hud_script):
+        try:
+            import subprocess
+            subprocess.Popen(
+                ["/usr/bin/python3", hud_script, "--static", "--force", "--dynamic"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+        except Exception:
+            pass
+
+
+def apply_starship_theme(theme):
+    path = os.path.expanduser("~/.config/starship.toml")
+    if not os.path.isdir(os.path.dirname(os.path.realpath(path))):
+        return
+    toml = f"""add_newline = false
+
+format = \"\"\"
+[](fg:{theme['bg_hover']})\\
+$os\\
+$username\\
+$hostname\\
+[](fg:{theme['bg_hover']} bg:{theme['bg_card_alt']})\\
+$directory\\
+[](fg:{theme['bg_card_alt']} bg:{theme['bg_card']})\\
+$git_branch\\
+$time\\
+[](fg:{theme['bg_card']}) \"\"\"
+
+[os]
+disabled = false
+style = "bg:{theme['bg_hover']} fg:{theme['accent']} bold"
+format = "[ $symbol ]($style)"
+
+[os.symbols]
+Arch = "󰣇"
+Ubuntu = ""
+Fedora = ""
+Gentoo = ""
+openSUSE = ""
+Debian = ""
+Kali = ""
+Alpine = ""
+NixOS = ""
+FreeBSD = ""
+
+[username]
+show_always = true
+style_user = "bg:{theme['bg_hover']} fg:{theme['text_bright']} bold"
+style_root = "bg:{theme['bg_hover']} fg:{theme['red']} bold"
+format = "[$user]($style)"
+
+[hostname]
+ssh_only = false
+style = "bg:{theme['bg_hover']} fg:{theme['text']} bold"
+format = "[@$hostname ]($style)"
+
+[directory]
+style = "bg:{theme['bg_card_alt']} fg:{theme['secondary']} bold"
+format = "[ $path ]($style)"
+truncation_length = 3
+truncation_symbol = "…/"
+
+[git_branch]
+symbol = ""
+style = "bg:{theme['bg_card']} fg:{theme['green']} bold"
+format = "[ $symbol $branch ]($style)"
+
+[time]
+disabled = false
+time_format = "%H:%M"
+style = "bg:{theme['bg_card']} fg:{theme['muted']} bold"
+format = "[ 󰥔 $time ]($style)"
+"""
+    _atomic_write(path, toml)
+
+
+def apply_fastfetch_theme(theme):
+    ff_dir = os.path.expanduser("~/.config/fastfetch")
+    if not os.path.isdir(ff_dir):
+        return
+    mod_colors = {
+        "os": theme["blue"],
+        "kernel": theme["tertiary"],
+        "uptime": theme["aqua"],
+        "wm": theme["secondary"],
+        "terminal": theme["blue"],
+        "shell": theme["green"],
+        "cpu": theme["accent"],
+        "gpu": theme["red"],
+        "memory": theme["aqua"],
+        "disk": theme["green"],
+    }
+    for fname in ("config.jsonc", "container.jsonc", "nixos.jsonc"):
+        fpath = os.path.join(ff_dir, fname)
+        if not os.path.isfile(fpath):
+            continue
+        try:
+            with open(fpath, "r", encoding="utf-8") as fh:
+                data = json.load(fh)
+        except (OSError, json.JSONDecodeError):
+            continue
+        disp = data.setdefault("display", {})
+        disp["color"] = {
+            "keys": theme["tertiary"],
+            "title": theme["secondary"],
+            "output": theme["text"],
+            "separator": theme["bg_muted"],
+        }
+        for mod in data.get("modules", []):
+            if isinstance(mod, dict) and mod.get("type") in mod_colors:
+                mod["keyColor"] = mod_colors[mod["type"]]
+        _atomic_write(fpath, json.dumps(data, indent=2) + "\n")
+
+
+def _signal_pid_file(filename, sig):
+    path = os.path.join(ronan_common.RUNTIME_DIR, filename)
+    if not os.path.isfile(path):
+        return False
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            pid = int(fh.read().strip())
+        os.kill(pid, sig)
+        return True
+    except (OSError, ValueError):
+        return False
+
+
+def reload_shell_daemons(cfg=None):
+    """Live-reload Waybar and all persistent GTK/Cairo daemons."""
+    import shell_config
+
+    invalidate_cache()
+    cfg = cfg or shell_config.load_settings()
+    shell_config.apply_bar_settings(cfg)
+    ronan_common.send_popup_cmd("reload-theme")
+    if not ronan_common.send_daemon_cmd("reload-theme"):
+        _signal_pid_file("widgets.pid", signal.SIGUSR1)
+        _signal_pid_file("dock.pid", signal.SIGUSR2)
+        _signal_pid_file("notify.pid", signal.SIGUSR2)
+        _signal_pid_file("osd.pid", signal.SIGUSR2)
+        _signal_pid_file("edge-drawer.pid", signal.SIGUSR2)
+    _signal_pid_file("fly-pie.pid", signal.SIGUSR2)
+    return True
+
+
+def find_theme_by_wallpaper(path):
+    """Return theme ID matching `path` by canonical realpath, or None."""
+    if not path:
+        return None
+    target = os.path.realpath(os.path.expanduser(path))
+    for t in list_themes():
+        wp = t.get("wallpaper", "")
+        if wp and os.path.realpath(os.path.expanduser(wp)) == target:
+            return t["id"]
+    return None
+
+
+def _wallswitch_dir_match(wp_path):
+    """Prefer matching path inside ~/Pictures/Wallpapers so wallswitch index matches."""
+    real = os.path.realpath(os.path.expanduser(wp_path))
+    ws_dir = os.path.expanduser("~/Pictures/Wallpapers")
+    if os.path.isdir(ws_dir):
+        for entry in sorted(os.listdir(ws_dir)):
+            cand = os.path.join(ws_dir, entry)
+            if os.path.realpath(cand) == real:
+                return cand
+    return os.path.abspath(os.path.expanduser(wp_path))
+
+
+def sync_wallswitch_state(theme=None):
+    """Sync wallswitch palette, friendly labels, theme metadata, and active wallpaper state."""
+    t = theme or get_theme()
+    pal_path = os.path.join(ronan_common.CACHE_DIR, "wallswitch-palette.json")
+    labels_path = os.path.join(ronan_common.CACHE_DIR, "wallswitch-labels.json")
+    meta_path = os.path.join(ronan_common.CACHE_DIR, "wallswitch-meta.json")
+    state_path = os.path.expanduser("~/.local/state/wallswitch/wallpaper")
+
+    pal = {
+        "surface": t["bg_deep"],
+        "surface_container": t["bg_surface"],
+        "surface_container_high": t["bg_card"],
+        "on_surface": t["text"],
+        "on_surface_variant": t["subtext"],
+        "primary": t["accent"],
+        "on_primary": t["bg_deep"],
+        "secondary": t["secondary"],
+        "tertiary": t["tertiary"],
+        "outline": t["bg_muted"],
+    }
+    _atomic_write(pal_path, json.dumps(pal, indent=2) + "\n")
+
+    labels = {}
+    meta = {}
+    for item in list_themes():
+        wp = item.get("wallpaper", "")
+        if wp:
+            real_wp = os.path.realpath(os.path.expanduser(wp))
+            labels[real_wp] = f"{item['name']}  ·  {item.get('description', '')}"
+            meta[real_wp] = {
+                "id": item["id"],
+                "name": item["name"],
+                "description": item.get("description", ""),
+                "accent": item["accent"],
+                "secondary": item["secondary"],
+                "bg_deep": item["bg_deep"],
+                "preview_colors": list(item.get("preview_colors", [])),
+            }
+    _atomic_write(labels_path, json.dumps(labels, indent=2) + "\n")
+    _atomic_write(meta_path, json.dumps(meta, indent=2) + "\n")
+
+    active_wp = t.get("wallpaper", "") or ronan_common.get_current_wallpaper()
+    if active_wp and os.path.exists(os.path.expanduser(active_wp)):
+        _atomic_write(state_path, _wallswitch_dir_match(active_wp) + "\n")
+
+
+def apply_theme(theme_id, sync_wallpaper=None, notify=False):
+    """Apply a complete shell theme across settings, external tools, wallpaper, and live daemons."""
+    import shell_config
+
+    themes_map = _load_all_themes_map()
+    if theme_id not in themes_map:
+        raise ValueError(f"Unknown theme: {theme_id}")
+    t = copy.deepcopy(themes_map[theme_id])
+
+    cfg = shell_config.load_settings()
+    cfg["appearance"]["theme"] = t["id"]
+    cfg["appearance"]["accent"] = t["accent"]
+    cfg["appearance"]["accent_name"] = t["accent_name"]
+    cfg = shell_config.save_settings(cfg)
+    _atomic_write(ACTIVE_THEME_CACHE, json.dumps(t, indent=2) + "\n")
+    invalidate_cache()
+
+    apply_wofi_theme(t)
+    apply_mako_theme(t)
+    apply_niri_theme(t)
+    apply_kitty_theme(t)
+    apply_gtk_cyber_window_theme(t)
+    apply_hyprlock_theme(t)
+    apply_starship_theme(t)
+    apply_fastfetch_theme(t)
+
+    if sync_wallpaper is None:
+        sync_wallpaper = bool(cfg["appearance"].get("theme_sync_wallpaper", True))
+    wp = t.get("wallpaper", "")
+    if sync_wallpaper and wp and os.path.isfile(wp):
+        ronan_common.apply_wallpaper(wp, accent=t["accent"])
+
+    sync_wallswitch_state(t)
+    reload_shell_daemons(cfg)
+
+    if notify and shutil.which("notify-send"):
+        time.sleep(0.12)
+        try:
+            subprocess.Popen(
+                [
+                    "notify-send",
+                    "-a",
+                    "Ronan Shell",
+                    "-u",
+                    "low",
+                    "-t",
+                    "2400",
+                    f"Theme: {t['name']}",
+                    t.get("description", ""),
+                ],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+        except OSError:
+            pass
+    return t
+
+
+def cycle_theme(direction=1, sync_wallpaper=None, notify=True):
+    themes = list_themes()
+    if not themes:
+        return None
+    cur = get_active_theme_id()
+    ids = [t["id"] for t in themes]
+    idx = ids.index(cur) if cur in ids else 0
+    nxt = ids[(idx + direction) % len(ids)]
+    return apply_theme(nxt, sync_wallpaper=sync_wallpaper, notify=notify)

@@ -1,0 +1,10 @@
+{
+  "id": "quick-notes",
+  "name": "Quick Notes",
+  "version": "1.0.0",
+  "author": "Ronan Community",
+  "description": "Lightweight Wayland scratchpad saved to ~/.local/share/ronan-shell/scratchpad.md.",
+  "type": "launcher",
+  "entrypoint": "main.py",
+  "icon": "\udb82\udc2e"
+}

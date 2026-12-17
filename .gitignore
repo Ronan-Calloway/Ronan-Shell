@@ -1,0 +1,10 @@
+# Build & cache artifacts
+ronan-shell-rs/target/
+**/__pycache__/
+*.pyc
+*.pyo
+
+# Backups
+*.bak
+*.bak-*
+*.backup-*

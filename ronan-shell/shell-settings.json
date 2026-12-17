@@ -1,0 +1,60 @@
+{
+  "appearance": {
+    "theme": "moonlit-pack",
+    "theme_sync_wallpaper": true,
+    "live_wallpaper": false,
+    "accent": "#00e5ff",
+    "accent_name": "Cyber Cyan",
+    "bar_opacity": 0.78,
+    "dock_opacity": 0.76,
+    "widget_opacity": 0.44
+  },
+  "bar": {
+    "enabled": true,
+    "position": "top",
+    "size": 30,
+    "show_db_apps": true,
+    "show_nix_apps": true,
+    "show_bsd_apps": true,
+    "show_kali_apps": true,
+    "show_workspaces": true,
+    "show_sysmon": true,
+    "show_hermes": true,
+    "show_clock": true
+  },
+  "dock": {
+    "enabled": true,
+    "position": "bottom",
+    "icon_size": 30,
+    "zoom_max": 42,
+    "magnification": true,
+    "show_nav_pill": true
+  },
+  "widgets": {
+    "enabled": true,
+    "show_clock": true,
+    "show_calendar": true,
+    "show_storage": true,
+    "show_containers": true,
+    "show_sysmon": true,
+    "show_media": true,
+    "show_visualizer": true,
+    "show_lyrics": true,
+    "show_processes": true,
+    "show_actions": true
+  },
+  "tdp": {
+    "enabled": true,
+    "interval": 10
+  },
+  "power": {
+    "extreme_battery": false,
+    "interval": 5,
+    "saved_effects": {}
+  },
+  "idle": {
+    "lock_timeout": 300,
+    "dpms_timeout": 600,
+    "lock_before_sleep": true
+  }
+}

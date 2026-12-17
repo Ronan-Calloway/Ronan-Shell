@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="appstore-bg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#22C7FF"/>
+      <stop offset="50%" stop-color="#0A84FF"/>
+      <stop offset="100%" stop-color="#0055D4"/>
+    </linearGradient>
+    <linearGradient id="appstore-gloss" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="stick-shadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#002B7A" flood-opacity="0.25"/>
+    </filter>
+  </defs>
+
+  <!-- Rounded squircle background -->
+  <rect x="6" y="6" width="116" height="116" rx="28" ry="28" fill="url(#appstore-bg)"/>
+  <rect x="7" y="7" width="114" height="56" rx="27" ry="27" fill="url(#appstore-gloss)"/>
+  <rect x="6.5" y="6.5" width="115" height="115" rx="27.5" ry="27.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1"/>
+
+  <!-- Classic App Store 'A' sticks -->
+  <g stroke="#FFFFFF" stroke-width="10.5" stroke-linecap="round" fill="none" filter="url(#stick-shadow)">
+    <!-- Left diagonal stick (bottom-left to top-center) -->
+    <line x1="34" y1="95" x2="68" y2="33"/>
+    <!-- Right diagonal stick (top-center to bottom-right) -->
+    <line x1="60" y1="33" x2="94" y2="95"/>
+    <!-- Horizontal crossbar (with clean right-side extension) -->
+    <line x1="29" y1="77" x2="77" y2="77"/>
+    <line x1="89" y1="77" x2="99" y2="77"/>
+  </g>
+</svg>
+

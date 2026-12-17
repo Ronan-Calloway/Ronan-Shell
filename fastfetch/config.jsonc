@@ -1,0 +1,105 @@
+{
+  "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
+  "logo": {
+    "type": "file",
+    "source": "/home/ronancalloway/.config/fastfetch/ronan-shell-ascii.txt",
+    "color": {
+      "1": "#4ca6ff",
+      "2": "#f2a649"
+    },
+    "padding": {
+      "top": 1,
+      "left": 0,
+      "right": 3
+    },
+    "position": "left"
+  },
+  "display": {
+    "separator": " \u2502 ",
+    "color": {
+      "keys": "#e85d63",
+      "title": "#f2a649",
+      "output": "#ebf1f8",
+      "separator": "#4f5f82"
+    },
+    "key": {
+      "width": 10,
+      "type": "string"
+    },
+    "bar": {
+      "width": 8,
+      "char": {
+        "elapsed": "\u25b0",
+        "total": "\u25b1"
+      }
+    },
+    "percent": {
+      "type": 3
+    }
+  },
+  "modules": [
+    {
+      "type": "os",
+      "key": "\udb82\udcc7 OS",
+      "keyColor": "#6fb8ff",
+      "format": "{name}"
+    },
+    {
+      "type": "kernel",
+      "key": "\udb80\udf3d KERNEL",
+      "keyColor": "#e85d63",
+      "format": "{release}"
+    },
+    {
+      "type": "uptime",
+      "key": "\udb80\udd50 UPTIME",
+      "keyColor": "#5ad4c8"
+    },
+    {
+      "type": "wm",
+      "key": "\udb84\udcac WM",
+      "keyColor": "#f2a649",
+      "format": "{pretty-name}"
+    },
+    {
+      "type": "terminal",
+      "key": "\udb80\udd8d TERM",
+      "keyColor": "#6fb8ff"
+    },
+    {
+      "type": "shell",
+      "key": "\udb81\udfb7 SHELL",
+      "keyColor": "#75d98e"
+    },
+    "break",
+    {
+      "type": "cpu",
+      "key": "\udb83\udee0 CPU",
+      "keyColor": "#4ca6ff",
+      "format": "{name}"
+    },
+    {
+      "type": "gpu",
+      "key": "\udb82\udcae GPU",
+      "keyColor": "#f05a65",
+      "format": "{name}"
+    },
+    {
+      "type": "memory",
+      "key": "\udb80\udf5b RAM",
+      "keyColor": "#5ad4c8",
+      "format": "{used} / {total} ({percentage})"
+    },
+    {
+      "type": "disk",
+      "key": "\udb80\udeca DISK",
+      "keyColor": "#75d98e",
+      "format": "{size-used} / {size-total}"
+    },
+    "break",
+    {
+      "type": "colors",
+      "symbol": "circle"
+    }
+  ]
+}

@@ -1,0 +1,274 @@
+{
+  "trigger_mode": "cursor",
+  "radius": 148,
+  "sub_radius": 128,
+  "categories": [
+    {
+      "id": "drawing",
+      "name": "Drawing & 3D",
+      "icon": "󰏘",
+      "color": "#f5c2e7",
+      "items": [
+        {
+          "type": "app",
+          "desktop_id": "org.kde.krita.desktop",
+          "label": "Krita"
+        },
+        {
+          "type": "app",
+          "desktop_id": "gimp.desktop",
+          "label": "GIMP"
+        },
+        {
+          "type": "app",
+          "desktop_id": "blender.desktop",
+          "label": "Blender"
+        },
+        {
+          "type": "app",
+          "desktop_id": "libreoffice-draw.desktop",
+          "label": "Draw"
+        },
+        {
+          "type": "app",
+          "desktop_id": "org.kde.kcolorchooser.desktop",
+          "label": "Color Picker"
+        },
+        {
+          "type": "app",
+          "desktop_id": "satty-region-screenshot.desktop",
+          "label": "Satty"
+        },
+        {
+          "type": "app",
+          "desktop_id": "blender.desktop",
+          "label": "Blender"
+        }
+      ]
+    },
+    {
+      "id": "video-audio",
+      "name": "Video & Audio",
+      "icon": "󰕧",
+      "color": "#fab387",
+      "items": [
+        {
+          "type": "app",
+          "desktop_id": "org.kde.kdenlive.desktop",
+          "label": "Kdenlive"
+        },
+        {
+          "type": "app",
+          "desktop_id": "com.obsproject.Studio.desktop",
+          "label": "OBS Studio"
+        },
+        {
+          "type": "app",
+          "desktop_id": "ardour9.desktop",
+          "label": "Ardour"
+        },
+        {
+          "type": "app",
+          "desktop_id": "vlc.desktop",
+          "label": "VLC"
+        },
+        {
+          "type": "app",
+          "desktop_id": "mpv.desktop",
+          "label": "mpv"
+        },
+        {
+          "type": "app",
+          "desktop_id": "spotify.desktop",
+          "label": "Spotify"
+        }
+      ]
+    },
+    {
+      "id": "coding",
+      "name": "Coding & Dev",
+      "icon": "󰅩",
+      "color": "#89b4fa",
+      "items": [
+        {
+          "type": "app",
+          "desktop_id": "antigravity-ide.desktop",
+          "label": "Antigravity"
+        },
+        {
+          "type": "app",
+          "desktop_id": "opensuse-antigravity-ide.desktop",
+          "label": "Antigravity SUSE"
+        },
+        {
+          "type": "app",
+          "desktop_id": "com.microsoft.VSCode.desktop",
+          "label": "VS Code"
+        },
+        {
+          "type": "app",
+          "desktop_id": "dev.zed.Zed.desktop",
+          "label": "Zed"
+        },
+        {
+          "type": "app",
+          "desktop_id": "kitty.desktop",
+          "label": "Kitty"
+        },
+        {
+          "type": "app",
+          "desktop_id": "io.dbeaver.DBeaver.desktop",
+          "label": "DBeaver"
+        }
+      ]
+    },
+    {
+      "id": "office",
+      "name": "Docs & Study",
+      "icon": "󰈙",
+      "color": "#a6e3a1",
+      "items": [
+        {
+          "type": "app",
+          "desktop_id": "libreoffice-writer.desktop",
+          "label": "Writer"
+        },
+        {
+          "type": "app",
+          "desktop_id": "libreoffice-calc.desktop",
+          "label": "Calc"
+        },
+        {
+          "type": "app",
+          "desktop_id": "libreoffice-impress.desktop",
+          "label": "Impress"
+        },
+        {
+          "type": "app",
+          "desktop_id": "texstudio.desktop",
+          "label": "TeXstudio"
+        },
+        {
+          "type": "app",
+          "desktop_id": "zotero.desktop",
+          "label": "Zotero"
+        },
+        {
+          "type": "app",
+          "desktop_id": "org.kde.okular.desktop",
+          "label": "Okular"
+        }
+      ]
+    },
+    {
+      "id": "web-chat",
+      "name": "Web & Chat",
+      "icon": "󰖟",
+      "color": "#89dceb",
+      "items": [
+        {
+          "type": "app",
+          "desktop_id": "firefox.desktop",
+          "label": "Firefox"
+        },
+        {
+          "type": "app",
+          "desktop_id": "zen.desktop",
+          "label": "Zen"
+        },
+        {
+          "type": "app",
+          "desktop_id": "vivaldi-stable.desktop",
+          "label": "Vivaldi"
+        },
+        {
+          "type": "app",
+          "desktop_id": "discord.desktop",
+          "label": "Discord"
+        },
+        {
+          "type": "app",
+          "desktop_id": "org.telegram.desktop.desktop",
+          "label": "Telegram"
+        },
+        {
+          "type": "app",
+          "desktop_id": "zapfast.desktop",
+          "label": "ZapFast"
+        }
+      ]
+    },
+    {
+      "id": "games",
+      "name": "Games & 3D",
+      "icon": "󰊗",
+      "color": "#cba6f7",
+      "items": [
+        {
+          "type": "app",
+          "desktop_id": "steam.desktop",
+          "label": "Steam"
+        },
+        {
+          "type": "app",
+          "desktop_id": "org.vinegarhq.Vinegar.desktop",
+          "label": "Vinegar"
+        },
+        {
+          "type": "app",
+          "desktop_id": "io.mrarm.mcpelauncher.desktop",
+          "label": "Minecraft"
+        },
+        {
+          "type": "app",
+          "desktop_id": "org.vinegarhq.Sober.desktop",
+          "label": "Sober"
+        }
+      ]
+    },
+    {
+      "id": "files-sys",
+      "name": "Files & Utils",
+      "icon": "󰉋",
+      "color": "#f9e2af",
+      "items": [
+        {
+          "type": "app",
+          "desktop_id": "org.kde.dolphin.desktop",
+          "label": "Dolphin"
+        },
+        {
+          "type": "app",
+          "desktop_id": "org.gnome.Nautilus.desktop",
+          "label": "Files"
+        },
+        {
+          "type": "app",
+          "desktop_id": "org.kde.gwenview.desktop",
+          "label": "Gwenview"
+        },
+        {
+          "type": "app",
+          "desktop_id": "octopi.desktop",
+          "label": "Octopi"
+        },
+        {
+          "type": "command",
+          "command": "/usr/bin/python3 /home/ronancalloway/.config/ronan-shell/scripts/wifi-popup.py",
+          "icon": "󰤨",
+          "label": "Wi-Fi & QR"
+        },
+        {
+          "type": "command",
+          "command": "/usr/bin/python3 /home/ronancalloway/.config/ronan-shell/scripts/quick-settings.py",
+          "icon": "󰒓",
+          "label": "Quick Settings"
+        }
+      ]
+    }
+  ],
+  "persistent": true,
+  "layer": "top",
+  "pos_x": 1297,
+  "pos_y": 681
+}

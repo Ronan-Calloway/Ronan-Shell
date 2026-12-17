@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="pentoo-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#C084FC"/>
+      <stop offset="50%" stop-color="#8B5CF6"/>
+      <stop offset="100%" stop-color="#5B21B6"/>
+    </linearGradient>
+    <linearGradient id="pentoo-ring" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F5D0FE"/>
+      <stop offset="100%" stop-color="#A855F7"/>
+    </linearGradient>
+  </defs>
+  <!-- Pentagonal / shield-inspired Pentoo badge -->
+  <polygon points="64,6 118,44 98,114 30,114 10,44" fill="url(#pentoo-bg)" stroke="url(#pentoo-ring)" stroke-width="5" stroke-linejoin="round"/>
+  <!-- Stylized Pentoo 'P' -->
+  <path d="M44,94 L44,32 L72,32 C86,32 94,40 94,52 C94,64 86,72 72,72 L57,72 L57,94 Z M57,44 L57,60 L71,60 C77,60 81,57 81,52 C81,47 77,44 71,44 Z" fill="#FFFFFF"/>
+  <!-- Cyber accent dot -->
+  <circle cx="84" cy="88" r="7" fill="#38BDF8"/>
+</svg>
+

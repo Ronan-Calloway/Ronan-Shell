@@ -1,0 +1,352 @@
+@define-color base #1f2738;
+@define-color surface0 #2a344a;
+@define-color surface1 #384561;
+@define-color text #ebf1f8;
+@define-color subtext0 #9eb0cc;
+@define-color mauve #4ca6ff;
+@define-color pink #f2a649;
+@define-color lavender #e85d63;
+@define-color sky #5ad4c8;
+
+* {
+  font-family: "JetBrainsMono Nerd Font", sans-serif;
+  font-size: 11.5px;
+  font-weight: 600;
+  min-width: 0;
+  min-height: 0;
+}
+
+window#waybar {
+  background: rgba(23, 29, 43, 0.78);
+  color: @text;
+  border-bottom: 1px solid rgba(76, 166, 255, 0.28);
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.modules-left {
+  margin: 0 8px;
+}
+.modules-center {
+  margin: 0 8px;
+}
+.modules-right {
+  margin: 0 8px;
+}
+
+#custom-launcher,
+#custom-db-apps,
+#custom-nix-apps,
+#custom-bsd-apps,
+#custom-kali-apps,
+#custom-sysmon,
+#custom-hermes,
+#network,
+#custom-network,
+#bluetooth,
+#pulseaudio,
+#clock,
+#battery,
+#custom-profile,
+#custom-quick-settings {
+
+  padding: 0 6px;
+  margin: 3px 1px;
+  border-radius: 6px;
+  background: transparent;
+  color: @text;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+#custom-launcher {
+  background: rgba(76, 166, 255, 0.18);
+  color: @mauve;
+  padding: 0 8px;
+  font-size: 11.5px;
+}
+
+#custom-db-apps {
+  background: rgba(90, 212, 200, 0.16);
+  color: @sky;
+  padding: 0 8px;
+}
+
+#custom-nix-apps {
+  background: rgba(111, 184, 255, 0.16);
+  color: #6fb8ff;
+  padding: 0 8px;
+}
+
+#custom-nix-apps.stopped {
+  background: rgba(79, 95, 130, 0.25);
+  color: @subtext0;
+}
+
+#custom-bsd-apps {
+  background: rgba(240, 90, 101, 0.16);
+  color: #f05a65;
+  padding: 0 8px;
+}
+
+#custom-bsd-apps.stopped {
+  background: rgba(79, 95, 130, 0.25);
+  color: @subtext0;
+}
+
+#custom-kali-apps {
+  background: rgba(111, 184, 255, 0.18);
+  color: #6fb8ff;
+  padding: 0 8px;
+}
+
+#custom-kali-apps.stopped {
+  background: rgba(79, 95, 130, 0.25);
+  color: @subtext0;
+}
+
+#workspaces {
+
+  margin: 3px 2px;
+  padding: 0 2px;
+  background: rgba(42, 52, 74, 0.48);
+  border: 1px solid rgba(235, 241, 248, 0.10);
+  border-radius: 99px;
+}
+
+#workspaces button {
+  all: unset;
+  min-width: 0;
+  min-height: 18px;
+  padding: 0 5px;
+  margin: 2px 1.5px;
+  border-radius: 99px;
+  background: transparent;
+  color: @subtext0;
+  font-size: 10.5px;
+  font-weight: 700;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+#workspaces button label {
+  padding: 0;
+  margin: 0;
+}
+
+#workspaces button:hover {
+  background: rgba(76, 166, 255, 0.22);
+  color: @text;
+}
+
+#workspaces button.active {
+  background: @mauve;
+  color: #111520;
+}
+
+#workspaces button.urgent {
+  background: #f05a65;
+  color: #111520;
+}
+
+#custom-sysmon {
+  background: rgba(42, 52, 74, 0.48);
+  border: 1px solid rgba(235, 241, 248, 0.10);
+  color: #75d98e;
+  font-size: 11.5px;
+  padding: 0 10px;
+}
+
+#custom-sysmon.warm {
+  color: #f2a649;
+}
+
+#custom-sysmon.critical {
+  color: #f05a65;
+}
+
+#custom-hermes {
+  background: rgba(76, 166, 255, 0.14);
+  border: 1px solid rgba(76, 166, 255, 0.28);
+  color: @mauve;
+  font-size: 11.5px;
+  padding: 0 10px;
+}
+
+#custom-hermes.stopped {
+  color: @subtext0;
+  border-color: rgba(235, 241, 248, 0.12);
+}
+
+#custom-hermes:hover {
+  background: rgba(76, 166, 255, 0.26);
+  color: @text;
+}
+
+#network,
+#custom-network {
+  color: @lavender;
+  padding: 0 7px;
+}
+
+#network.disconnected,
+#network.disabled,
+#custom-network.disconnected,
+#custom-network.disabled {
+  color: #f05a65;
+}
+
+#custom-network.no-internet,
+#custom-network.portal {
+  color: #f2a649;
+}
+
+#bluetooth {
+  color: @sky;
+}
+
+#pulseaudio {
+  color: @pink;
+}
+
+#clock {
+  color: @text;
+  font-weight: 700;
+  font-size: 11.5px;
+  padding: 0 8px;
+}
+
+#battery {
+  color: #ebf1f8;
+  font-size: 11.5px;
+  padding: 0 6px;
+}
+
+#battery.charging,
+#battery.plugged {
+  color: #75d98e;
+}
+
+#battery.warning:not(.charging) {
+  color: #f2a649;
+}
+
+#battery.critical:not(.charging) {
+  color: #f05a65;
+}
+
+#custom-profile {
+  color: @text;
+  min-width: 24px;
+  min-height: 18px;
+  padding: 0 2px;
+  background-image: url("/home/ronancalloway/.cache/ronan-shell/avatar-circle.png");
+  background-repeat: no-repeat;
+  background-size: 18px 18px;
+  background-position: center;
+}
+
+#custom-quick-settings {
+  color: @mauve;
+  padding: 0 6px;
+}
+
+#custom-launcher:hover {
+  background: rgba(76, 166, 255, 0.30);
+  color: @text;
+}
+
+#custom-db-apps:hover {
+  background: rgba(90, 212, 200, 0.28);
+  color: @text;
+}
+
+#custom-bsd-apps:hover {
+  background: rgba(240, 90, 101, 0.28);
+  color: @text;
+}
+
+#custom-kali-apps:hover {
+  background: rgba(111, 184, 255, 0.30);
+  color: @text;
+}
+
+#custom-sysmon:hover,
+#network:hover,
+#custom-network:hover,
+#bluetooth:hover,
+#pulseaudio:hover,
+#clock:hover,
+#battery:hover,
+#custom-profile:hover,
+#custom-quick-settings:hover {
+  background: rgba(235, 241, 248, 0.12);
+  color: @text;
+}
+
+tooltip {
+  background: rgba(31, 39, 56, 0.94);
+  color: @text;
+  border: 1px solid rgba(76, 166, 255, 0.36);
+  border-radius: 9px;
+}
+
+tooltip label {
+  color: @text;
+  padding: 2px 4px;
+}
+
+/* === RONAN SHELL LUNAR CYBER-HUD SPLIT WAYBAR (moonlit-pack only) === */
+window#waybar {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+.modules-left,
+.modules-right {
+  background: rgba(17, 21, 32, 0.84);
+  border: 1px solid rgba(90, 212, 200, 0.30);
+  border-bottom: 1.5px solid rgba(76, 166, 255, 0.58);
+  border-radius: 4px;
+  margin: 3px 6px 0 6px;
+  padding: 0 4px;
+}
+.modules-center {
+  background: rgba(17, 21, 32, 0.78);
+  border: 1px solid rgba(242, 166, 73, 0.34);
+  border-bottom: 1.5px solid rgba(242, 166, 73, 0.65);
+  border-radius: 4px;
+  margin: 3px 6px 0 6px;
+  padding: 0 6px;
+}
+#custom-launcher,
+#custom-db-apps,
+#custom-nix-apps,
+#custom-bsd-apps,
+#custom-kali-apps,
+#workspaces,
+#custom-sysmon,
+#custom-hermes,
+#clock,
+#network,
+#custom-network,
+#bluetooth,
+#pulseaudio,
+#battery,
+#custom-profile,
+#custom-quick-settings {
+  border-radius: 3px;
+}
+#clock {
+  color: #f2a649;
+  letter-spacing: 0.8px;
+}
+#workspaces button {
+  border-radius: 2px;
+}
+#workspaces button.focused {
+  background: #f2a649;
+  color: #111520;
+}
+tooltip {
+  background: rgba(17, 21, 32, 0.94);
+  border: 1px solid rgba(90, 212, 200, 0.45);
+  border-radius: 4px;
+}

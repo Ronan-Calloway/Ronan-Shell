@@ -1,0 +1,16 @@
+[Unit]
+Description=Ronan Shell Wayland components
+BindsTo=niri.service
+PartOf=graphical-session.target
+After=niri.service graphical-session.target
+Conflicts=niri-shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+KillMode=none
+ExecStart=/bin/sh %h/.config/ronan-shell/scripts/start-components.sh
+ExecStop=/bin/sh %h/.config/ronan-shell/scripts/stop-components.sh
+
+[Install]
+WantedBy=niri.service

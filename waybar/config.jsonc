@@ -1,0 +1,147 @@
+{
+  "layer": "top",
+  "position": "top",
+  "spacing": 2,
+  "modules-left": [
+    "custom/launcher",
+    "custom/db-apps",
+    "custom/nix-apps",
+    "custom/bsd-apps",
+    "custom/kali-apps",
+    "niri/workspaces"
+  ],
+  "modules-center": [
+    "clock"
+  ],
+  "modules-right": [
+    "custom/sysmon",
+    "custom/hermes",
+    "custom/network",
+    "bluetooth",
+    "pulseaudio",
+    "battery",
+    "custom/profile",
+    "custom/quick-settings"
+  ],
+  "custom/launcher": {
+    "format": "󰣇 Apps",
+    "on-click": "~/.config/ronan-shell/scripts/ronan-ctl toggle launcher",
+    "tooltip-format": "Applications menu"
+  },
+  "custom/db-apps": {
+    "exec": "/usr/bin/python3 ~/.config/ronan-shell/scripts/db-waybar.py",
+    "exec-if": "command -v distrobox >/dev/null 2>&1",
+    "return-type": "json",
+    "interval": 15,
+    "on-click": "~/.config/ronan-shell/scripts/ronan-ctl toggle db-launcher"
+  },
+  "custom/nix-apps": {
+    "exec": "/usr/bin/python3 ~/.config/ronan-shell/scripts/nix-waybar.py",
+    "exec-if": "command -v nix >/dev/null 2>&1 || [ -d /nix ]",
+    "return-type": "json",
+    "interval": 15,
+    "on-click": "~/.config/ronan-shell/scripts/ronan-ctl toggle nix-launcher"
+  },
+  "custom/bsd-apps": {
+    "exec": "/usr/bin/python3 ~/.config/ronan-shell/scripts/bsd-waybar.py",
+    "exec-if": "command -v bsdctl >/dev/null 2>&1 || [ -x \"$HOME/.local/bin/bsdctl\" ]",
+    "return-type": "json",
+    "interval": 15,
+    "on-click": "~/.config/ronan-shell/scripts/ronan-ctl toggle bsd-launcher"
+  },
+  "niri/workspaces": {
+    "format": "{index}",
+    "disable-scroll": false,
+    "all-outputs": false
+  },
+  "custom/sysmon": {
+    "exec": "/usr/bin/python3 ~/.config/ronan-shell/scripts/sysmon-waybar.py",
+    "return-type": "json",
+    "interval": 3,
+    "on-click": "~/.config/ronan-shell/scripts/ronan-ctl toggle center"
+  },
+  "custom/hermes": {
+    "exec": "/usr/bin/python3 ~/.config/ronan-shell/scripts/hermes-waybar.py",
+    "exec-if": "[ -d \"$HOME/.hermes\" ]",
+    "return-type": "json",
+    "interval": 10,
+    "on-click": "/usr/bin/python3 ~/.config/ronan-shell/scripts/hermes-companion.py"
+  },
+  "bluetooth": {
+    "format": "󰂯",
+    "format-connected": "󰂱  {device_alias}",
+    "format-disabled": "󰂲",
+    "tooltip-format": "Bluetooth: {status}",
+    "tooltip-format-connected": "{device_alias}",
+    "on-click": "~/.config/ronan-shell/scripts/ronan-ctl toggle quick-settings",
+    "on-click-right": "~/.config/ronan-shell/scripts/ronan-ctl toggle bluetooth-popup"
+  },
+  "pulseaudio": {
+    "format": "{icon}  {volume}%",
+    "format-muted": "󰝟  Muted",
+    "format-icons": {
+      "default": [
+        "󰕿",
+        "󰖀",
+        "󰕾"
+      ]
+    },
+    "on-click": "~/.config/ronan-shell/scripts/ronan-ctl toggle quick-settings",
+    "on-click-right": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
+    "on-scroll-up": "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+",
+    "on-scroll-down": "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"
+  },
+  "clock": {
+    "format": "{:%d %b %H:%M}",
+    "tooltip": false,
+    "on-click": "~/.config/ronan-shell/scripts/ronan-ctl toggle center"
+  },
+  "battery": {
+    "format": "{icon} {capacity}%",
+    "format-charging": "󰂄 {capacity}%",
+    "format-plugged": "󰚥 {capacity}%",
+    "format-icons": [
+      "󰁺",
+      "󰁻",
+      "󰁼",
+      "󰁽",
+      "󰁾",
+      "󰁿",
+      "󰂀",
+      "󰂁",
+      "󰂂",
+      "󰁹"
+    ],
+    "states": {
+      "warning": 30,
+      "critical": 15
+    },
+    "tooltip-format": "Battery: {capacity}% ({timeTo})",
+    "on-click": "~/.config/ronan-shell/scripts/ronan-ctl toggle quick-settings"
+  },
+  "custom/profile": {
+    "format": " ",
+    "on-click": "~/.config/ronan-shell/scripts/ronan-ctl toggle quick-settings",
+    "tooltip-format": "Quick Settings"
+  },
+  "custom/quick-settings": {
+    "format": "󰅀",
+    "on-click": "~/.config/ronan-shell/scripts/ronan-ctl toggle quick-settings",
+    "tooltip-format": "Quick Settings"
+  },
+  "height": 30,
+  "custom/kali-apps": {
+    "exec": "/usr/bin/python3 ~/.config/ronan-shell/scripts/kali-waybar.py",
+    "exec-if": "ls \"$HOME/.local/share/applications\"/kali-db-*.desktop >/dev/null 2>&1",
+    "return-type": "json",
+    "interval": 15,
+    "on-click": "~/.config/ronan-shell/scripts/ronan-ctl toggle kali-launcher"
+  },
+  "custom/network": {
+    "exec": "/usr/bin/python3 ~/.config/ronan-shell/scripts/net-waybar.py",
+    "return-type": "json",
+    "restart-interval": 5,
+    "on-click": "~/.config/ronan-shell/scripts/ronan-ctl toggle quick-settings",
+    "on-click-right": "~/.config/ronan-shell/scripts/ronan-ctl toggle wifi-popup"
+  }
+}

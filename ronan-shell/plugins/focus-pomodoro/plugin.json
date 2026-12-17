@@ -1,0 +1,13 @@
+{
+  "id": "focus-pomodoro",
+  "name": "Focus Pomodoro",
+  "version": "1.0.0",
+  "author": "Ronan Community",
+  "description": "25-minute focus timer pill for the bar. Left-click to toggle, right-click to reset.",
+  "type": "bar-module",
+  "entrypoint": "main.py",
+  "interval": 1,
+  "on_click": "main.py --toggle",
+  "on_click_right": "main.py --reset",
+  "icon": "\udb81\udd1f"
+}

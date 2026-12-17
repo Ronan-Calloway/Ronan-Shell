@@ -1,0 +1,20 @@
+font=JetBrainsMono Nerd Font 10
+background-color=#111520e6
+text-color=#ebf1f8
+border-color=#4ca6ff58
+progress-color=over #4ca6ff
+border-size=1
+border-radius=16
+padding=14
+margin=0
+width=350
+height=160
+icons=1
+icon-location=left
+max-visible=4
+default-timeout=5000
+anchor=top-right
+layer=overlay
+
+[mode=do-not-disturb]
+invisible=1
