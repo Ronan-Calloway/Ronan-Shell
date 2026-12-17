@@ -1568,6 +1568,33 @@ class RonanSettingsApp(Gtk.Window):
                 self._set_widget_style,
             ),
             "Theme Default follows each theme's HUD style · Cloud Glass uses soft translucent cards",
+        )
+        self._add_row(
+            c0,
+            "Widget Opacity",
+            self._make_slider(
+                12,
+                92,
+                2,
+                int(round(float(self.cfg["appearance"].get("widget_opacity", 0.44)) * 100)),
+                "%",
+                self._set_widget_opacity,
+            ),
+            "Card translucency for desktop widgets",
+        )
+        self._add_row(
+            c0,
+            "Widget Layout",
+            self._make_segmented(
+                (
+                    ("compact", "Compact"),
+                    ("balanced", "Balanced"),
+                    ("full", "Full"),
+                ),
+                w.get("layout", "balanced"),
+                self._set_widget_layout,
+            ),
+            "Compact hides extra cards · Full shows everything",
             last=True,
         )
         vbox.pack_start(w0, False, False, 0)
@@ -1579,15 +1606,66 @@ class RonanSettingsApp(Gtk.Window):
             ("show_storage", "Storage & Network", "Disk bar, active Wi-Fi, and live RX/TX speeds"),
             ("show_containers", "Containers", "Running Distrobox & NixOS status badges"),
         )
-        for idx, (key, ttl, desc) in enumerate(left_items):
+        left_extra = (
+            ("show_weather", "Weather", "Compact weather card from wttr.in cache"),
+            ("show_holiday", "Upcoming Holiday", "Next Indonesian public holiday countdown"),
+            ("show_notes", "Quick Notes", "Scratchpad text shown on the desktop"),
+            ("show_todo", "Todo List", "Simple checklist shown on the desktop"),
+        )
+        left_all = left_items + left_extra
+        for idx, (key, ttl, desc) in enumerate(left_all):
             self._add_row(
                 c1,
                 ttl,
                 self._make_switch(w[key], lambda v, k=key: self._set_widget(k, v)),
                 desc,
-                last=(idx == len(left_items) - 1),
+                last=(idx == len(left_all) - 1),
             )
         vbox.pack_start(w1, False, False, 0)
+
+        # Notes & Todo editors
+        w1b, c1b = self._make_group("Notes & Todo Content")
+        notes_e = Gtk.Entry()
+        notes_e.get_style_context().add_class("rs-entry")
+        notes_e.set_placeholder_text("Write a quick note...")
+        notes_e.set_text(w.get("notes", "") or "")
+        notes_e.connect("changed", lambda e: self._set_widget_text("notes", e.get_text()))
+        self._add_row(c1b, "Quick Note", notes_e, "Saved live to shell settings")
+        todo_e = Gtk.Entry()
+        todo_e.get_style_context().add_class("rs-entry")
+        todo_e.set_placeholder_text("One item per line · prefix [x] for done")
+        todo_e.set_text("\n".join(w.get("todos") or []))
+        todo_e.connect("changed", lambda e: self._set_widget_todos(e.get_text()))
+        self._add_row(c1b, "Todo Items", todo_e, "One item per line; [x] marks done", last=True)
+        vbox.pack_start(w1b, False, False, 0)
+
+        # Quick actions selection
+        w1c, c1c = self._make_group("Quick Actions")
+        self._act_checks = {}
+        act_opts = (
+            ("terminal", "Terminal"),
+            ("screenshot", "Screenshot"),
+            ("handheld", "Handheld"),
+            ("dnd", "Do Not Disturb"),
+            ("lock", "Lock"),
+            ("suspend", "Suspend"),
+            ("settings", "Settings"),
+            ("theme", "Next Theme"),
+            ("media", "Play/Pause"),
+            ("wifi", "Wi-Fi"),
+            ("quick", "Quick Settings"),
+            ("center", "Center"),
+        )
+        cur_acts = w.get("actions") or ["terminal", "screenshot", "handheld", "dnd", "lock", "suspend"]
+        act_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        for key, lbl in act_opts[:6]:
+            chk = Gtk.CheckButton(label=lbl)
+            chk.set_active(key in cur_acts)
+            chk.connect("toggled", self._on_action_toggle, key)
+            self._act_checks[key] = chk
+            act_box.pack_start(chk, False, False, 0)
+        self._add_row(c1c, "Visible Buttons", act_box, "Choose which quick actions appear", last=True)
+        vbox.pack_start(w1c, False, False, 0)
 
         w2, c2 = self._make_group("Right Column & Media")
         right_items = (
@@ -1621,6 +1699,42 @@ class RonanSettingsApp(Gtk.Window):
         if not ronan_common.send_daemon_cmd("reload-theme"):
             shell_config.apply_widgets_settings(self.cfg)
         self._flash_status("Widget style: Cloud Glass" if val == "cloud-glass" else "Widget style: Theme Default")
+
+    def _set_widget_opacity(self, val):
+        self.cfg["appearance"]["widget_opacity"] = round(val, 2)
+        self._save()
+        if not ronan_common.send_daemon_cmd("reload-theme"):
+            shell_config.apply_widgets_settings(self.cfg)
+        self._flash_status(f"Widget opacity: {int(round(val * 100))}%")
+
+    def _set_widget_layout(self, val):
+        self.cfg["widgets"]["layout"] = val
+        self._save()
+        shell_config.apply_widgets_settings(self.cfg)
+        self._flash_status(f"Widget layout: {val.title()}")
+
+    def _set_widget_text(self, key, val):
+        self.cfg["widgets"][key] = val
+        self._save()
+        shell_config.apply_widgets_settings(self.cfg)
+
+    def _set_widget_todos(self, raw):
+        lines = [ln.strip() for ln in raw.splitlines() if ln.strip()]
+        self.cfg["widgets"]["todos"] = lines
+        self._save()
+        shell_config.apply_widgets_settings(self.cfg)
+
+    def _on_action_toggle(self, chk, key):
+        if getattr(self, "_updating", False):
+            return
+        acts = list(self.cfg["widgets"].get("actions") or [])
+        if chk.get_active() and key not in acts:
+            acts.append(key)
+        elif not chk.get_active() and key in acts:
+            acts.remove(key)
+        self.cfg["widgets"]["actions"] = acts
+        self._save()
+        shell_config.apply_widgets_settings(self.cfg)
 
     # ---------- Page 5: Appearance ----------
     def _build_appearance_page(self):

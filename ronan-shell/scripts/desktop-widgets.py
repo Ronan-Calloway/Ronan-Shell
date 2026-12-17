@@ -330,10 +330,13 @@ def _refresh_widget_theme_cache():
         wstyle = "default"
     _CACHED_SKY_GLASS = wstyle == "cloud-glass"
     _CACHED_CYBER = t.get("ui_style") == "cyber-hud" and not _CACHED_SKY_GLASS
+    pal = dict(t)
+    if t.get("id") == "skybound-duo" and isinstance(t.get("widget_palette"), dict):
+        pal.update(t["widget_palette"])
     _CACHED_RGB = {
-        k: ronan_theme.hex_to_rgb_float(t[k])
+        k: ronan_theme.hex_to_rgb_float(pal[k])
         for k in ("aqua", "secondary", "tertiary", "accent", "green", "blue", "red", "text", "subtext_hi", "muted", "bg_deep")
-        if k in t
+        if k in pal
     }
     return t
 
@@ -354,7 +357,7 @@ def _get_scanline_pattern():
     if _SCANLINE_PATTERN is None:
         surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, 2, 4)
         pcr = cairo.Context(surf)
-        pcr.set_source_rgba(0.337, 0.831, 0.867, 0.045)
+        pcr.set_source_rgba(0.70, 0.78, 0.86, 0.035)
         pcr.rectangle(0, 0, 2, 1)
         pcr.fill()
         pat = cairo.SurfacePattern(surf)
@@ -616,6 +619,149 @@ def _count_tcp_listen():
     except OSError:
         pass
     return cnt
+
+
+WEATHER_CACHE_FILE = os.path.join(ronan_common.RUNTIME_DIR, "weather.json")
+WEATHER_FETCH_TS = 0.0
+
+
+def _weather_icon(code):
+    try:
+        c = int(code)
+    except (TypeError, ValueError):
+        return "󰖐"
+    if c == 113:
+        return "󰖙"
+    if c in (116, 119):
+        return "󰖕"
+    if c in (122, 143, 248, 260):
+        return "󰖐"
+    if c in (200, 386, 389, 392, 395):
+        return "󰖓"
+    if c in (179, 182, 185, 227, 230, 323, 326, 329, 332, 335, 338, 368, 371):
+        return "󰖘"
+    return "󰖗"
+
+
+def _load_weather():
+    global WEATHER_FETCH_TS
+    if os.path.isfile(WEATHER_CACHE_FILE):
+        try:
+            age = time.time() - os.path.getmtime(WEATHER_CACHE_FILE)
+            with open(WEATHER_CACHE_FILE, "r", encoding="utf-8") as fh:
+                data = json.load(fh)
+            if isinstance(data, dict) and "temp_c" in data:
+                if age > 1200 and time.time() - WEATHER_FETCH_TS > 1200:
+                    WEATHER_FETCH_TS = time.time()
+                    threading.Thread(target=_fetch_weather_bg, daemon=True).start()
+                return data
+        except (OSError, json.JSONDecodeError):
+            pass
+    if time.time() - WEATHER_FETCH_TS > 300:
+        WEATHER_FETCH_TS = time.time()
+        threading.Thread(target=_fetch_weather_bg, daemon=True).start()
+    return None
+
+
+def _fetch_weather_bg():
+    try:
+        req = urllib.request.Request("https://wttr.in/?format=j1", headers={"User-Agent": "ronan-shell/2.0"})
+        with urllib.request.urlopen(req, timeout=5.0) as resp:
+            raw = json.loads(resp.read().decode("utf-8"))
+        cur = (raw.get("current_condition") or [{}])[0]
+        area = (raw.get("nearest_area") or [{}])[0]
+        city = area["areaName"][0].get("value", "") if area.get("areaName") else ""
+        desc = cur["weatherDesc"][0].get("value", "") if cur.get("weatherDesc") else ""
+        data = {
+            "location": city or "Local",
+            "temp_c": cur.get("temp_C", "--"),
+            "feels_c": cur.get("FeelsLikeC", "--"),
+            "humidity": cur.get("humidity", "--"),
+            "wind": cur.get("windspeedKmph", "--"),
+            "code": cur.get("weatherCode", ""),
+            "desc": desc or "Clear",
+            "forecast": [],
+        }
+        os.makedirs(ronan_common.RUNTIME_DIR, exist_ok=True)
+        with open(WEATHER_CACHE_FILE, "w", encoding="utf-8") as fh:
+            json.dump(data, fh)
+    except Exception:
+        pass
+
+
+_HOLIDAY_FETCHING = set()
+
+
+def _fetch_holidays_bg(year):
+    if year in _HOLIDAY_FETCHING:
+        return
+    _HOLIDAY_FETCHING.add(year)
+
+    def worker():
+        try:
+            req = urllib.request.Request(
+                f"https://date.nager.at/api/v3/PublicHolidays/{year}/ID",
+                headers={"User-Agent": "ronan-shell/2.0"},
+            )
+            with urllib.request.urlopen(req, timeout=5.0) as resp:
+                raw = json.loads(resp.read().decode("utf-8"))
+            if isinstance(raw, list) and raw:
+                d = os.path.join(ronan_common.CACHE_DIR, "id-holidays")
+                os.makedirs(d, exist_ok=True)
+                with open(os.path.join(d, f"{year}.json"), "w", encoding="utf-8") as fh:
+                    json.dump(raw, fh)
+        except Exception:
+            pass
+        finally:
+            _HOLIDAY_FETCHING.discard(year)
+
+    threading.Thread(target=worker, daemon=True).start()
+
+
+def _next_holiday():
+    import datetime
+    today = datetime.date.today()
+    best = None
+    years = (today.year, today.year + 1)
+    for yr in years:
+        cf = os.path.join(ronan_common.CACHE_DIR, "id-holidays", f"{yr}.json")
+        if not os.path.isfile(cf):
+            _fetch_holidays_bg(yr)
+            continue
+        try:
+            with open(cf, "r", encoding="utf-8") as fh:
+                raw = json.load(fh)
+            for item in raw:
+                try:
+                    dt = datetime.date.fromisoformat(item.get("date", ""))
+                except ValueError:
+                    continue
+                if dt >= today and (best is None or dt < best[0]):
+                    best = (dt, item.get("localName") or item.get("name") or "Holiday")
+        except (OSError, json.JSONDecodeError):
+            continue
+    if best is None:
+        # Fallback: fixed national holidays when cache isn't available yet
+        fixed = (
+            (1, 1, "Tahun Baru Masehi"),
+            (5, 1, "Hari Buruh"),
+            (6, 1, "Hari Lahir Pancasila"),
+            (8, 17, "Hari Kemerdekaan RI"),
+            (12, 25, "Hari Raya Natal"),
+        )
+        cand = []
+        for yr in (today.year, today.year + 1):
+            for m, d, nm in fixed:
+                dt = datetime.date(yr, m, d)
+                if dt >= today:
+                    cand.append((dt, nm))
+        if cand:
+            dt, nm = min(cand, key=lambda x: x[0])
+            best = (dt, nm)
+    if best is None:
+        return None
+    days = (best[0] - today).days
+    return best[1], days
 
 
 def _draw_left_hud_backdrop(cr, deep, aq):
@@ -2596,7 +2742,8 @@ class LeftDesktopWidgets(Gtk.Window):
         self._last_day = -1
         self.connect("destroy", lambda *_: setattr(self, "_alive", False))
 
-        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        outer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        outer.set_valign(Gtk.Align.START)
         self.add(outer)
 
         col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
@@ -3029,7 +3176,7 @@ class RightDesktopWidgets(Gtk.Window):
         ctrls = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
         ctrls.set_valign(Gtk.Align.CENTER)
         self.play_btn = None
-        for ico, act in (("󰒮", "previous"), ("󰏤", "play-pause"), ("󰒭", "next")):
+        for ico, act in (("󰒮", "previous"), ("󰏤", "play-pause"), ("󰒭", "next"), ("󰒝", "shuffle"), ("󰑮", "loop")):
             b = Gtk.Button(label=ico)
             b.get_style_context().add_class("w-media-btn")
             b.connect("clicked", self._on_media_btn, act)
@@ -3123,18 +3270,72 @@ class RightDesktopWidgets(Gtk.Window):
         self.act_card.get_style_context().add_class("w-glass-card")
         self.act_card.connect_after("draw", _draw_hud_card_overlay)
         self.act_card.set_homogeneous(True)
-        for lbl, cmd in (
-            ("󰆍", ["kitty"]),
-            ("󰄀", ["niri", "msg", "action", "screenshot"]),
-            ("󰺵", [os.path.join(SCRIPTS_DIR, "handheld-ctl.sh"), "toggle"]),
-            ("󰌾", [os.path.join(SCRIPTS_DIR, "lockscreen.sh")]),
-            ("󰤄", ["systemctl", "suspend"]),
-        ):
-            b = Gtk.Button(label=lbl)
-            b.get_style_context().add_class("w-action-btn")
-            b.connect("clicked", lambda _, c=cmd: ronan_common.launch_detached(c))
-            self.act_card.pack_start(b, True, True, 0)
+        self._act_children = []
+        self._act_sig = None
+        self._rebuild_actions(shell_config.load_settings()["widgets"].get("actions"))
         col.pack_start(self.act_card, False, False, 0)
+
+        # 5. Compact Info Stack (Weather, Upcoming, Notes, Todo)
+        self.extra_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        self.extra_box.set_halign(Gtk.Align.END)
+        self.extra_box.set_size_request(324, -1)
+
+        self.weather_card = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        self.weather_card.get_style_context().add_class("w-glass-card")
+        self.weather_card.connect_after("draw", _draw_hud_card_overlay)
+        self.weather_ico = Gtk.Label(label="󰖐")
+        self.weather_ico.get_style_context().add_class("w-val")
+        wcol = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        self.weather_temp = Gtk.Label(label="--°C", xalign=0)
+        self.weather_temp.get_style_context().add_class("w-val")
+        self.weather_desc = Gtk.Label(label="Fetching...", xalign=0)
+        self.weather_desc.set_ellipsize(Pango.EllipsizeMode.END)
+        self.weather_desc.get_style_context().add_class("w-sub")
+        wcol.pack_start(self.weather_temp, False, False, 0)
+        wcol.pack_start(self.weather_desc, False, False, 0)
+        self.weather_card.pack_start(self.weather_ico, False, False, 0)
+        self.weather_card.pack_start(wcol, True, True, 0)
+        self.extra_box.pack_start(self.weather_card, False, False, 0)
+
+        self.holiday_card = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        self.holiday_card.get_style_context().add_class("w-glass-card")
+        self.holiday_card.connect_after("draw", _draw_hud_card_overlay)
+        self.holiday_lbl = Gtk.Label(label="—", xalign=0)
+        self.holiday_lbl.set_ellipsize(Pango.EllipsizeMode.END)
+        self.holiday_lbl.get_style_context().add_class("w-val")
+        self.holiday_sub = Gtk.Label(label="", xalign=1)
+        self.holiday_sub.get_style_context().add_class("w-sub")
+        self.holiday_card.pack_start(self.holiday_lbl, True, True, 0)
+        self.holiday_card.pack_end(self.holiday_sub, False, False, 0)
+        self.extra_box.pack_start(self.holiday_card, False, False, 0)
+
+        self.notes_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
+        self.notes_card.get_style_context().add_class("w-glass-card")
+        self.notes_card.connect_after("draw", _draw_hud_card_overlay)
+        nh = Gtk.Label(label="NOTES", xalign=0)
+        nh.get_style_context().add_class("w-card-hdr")
+        self.notes_card.pack_start(nh, False, False, 0)
+        self.notes_lbl = Gtk.Label(label="", xalign=0)
+        self.notes_lbl.set_line_wrap(True)
+        self.notes_lbl.set_max_width_chars(40)
+        self.notes_lbl.get_style_context().add_class("w-sub")
+        self.notes_card.pack_start(self.notes_lbl, False, False, 0)
+        self.extra_box.pack_start(self.notes_card, False, False, 0)
+
+        self.todo_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
+        self.todo_card.get_style_context().add_class("w-glass-card")
+        self.todo_card.connect_after("draw", _draw_hud_card_overlay)
+        th = Gtk.Label(label="TODO", xalign=0)
+        th.get_style_context().add_class("w-card-hdr")
+        self.todo_card.pack_start(th, False, False, 0)
+        self.todo_lbl = Gtk.Label(label="", xalign=0)
+        self.todo_lbl.set_line_wrap(True)
+        self.todo_lbl.set_max_width_chars(40)
+        self.todo_lbl.get_style_context().add_class("w-sub")
+        self.todo_card.pack_start(self.todo_lbl, False, False, 0)
+        self.extra_box.pack_start(self.todo_card, False, False, 0)
+
+        col.pack_start(self.extra_box, False, False, 0)
 
         self._wcfg = shell_config.load_settings()["widgets"]
         self.apply_config()
@@ -3146,6 +3347,10 @@ class RightDesktopWidgets(Gtk.Window):
         GLib.timeout_add(1500, self._tick_media)
         GLib.timeout_add(4000, self._tick_procs)
         GLib.timeout_add(150, self._tick_lyrics_cursor)
+        self._tick_weather()
+        self._tick_holiday()
+        GLib.timeout_add(60000, self._tick_weather)
+        GLib.timeout_add(600000, self._tick_holiday)
 
     def apply_config(self):
         _refresh_widget_theme_cache()
@@ -3196,6 +3401,8 @@ class RightDesktopWidgets(Gtk.Window):
             self.act_card.set_size_request(324, -1)
 
         self.act_card.set_visible(self._wcfg.get("show_actions", True))
+        self._rebuild_actions(self._wcfg.get("actions"))
+        self._apply_extra_config(self._wcfg)
         if not self._wcfg.get("show_media", True):
             self.visualizer.set_active(False)
             self.media_card.hide()
@@ -3267,11 +3474,16 @@ class RightDesktopWidgets(Gtk.Window):
             self.visualizer.stop()
 
     def _on_media_btn(self, _btn, action):
-        cmd = (
-            ["playerctl", "-p", self._active_player_id, action]
-            if self._active_player_id
-            else ["playerctl", "--all-players", action]
-        )
+        if action == "shuffle":
+            cmd = ["playerctl", "-p", self._active_player_id, "shuffle", "Toggle"] if self._active_player_id else ["playerctl", "--all-players", "shuffle", "Toggle"]
+        elif action == "loop":
+            cmd = ["playerctl", "-p", self._active_player_id, "loop", "Playlist"] if self._active_player_id else ["playerctl", "--all-players", "loop", "Playlist"]
+        else:
+            cmd = (
+                ["playerctl", "-p", self._active_player_id, action]
+                if self._active_player_id
+                else ["playerctl", "--all-players", action]
+            )
         ronan_common.launch_detached(cmd)
         GLib.timeout_add(250, lambda: (self._tick_media(), False)[1])
 
@@ -3384,6 +3596,157 @@ class RightDesktopWidgets(Gtk.Window):
             self.player_pills_box.pack_start(b, False, False, 0)
 
         self.player_pills_box.show_all()
+
+    ACTIONS = {
+        "terminal": ("󰆍", "Terminal", "launch", ["kitty"]),
+        "screenshot": ("󰄀", "Screenshot", "launch", ["niri", "msg", "action", "screenshot"]),
+        "handheld": ("󰺵", "Handheld Mode", "launch", ["handheld-ctl.sh", "toggle"]),
+        "lock": ("󰌾", "Lock Screen", "launch", ["lockscreen.sh"]),
+        "suspend": ("󰤄", "Suspend", "launch", ["systemctl", "suspend"]),
+        "dnd": ("󰂛", "Do Not Disturb", "dnd", []),
+        "settings": ("󰒓", "Ronan Settings", "launch", ["ronan-settings.py"]),
+        "theme": ("󰸉", "Next Theme", "theme", []),
+        "media": ("󰐊", "Play / Pause", "media", ["play-pause"]),
+        "wifi": ("󰖩", "Wi-Fi", "popup", ["wifi-popup"]),
+        "quick": ("󰒲", "Quick Settings", "popup", ["quick-settings"]),
+        "center": ("󰃭", "Calendar & Center", "popup", ["center"]),
+    }
+
+    def _action_visible_list(self, actions):
+        if not isinstance(actions, list) or not actions:
+            return ["terminal", "screenshot", "handheld", "lock", "suspend"]
+        return [a for a in actions if a in self.ACTIONS][:8]
+
+    def _rebuild_actions(self, actions=None):
+        acts = self._action_visible_list(actions)
+        sig = tuple(acts)
+        if sig == self._act_sig:
+            return
+        self._act_sig = sig
+        for c in list(self._act_children):
+            self.act_card.remove(c)
+        self._act_children = []
+        for key in acts:
+            ico, tip, kind, payload = self.ACTIONS[key]
+            b = Gtk.Button(label=ico)
+            b.set_tooltip_text(tip)
+            b.get_style_context().add_class("w-action-btn")
+            if key == "dnd":
+                b.get_style_context().add_class("w-dnd-btn")
+                b.set_label("󰂛" if self._dnd_on() else "󰂚")
+            b.connect("clicked", lambda _btn, k=key: self._run_action(k))
+            self.act_card.pack_start(b, True, True, 0)
+            self._act_children.append(b)
+        self.act_card.show_all()
+
+    @staticmethod
+    def _dnd_path():
+        return os.path.join(ronan_common.RUNTIME_DIR, "dnd.state")
+
+    def _dnd_on(self):
+        try:
+            return open(self._dnd_path(), "r", encoding="utf-8").read().strip() in ("1", "true", "on")
+        except OSError:
+            return False
+
+    def _toggle_dnd(self):
+        on = not self._dnd_on()
+        try:
+            os.makedirs(ronan_common.RUNTIME_DIR, exist_ok=True)
+            with open(self._dnd_path(), "w", encoding="utf-8") as fh:
+                fh.write("1\n" if on else "0\n")
+        except OSError:
+            pass
+        if not ronan_common.send_daemon_cmd("notify-dnd"):
+            pidf = os.path.join(ronan_common.RUNTIME_DIR, "notify.pid")
+            try:
+                os.kill(int(open(pidf).read().strip()), signal.SIGUSR1)
+            except Exception:
+                pass
+        self._act_sig = None
+        self._rebuild_actions(self._wcfg.get("actions"))
+
+    def _run_action(self, key):
+        ico, tip, kind, payload = self.ACTIONS[key]
+        if kind == "dnd":
+            self._toggle_dnd()
+            return
+        if kind == "theme":
+            ronan_common.launch_detached(
+                ["/usr/bin/python3", os.path.join(SCRIPTS_DIR, "theme-switch.py"), "--next", "--no-wallpaper"]
+            )
+            return
+        if kind == "media":
+            self._on_media_btn(None, payload[0])
+            return
+        if kind == "popup":
+            ctl = os.path.join(SCRIPTS_DIR, "ronan-ctl")
+            if os.path.isfile(ctl):
+                ronan_common.launch_detached([ctl, "toggle", payload[0]])
+            return
+        cmd = list(payload)
+        if cmd and cmd[0] in ("handheld-ctl.sh", "lockscreen.sh", "ronan-settings.py"):
+            cmd[0] = os.path.join(SCRIPTS_DIR, cmd[0])
+            if cmd[0].endswith(".py"):
+                cmd = ["/usr/bin/python3"] + cmd
+        ronan_common.launch_detached(cmd)
+
+    def _apply_extra_config(self, w):
+        layout = w.get("layout", "balanced")
+        show_weather = w.get("show_weather", True)
+        show_holiday = w.get("show_holiday", True)
+        show_notes = w.get("show_notes", True)
+        show_todo = w.get("show_todo", True)
+        if layout == "compact":
+            show_weather = False
+        elif layout == "full":
+            show_weather = show_holiday = show_notes = show_todo = True
+        self.weather_card.set_visible(show_weather)
+        self.holiday_card.set_visible(show_holiday)
+        notes = (w.get("notes") or "").strip()
+        self.notes_card.set_visible(show_notes and bool(notes))
+        if notes:
+            self.notes_lbl.set_text(notes)
+        todos = [t for t in (w.get("todos") or []) if str(t).strip()]
+        self.todo_card.set_visible(show_todo and bool(todos))
+        if todos:
+            lines = []
+            for item in todos[:6]:
+                s2 = str(item).strip()
+                done = s2.startswith("[x]") or s2.startswith("[X]")
+                txt = s2[3:].strip() if s2[:3].lower() in ("[x]", "[ ]") else s2
+                lines.append(("☑ " if done else "☐ ") + txt)
+            self.todo_lbl.set_text("\n".join(lines))
+        self.extra_box.set_visible(
+            show_weather or show_holiday or (show_notes and bool(notes)) or (show_todo and bool(todos))
+        )
+
+    def _tick_weather(self):
+        if not self._alive:
+            return False
+        data = _load_weather()
+        if not data:
+            return True
+        temp = data.get("temp_c", "--")
+        desc = data.get("desc", "")
+        loc = data.get("location", "")
+        self.weather_ico.set_text(_weather_icon(data.get("code", "")))
+        self.weather_temp.set_text(f"{temp}°C")
+        self.weather_desc.set_text(f"{desc} · {loc}" if loc else desc)
+        return True
+
+    def _tick_holiday(self):
+        if not self._alive:
+            return False
+        nxt = _next_holiday()
+        if not nxt:
+            self.holiday_lbl.set_text("—")
+            self.holiday_sub.set_text("")
+            return True
+        name, days = nxt
+        self.holiday_lbl.set_text(name)
+        self.holiday_sub.set_text("Today" if days == 0 else f"in {days}d")
+        return True
 
     def _tick_sys(self):
         if not self._alive:

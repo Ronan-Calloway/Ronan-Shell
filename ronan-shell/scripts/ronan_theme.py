@@ -582,6 +582,15 @@ BUILTIN_THEMES = {
             ("Slime Green", "#75d98e"),
             ("Cerulean", "#6fb8ff"),
         ],
+        "widget_palette": {
+            "aqua": "#86a8c4",
+            "secondary": "#cfa068",
+            "tertiary": "#c47276",
+            "accent": "#7e9cc0",
+            "green": "#82ad98",
+            "blue": "#8fb2cd",
+            "red": "#cc7479",
+        },
         "kitty": {
             "label": "Skybound Duo (Cerulean Wings & Canyon Flame)",
             "opacity": "0.84",
@@ -882,15 +891,75 @@ def apply_css_theme(css, theme=None):
     out = _CSS_TOKEN_RE.sub(_replace, text)
     if t.get("ui_style") == "cyber-hud":
         out = out + "\n" + _render_cyber_hud_gtk_css(t)
+    if t.get("id") == "skybound-duo" and t.get("widget_palette"):
+        out = out + "\n" + _render_skybound_widget_palette_css(t)
     widgets_cfg = _read_settings_raw().get("widgets", {})
     if isinstance(widgets_cfg, dict) and widgets_cfg.get("style") == "cloud-glass":
         out = out + "\n" + _render_sky_glass_widget_css(t)
     return out.encode("utf-8") if is_bytes else out
 
 
+def _widget_opacity():
+    try:
+        raw = _read_settings_raw()
+        v = float(raw.get("appearance", {}).get("widget_opacity", 0.44))
+        return max(0.12, min(0.92, v))
+    except Exception:
+        return 0.44
+
+
+def _render_skybound_widget_palette_css(t):
+    """Muted wallpaper-matched widget palette override for skybound-duo cyber HUD."""
+    wp = t.get("widget_palette") or {}
+    aq = hex_to_rgb_css(wp.get("aqua", t["aqua"]))
+    sec = hex_to_rgb_css(wp.get("secondary", t["secondary"]))
+    acc = hex_to_rgb_css(wp.get("accent", t["accent"]))
+    grn = hex_to_rgb_css(wp.get("green", t["green"]))
+    deep = hex_to_rgb_css(t["bg_deep"])
+    return f"""
+/* === RONAN SHELL SKYBOUND-DUO MUTED WIDGET PALETTE === */
+.w-glass-card {{
+  border-color: rgba({aq}, 0.30);
+  box-shadow: inset 0 1px 0 rgba({sec}, 0.14), inset 0 -1px 0 rgba({acc}, 0.12);
+}}
+.w-clock-card {{
+  border-color: rgba({aq}, 0.34);
+  border-top: 2px solid rgba({sec}, 0.58);
+}}
+.w-time {{ color: {t["secondary"]}; }}
+.w-date {{ color: {t["text"]}; }}
+.w-greet {{ color: {t["text"]}; }}
+.w-arch-line {{ color: {t["aqua"]}; }}
+.w-card-hdr {{ color: {t["aqua"]}; border-bottom-color: rgba({aq}, 0.22); }}
+.w-cal-today {{ background-color: {t["secondary"]}; color: {t["bg_deep"]}; }}
+.w-disk-bar trough,
+.w-media-bar trough {{ background-color: rgba({aq}, 0.14); }}
+.w-disk-bar progress,
+.w-media-bar progress {{ background-image: linear-gradient(90deg, {t["aqua"]}, {t["secondary"]}, {t["accent"]}); }}
+.w-ctr-chip,
+.w-player-pill,
+.w-media-btn,
+.w-mini-btn,
+.w-action-btn {{ border-color: rgba({aq}, 0.28); }}
+.w-player-pill.active {{ border-color: rgba({sec}, 0.70); color: {t["secondary"]}; }}
+.w-cyber-actions-bare {{ border-bottom-color: rgba({aq}, 0.60); }}
+.w-cyber-actions-bare .w-action-btn {{
+  background-color: rgba({deep}, 0.58);
+  border-color: rgba({aq}, 0.46);
+  border-top-color: rgba({sec}, 0.62);
+  color: {t["aqua"]};
+}}
+.w-cyber-actions-bare .w-action-btn:hover {{
+  border-color: {t["secondary"]};
+  color: {t["secondary"]};
+}}
+"""
+
+
 def _render_cyber_hud_gtk_css(t):
     """Bespoke Lunar Tactical Cyber-HUD overrides applied strictly to cyber-hud themes."""
     deep = hex_to_rgb_css(t["bg_deep"])
+    wop = _widget_opacity()
     acc = hex_to_rgb_css(t["accent"])
     aqua = hex_to_rgb_css(t["aqua"])
     sec = hex_to_rgb_css(t["secondary"])
@@ -898,13 +967,13 @@ def _render_cyber_hud_gtk_css(t):
     return f"""
 /* === RONAN SHELL LUNAR CYBER-HUD OVERLAY (moonlit-pack only) === */
 .w-glass-card {{
-  background-color: rgba({deep}, 0.56);
+  background-color: rgba({deep}, {wop:.2f});
   border: 1px solid rgba({aqua}, 0.24);
   border-radius: 4px;
   box-shadow: inset 0 1px 0 rgba({sec}, 0.14), inset 0 -1px 0 rgba({acc}, 0.12);
 }}
 .w-clock-card {{
-  background-color: rgba({deep}, 0.50);
+  background-color: rgba({deep}, {max(0.10, wop - 0.06):.2f});
   border: 1px solid rgba({aqua}, 0.28);
   border-top: 2px solid rgba({sec}, 0.55);
   border-radius: 4px;
@@ -983,7 +1052,7 @@ def _render_cyber_hud_gtk_css(t):
   box-shadow: none;
 }}
 .w-cyber-actions-bare .w-action-btn {{
-  background-color: rgba({deep}, 0.62);
+  background-color: rgba({deep}, {max(0.10, wop + 0.06):.2f});
   border: 1px solid rgba({aqua}, 0.42);
   border-top: 1.5px solid rgba({sec}, 0.60);
   border-radius: 2px 9px 2px 9px;
@@ -1230,17 +1299,20 @@ progressbar.osd-bar progress {{
 
 def _render_sky_glass_widget_css(t):
     """Soft 'Skybound Glass' desktop-widget overrides (Cloud Glass, translucent) for skybound-duo."""
+    wop = _widget_opacity()
+    card_a = max(0.10, min(0.75, wop * 0.78))
+    clock_a = max(0.08, min(0.70, wop * 0.68))
     return f"""
 /* === RONAN SHELL SKYBOUND GLASS DESKTOP WIDGETS (Cloud Glass) === */
 .w-glass-card {{
-  background-color: rgba(203, 219, 236, 0.34);
+  background-color: rgba(203, 219, 236, {card_a:.2f});
   border: 1px solid rgba(255, 255, 255, 0.34);
   border-radius: 18px;
   padding: 13px 16px;
   box-shadow: 0 6px 18px rgba(27, 34, 51, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.30);
 }}
 .w-clock-card {{
-  background-color: rgba(203, 219, 236, 0.30);
+  background-color: rgba(203, 219, 236, {clock_a:.2f});
   border: 1px solid rgba(255, 255, 255, 0.32);
   border-radius: 18px;
   padding: 13px 16px;
