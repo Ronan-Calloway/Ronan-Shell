@@ -1,10 +1,10 @@
 {
   "appearance": {
-    "theme": "moonlit-pack",
+    "theme": "skybound-duo",
     "theme_sync_wallpaper": true,
     "live_wallpaper": false,
-    "accent": "#00e5ff",
-    "accent_name": "Cyber Cyan",
+    "accent": "#4ca6ff",
+    "accent_name": "Skywing",
     "bar_opacity": 0.78,
     "dock_opacity": 0.76,
     "widget_opacity": 0.44
