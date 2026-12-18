@@ -14,7 +14,7 @@ fi
 
 mkdir -p "$runtime"
 : > "$runtime/pids"
-for logf in waybar.log swaybg.log ronan-daemon.log ronan-shell-rs.log ronan-popups.log ronan-dock.log ronan-notify.log osd.log desktop-widgets.log right-edge-drawer.log swayidle.log plugins.log init.log; do
+for logf in waybar.log swaybg.log ronan-daemon.log ronan-shell-rs.log ronan-popups.log ronan-dock.log ronan-notify.log osd.log desktop-widgets.log right-edge-drawer.log fly-pie.log swayidle.log plugins.log init.log; do
     : > "$runtime/$logf"
 done
 
@@ -72,15 +72,18 @@ else
         : > "$runtime/dock.stop"
     fi
 
+    # Stop Mako if active so the built-in ronan-notify can own org.freedesktop.Notifications.
+    if pgrep -u "$(id -u)" -x mako >/dev/null 2>&1; then
+        pkill -u "$(id -u)" -x mako 2>/dev/null || true
+        sleep 0.2
+    fi
     start ronan-daemon /usr/bin/python3 "$scripts/ronan-daemon.py"
     start ronan-popups /usr/bin/python3 "$scripts/ronan-popups.py"
     /usr/bin/python3 "$scripts/plugin_manager.py" --start-enabled >>"$runtime/plugins.log" 2>&1 || true
 fi
 
-if command -v swayidle >/dev/null 2>&1; then
-    start swayidle swayidle \
-        timeout 300 "$scripts/lockscreen.sh --auto" \
-        timeout 600 'niri msg action power-off-monitors' \
-        resume 'niri msg action power-on-monitors' \
-        before-sleep "$scripts/lockscreen.sh --auto"
-fi
+# Resident Fly-Pie daemon: pays GTK/Gdk startup once at login; Alt+Space toggles via SIGUSR1.
+start fly-pie /usr/bin/python3 "$scripts/fly-pie.py" --hidden
+
+# Idle lock/DPMS timers from shell-settings.json (same path as Settings -> Idle & DND).
+/usr/bin/python3 -c 'import sys; sys.path.insert(0, "'"$scripts"'"); import shell_config; ok = shell_config.apply_idle_settings(); print("idle:", "started" if ok else "swayidle unavailable")' >>"$runtime/init.log" 2>&1 || true

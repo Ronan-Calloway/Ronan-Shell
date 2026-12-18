@@ -1,0 +1,693 @@
+#!/usr/bin/env python3
+"""wallswitch-carousel — smooth 60fps animated GTK4 wallpaper & theme picker.
+
+Features:
+- Live blurred backdrop crossfade (Gtk.Stack) per highlighted wallpaper
+- 60fps VSync-driven ease-out-cubic scroll centering
+- Elevated card depth, scale, glow & dynamic theme accent colors
+- Frosted glass header card with title, description, index badge & 5-color swatch dots
+- Clickable indicator pills + keyboard (Arrows, h/l, Tab, 1-9, Home/End, Enter, Esc)
+- Smooth entrance & fade-out close transitions
+"""
+
+import json
+import os
+import stat
+import sys
+import time
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+LIB = os.path.normpath(os.path.join(HERE, "..", "lib", "wallswitch"))
+if os.path.isdir(LIB):
+    sys.path.insert(0, LIB)
+import common  # noqa: E402
+
+_LS = "/usr/lib/libgtk4-layer-shell.so.0"
+if os.path.exists(_LS) and _LS not in os.environ.get("LD_PRELOAD", ""):
+    os.environ["LD_PRELOAD"] = (_LS + " " + os.environ.get("LD_PRELOAD", "")).strip()
+    os.execv(sys.executable, [sys.executable, os.path.abspath(__file__), *sys.argv[1:]])
+
+import gi  # noqa: E402
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Gdk", "4.0")
+from gi.repository import Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
+
+try:
+    gi.require_version("Gtk4LayerShell", "1.0")
+    from gi.repository import Gtk4LayerShell as LayerShell  # noqa: E402
+except (ValueError, ImportError):
+    LayerShell = None
+
+CFG = common.load_config()
+CTL = os.path.join(CFG["cache_dir"], "ctl")
+ITEM_W, ITEM_H, SPACING = 320, 200, 22
+LOAD_RADIUS = 10
+LABELS_FILE = os.path.expanduser("~/.cache/ronan-shell/wallswitch-labels.json")
+META_FILE = os.path.expanduser("~/.cache/ronan-shell/wallswitch-meta.json")
+
+
+def hex_rgba(hex_col, alpha):
+    h = (hex_col or "#3898ff").lstrip("#")
+    if len(h) != 6:
+        return f"rgba(56,152,255,{alpha})"
+    r, g, b = (int(h[i:i + 2], 16) for i in (0, 2, 4))
+    return f"rgba({r},{g},{b},{alpha})"
+
+
+def load_json_map(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        if isinstance(data, dict):
+            return {os.path.realpath(os.path.expanduser(k)): v for k, v in data.items()}
+    except (OSError, json.JSONDecodeError):
+        pass
+    return {}
+
+
+def monitor_width_default():
+    disp = Gdk.Display.get_default()
+    if disp:
+        mons = disp.get_monitors()
+        if mons and mons.get_n_items() > 0:
+            geom = mons.get_item(0).get_geometry()
+            if geom and geom.width > 0:
+                return int(geom.width)
+    return 1536
+
+
+def send(cmd):
+    """Deliver a singleton command over the FIFO if running."""
+    try:
+        if not stat.S_ISFIFO(os.stat(CTL).st_mode):
+            os.remove(CTL)
+            return False
+    except OSError:
+        return False
+    try:
+        fd = os.open(CTL, os.O_WRONLY | os.O_NONBLOCK)
+    except OSError:
+        return False
+    try:
+        os.write(fd, (cmd + "\n").encode())
+    finally:
+        os.close(fd)
+    return True
+
+
+class Carousel(Gtk.Application):
+    def __init__(self, start_idx):
+        super().__init__(application_id="wallswitch.carousel",
+                         flags=Gio.ApplicationFlags.NON_UNIQUE)
+        self.start_idx = start_idx
+        self.result = None
+        self.files = []
+        self.idx = 0
+        self.cards = []
+        self.pics = []
+        self.dot_btns = []
+        self.loaded = set()
+        self.ctl_fd = -1
+        self.ready_at = 0.0
+        self.press_idx = -1
+        self._closing = False
+        self._last_scroll_t = 0.0
+        self._scroll_anim = None
+        self._tick_id = 0
+        self._bg_slot = "a"
+        self.labels = {}
+        self.meta = {}
+        self.base_palette = {}
+        self.dyn_prov = Gtk.CssProvider()
+        self.swatch_provs = []
+        self.pad_x = 600
+
+    def _setup_ctl(self):
+        os.makedirs(CFG["cache_dir"], exist_ok=True)
+        try:
+            os.remove(CTL)
+        except OSError:
+            pass
+        os.mkfifo(CTL)
+        self.ctl_fd = os.open(CTL, os.O_RDWR | os.O_NONBLOCK)
+        GLib.io_add_watch(self.ctl_fd, GLib.IO_IN, self._on_ctl)
+
+    def _on_ctl(self, fd, _cond):
+        try:
+            data = os.read(fd, 64).decode(errors="ignore")
+        except OSError:
+            return True
+        for line in data.split("\n"):
+            cmd = line.strip()
+            if cmd == "next":
+                self._select(self.idx + 1, animate=True)
+            elif cmd == "prev":
+                self._select(self.idx - 1, animate=True)
+            elif cmd in ("apply", "activate"):
+                self._close(self.files[self.idx])
+            elif cmd == "toggle":
+                self._close(None)
+        return True
+
+    def _cleanup(self):
+        if self.ctl_fd >= 0:
+            try:
+                os.close(self.ctl_fd)
+            except OSError:
+                pass
+        try:
+            os.remove(CTL)
+        except OSError:
+            pass
+
+    def _close(self, result_path):
+        if self._closing:
+            return
+        self._closing = True
+        self.result = result_path
+        if hasattr(self, "root_overlay"):
+            self.root_overlay.add_css_class("closing")
+        GLib.timeout_add(165, lambda: (self.quit(), False)[1])
+
+    def do_activate(self):
+        self.files = common.wallpapers(CFG)
+        if not self.files:
+            self.quit()
+            return
+
+        self.labels = load_json_map(LABELS_FILE)
+        self.meta = load_json_map(META_FILE)
+        self.base_palette = common.palette(CFG)
+        self._init_css(self.base_palette)
+
+        mon_w = monitor_width_default()
+        self.pad_x = max(120, mon_w // 2 - ITEM_W // 2)
+
+        win = Gtk.ApplicationWindow(application=self)
+        if LayerShell is not None:
+            LayerShell.init_for_window(win)
+            LayerShell.set_layer(win, LayerShell.Layer.OVERLAY)
+            for edge in (LayerShell.Edge.TOP, LayerShell.Edge.BOTTOM,
+                         LayerShell.Edge.LEFT, LayerShell.Edge.RIGHT):
+                LayerShell.set_anchor(win, edge, True)
+            LayerShell.set_keyboard_mode(win, LayerShell.KeyboardMode.EXCLUSIVE)
+            LayerShell.set_namespace(win, "wallswitch-carousel")
+        if LayerShell is None or not LayerShell.is_layer_window(win):
+            win.set_decorated(False)
+            win.fullscreen()
+
+        overlay = Gtk.Overlay()
+        overlay.add_css_class("carousel-root")
+        overlay.add_css_class("entering")
+        self.root_overlay = overlay
+
+        # Crossfading blurred wallpaper backdrop
+        self.bg_stack = Gtk.Stack()
+        self.bg_stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
+        self.bg_stack.set_transition_duration(340)
+        self.bg_a = Gtk.Picture()
+        self.bg_a.set_content_fit(Gtk.ContentFit.COVER)
+        self.bg_b = Gtk.Picture()
+        self.bg_b.set_content_fit(Gtk.ContentFit.COVER)
+        self.bg_stack.add_named(self.bg_a, "a")
+        self.bg_stack.add_named(self.bg_b, "b")
+        overlay.set_child(self.bg_stack)
+
+        tint = Gtk.Box()
+        tint.add_css_class("tint")
+        overlay.add_overlay(tint)
+
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=20)
+        content.set_valign(Gtk.Align.CENTER)
+        content.set_halign(Gtk.Align.FILL)
+        content.add_css_class("stage")
+        overlay.add_overlay(content)
+
+        # Frosted header info card
+        header_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        header_card.set_halign(Gtk.Align.CENTER)
+        header_card.add_css_class("header-card")
+
+        top_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        top_row.set_halign(Gtk.Align.CENTER)
+        self.title_lbl = Gtk.Label(label="")
+        self.title_lbl.add_css_class("header-title")
+        self.badge_lbl = Gtk.Label(label="1 / 1")
+        self.badge_lbl.add_css_class("index-badge")
+        top_row.append(self.title_lbl)
+        top_row.append(self.badge_lbl)
+        header_card.append(top_row)
+
+        sub_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=14)
+        sub_row.set_halign(Gtk.Align.CENTER)
+        self.desc_lbl = Gtk.Label(label="")
+        self.desc_lbl.add_css_class("header-desc")
+        self.desc_lbl.set_ellipsize(Pango.EllipsizeMode.END)
+        self.desc_lbl.set_max_width_chars(56)
+        sub_row.append(self.desc_lbl)
+
+        swatch_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=5)
+        swatch_box.set_valign(Gtk.Align.CENTER)
+        self.swatch_dots = []
+        for idx in range(5):
+            dot = Gtk.Box()
+            dot.set_size_request(11, 11)
+            dot.add_css_class("swatch-dot")
+            dot.add_css_class(f"swatch-{idx}")
+            prov = Gtk.CssProvider()
+            Gtk.StyleContext.add_provider_for_display(
+                Gdk.Display.get_default(), prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 2
+            )
+            self.swatch_provs.append(prov)
+            self.swatch_dots.append(dot)
+            swatch_box.append(dot)
+        sub_row.append(swatch_box)
+        header_card.append(sub_row)
+        content.append(header_card)
+
+        # Horizontal card strip
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=SPACING)
+        row.set_halign(Gtk.Align.START)
+        row.set_margin_start(self.pad_x)
+        row.set_margin_end(self.pad_x)
+        row.set_margin_top(28)
+        row.set_margin_bottom(28)
+
+        for i, _f in enumerate(self.files):
+            card = Gtk.Box()
+            card.add_css_class("card")
+
+            clip = Gtk.Box()
+            clip.add_css_class("thumb-clip")
+            clip.set_overflow(Gtk.Overflow.HIDDEN)
+
+            pic = Gtk.Picture()
+            pic.set_content_fit(Gtk.ContentFit.COVER)
+            pic.set_size_request(ITEM_W, ITEM_H)
+            pic.add_css_class("thumb")
+
+            clip.append(pic)
+            card.append(clip)
+
+            click = Gtk.GestureClick()
+            click.set_button(1)
+            click.connect("pressed", self._on_press, i)
+            click.connect("released", self._on_click, i)
+            card.add_controller(click)
+
+            row.append(card)
+            self.cards.append(card)
+            self.pics.append(pic)
+
+        self.scroll = Gtk.ScrolledWindow()
+        self.scroll.set_policy(Gtk.PolicyType.EXTERNAL, Gtk.PolicyType.NEVER)
+        self.scroll.set_hexpand(True)
+        self.scroll.set_valign(Gtk.Align.CENTER)
+        self.scroll.set_child(row)
+        content.append(self.scroll)
+
+        # Position pill indicators
+        dots_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        dots_row.set_halign(Gtk.Align.CENTER)
+        for i in range(len(self.files)):
+            btn = Gtk.Button()
+            btn.add_css_class("dot-pill")
+            btn.connect("clicked", lambda *_a, target=i: self._select(target, animate=True))
+            self.dot_btns.append(btn)
+            dots_row.append(btn)
+        content.append(dots_row)
+
+        hint = Gtk.Label(
+            label="←/→ or scroll browse  ·  Enter or click active apply  ·  1–9 jump  ·  Esc cancel"
+        )
+        hint.add_css_class("hint")
+        content.append(hint)
+
+        win.set_child(overlay)
+
+        key = Gtk.EventControllerKey()
+        key.connect("key-pressed", self._on_key)
+        win.add_controller(key)
+
+        sc = Gtk.EventControllerScroll.new(
+            Gtk.EventControllerScrollFlags.VERTICAL | Gtk.EventControllerScrollFlags.HORIZONTAL
+        )
+        sc.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+        sc.connect("scroll", self._on_scroll)
+        win.add_controller(sc)
+
+        self.win = win
+        win.present()
+        self.ready_at = time.monotonic() + 0.35
+
+        self.idx = self.start_idx % len(self.files)
+        GLib.idle_add(self._on_ready)
+        self._setup_ctl()
+
+    def _on_ready(self):
+        self._select(self.idx, animate=False)
+        GLib.timeout_add(40, lambda: (self._center_immediate(self.idx), self.root_overlay.remove_css_class("entering"), False)[2])
+        return False
+
+    def _init_css(self, c):
+        css = f"""
+        window {{ background: transparent; }}
+        .carousel-root {{
+            opacity: 1.0;
+            transition: opacity 240ms cubic-bezier(0.22, 1, 0.36, 1);
+        }}
+        .carousel-root.entering {{
+            opacity: 0.0;
+        }}
+        .carousel-root.closing {{
+            opacity: 0.0;
+            transition: opacity 155ms ease;
+        }}
+        .stage {{
+            opacity: 1.0;
+            transform: translateY(0px) scale(1.0);
+            transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 240ms ease;
+        }}
+        .carousel-root.entering .stage {{
+            opacity: 0.0;
+            transform: translateY(24px) scale(0.96);
+        }}
+        .carousel-root.closing .stage {{
+            opacity: 0.0;
+            transform: scale(0.97);
+            transition: transform 155ms ease, opacity 155ms ease;
+        }}
+        .tint {{
+            background: radial-gradient(circle at center, {hex_rgba(c['surface'], 0.36)}, {hex_rgba(c['surface'], 0.72)});
+        }}
+        .header-card {{
+            background: {hex_rgba(c['surface_container'], 0.78)};
+            border: 1px solid {hex_rgba(c['primary'], 0.36)};
+            border-radius: 18px;
+            padding: 12px 22px;
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+            transition: border-color 260ms ease, box-shadow 260ms ease;
+        }}
+        .header-title {{
+            color: {c['on_surface']};
+            font-family: "JetBrainsMono Nerd Font", sans-serif;
+            font-size: 20px;
+            font-weight: 800;
+        }}
+        .header-desc {{
+            color: {c['on_surface_variant']};
+            font-family: "JetBrainsMono Nerd Font", sans-serif;
+            font-size: 12.5px;
+        }}
+        .index-badge {{
+            border-radius: 99px;
+            padding: 2px 10px;
+            font-family: "JetBrainsMono Nerd Font", sans-serif;
+            font-size: 11px;
+            font-weight: 800;
+            transition: background-color 240ms ease, color 240ms ease, border-color 240ms ease;
+        }}
+        .swatch-dot {{
+            border-radius: 99px;
+            border: 1px solid rgba(255, 255, 255, 0.28);
+            transition: background-color 240ms ease;
+        }}
+        .card {{
+            border-radius: 14px;
+            border: 3px solid transparent;
+            opacity: 0.58;
+            transform: scale(0.91);
+            box-shadow: 0 8px 22px rgba(0, 0, 0, 0.42);
+            transition: transform 270ms cubic-bezier(0.22, 1, 0.36, 1),
+                        opacity 220ms ease,
+                        box-shadow 270ms ease,
+                        border-color 220ms ease;
+        }}
+        .card:hover {{
+            opacity: 0.88;
+            transform: scale(0.97) translateY(-3px);
+            border-color: {hex_rgba(c['on_surface_variant'], 0.45)};
+        }}
+        .card.selected {{
+            opacity: 1.0;
+            transform: scale(1.09) translateY(-8px);
+        }}
+        .card.selected:hover {{
+            opacity: 1.0;
+            transform: scale(1.10) translateY(-9px);
+        }}
+        .thumb-clip {{
+            border-radius: 11px;
+        }}
+        .dot-pill {{
+            all: unset;
+            min-width: 10px;
+            min-height: 7px;
+            border-radius: 99px;
+            background: {hex_rgba(c['on_surface_variant'], 0.34)};
+            transition: min-width 240ms cubic-bezier(0.22, 1, 0.36, 1),
+                        background-color 220ms ease,
+                        box-shadow 220ms ease;
+        }}
+        .dot-pill:hover {{
+            background: {hex_rgba(c['on_surface_variant'], 0.65)};
+        }}
+        .dot-pill.active {{
+            min-width: 28px;
+        }}
+        .hint {{
+            color: {hex_rgba(c['on_surface_variant'], 0.85)};
+            font-family: "JetBrainsMono Nerd Font", sans-serif;
+            font-size: 12px;
+        }}
+        """
+        disp = Gdk.Display.get_default()
+        prov = Gtk.CssProvider()
+        prov.load_from_string(css)
+        Gtk.StyleContext.add_provider_for_display(
+            disp, prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
+        Gtk.StyleContext.add_provider_for_display(
+            disp, self.dyn_prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1
+        )
+
+    def _update_dynamic_accent(self, accent_hex, swatch_colors):
+        accent = accent_hex or self.base_palette["primary"]
+        dyn = f"""
+        .header-card {{
+            border-color: {hex_rgba(accent, 0.44)};
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48), 0 0 26px {hex_rgba(accent, 0.22)};
+        }}
+        .index-badge {{
+            background: {hex_rgba(accent, 0.18)};
+            color: {accent};
+            border: 1px solid {hex_rgba(accent, 0.46)};
+        }}
+        .card.selected {{
+            border-color: {accent};
+            box-shadow: 0 16px 38px rgba(0, 0, 0, 0.68), 0 0 28px {hex_rgba(accent, 0.56)};
+        }}
+        .dot-pill.active {{
+            background: {accent};
+            box-shadow: 0 0 10px {hex_rgba(accent, 0.58)};
+        }}
+        """
+        self.dyn_prov.load_from_string(dyn)
+        cols = list(swatch_colors or [])[:5]
+        for idx, prov in enumerate(self.swatch_provs):
+            dot = self.swatch_dots[idx]
+            if idx < len(cols):
+                dot.set_visible(True)
+                prov.load_from_string(f".swatch-{idx} {{ background-color: {cols[idx]}; }}")
+            else:
+                dot.set_visible(False)
+
+    def _update_backdrop(self, path):
+        blur = common.ensure_blur(CFG, path) or common.blur_for(CFG, path)
+        if not blur or not os.path.exists(blur):
+            return
+        next_slot = "b" if self._bg_slot == "a" else "a"
+        pic = self.bg_b if next_slot == "b" else self.bg_a
+        pic.set_filename(blur)
+        self._bg_slot = next_slot
+        self.bg_stack.set_visible_child_name(next_slot)
+
+    def _load_window(self, center):
+        want = set(range(max(0, center - LOAD_RADIUS),
+                         min(len(self.files), center + LOAD_RADIUS + 1)))
+        for i in (want - self.loaded):
+            t = common.thumb_of(CFG, self.files[i])
+            if os.path.exists(t):
+                self.pics[i].set_filename(t)
+            self.loaded.add(i)
+        for i in (self.loaded - want):
+            self.pics[i].set_paintable(None)
+            self.loaded.discard(i)
+
+    def _target_scroll_x(self, idx):
+        adj = self.scroll.get_hadjustment()
+        if not adj:
+            return 0.0
+        view = adj.get_page_size()
+        x = self.pad_x + idx * (ITEM_W + SPACING) + ITEM_W / 2.0
+        lo, hi = adj.get_lower(), adj.get_upper() - view
+        return min(max(x - view / 2.0, lo), max(lo, hi))
+
+    def _center_immediate(self, idx):
+        adj = self.scroll.get_hadjustment()
+        if adj:
+            adj.set_value(self._target_scroll_x(idx))
+        return False
+
+    def _animate_scroll(self, idx):
+        adj = self.scroll.get_hadjustment()
+        if not adj or adj.get_page_size() <= 1.0:
+            return
+        target = self._target_scroll_x(idx)
+        self._scroll_anim = {
+            "start": None,
+            "from": adj.get_value(),
+            "to": target,
+            "dur": 0.28,
+        }
+        if not self._tick_id:
+            self._tick_id = self.scroll.add_tick_callback(self._on_scroll_tick)
+
+    def _on_scroll_tick(self, _widget, frame_clock):
+        anim = self._scroll_anim
+        adj = self.scroll.get_hadjustment()
+        if anim is None or adj is None or self._closing:
+            self._tick_id = 0
+            return False
+        now = frame_clock.get_frame_time() / 1_000_000.0
+        if anim["start"] is None:
+            anim["start"] = now
+        p = min(1.0, (now - anim["start"]) / anim["dur"])
+        eased = 1.0 - (1.0 - p) ** 3
+        adj.set_value(anim["from"] + (anim["to"] - anim["from"]) * eased)
+        if p >= 1.0:
+            self._scroll_anim = None
+            self._tick_id = 0
+            return False
+        return True
+
+    def _select(self, idx, animate=True):
+        if not self.files:
+            return False
+        self.idx = idx % len(self.files)
+        for i, card in enumerate(self.cards):
+            if i == self.idx:
+                card.add_css_class("selected")
+                self.dot_btns[i].add_css_class("active")
+            else:
+                card.remove_css_class("selected")
+                self.dot_btns[i].remove_css_class("active")
+
+        path = self.files[self.idx]
+        real_path = os.path.realpath(path)
+        meta = self.meta.get(real_path) or {}
+        name = meta.get("name")
+        desc = meta.get("description")
+        if not name:
+            lbl = self.labels.get(real_path) or os.path.basename(path)
+            if "  ·  " in lbl:
+                name, desc = lbl.split("  ·  ", 1)
+            else:
+                name, desc = lbl, ""
+
+        self.title_lbl.set_label(name)
+        self.desc_lbl.set_label(desc or os.path.basename(path))
+        self.badge_lbl.set_label(f"{self.idx + 1} / {len(self.files)}")
+        self._update_dynamic_accent(meta.get("accent"), meta.get("preview_colors"))
+        self._update_backdrop(path)
+        self._load_window(self.idx)
+
+        if animate:
+            self._animate_scroll(self.idx)
+        else:
+            self._center_immediate(self.idx)
+        return False
+
+    def _on_press(self, _gesture, n_press, _x, _y, idx):
+        self.press_idx = idx
+        if n_press == 2 and time.monotonic() >= self.ready_at:
+            self._close(self.files[idx])
+
+    def _on_click(self, _gesture, _n_press, _x, _y, idx):
+        if time.monotonic() < self.ready_at or self.press_idx != idx:
+            return
+        self.press_idx = -1
+        if idx == self.idx:
+            self._close(self.files[idx])
+        else:
+            self._select(idx, animate=True)
+
+    def _on_key(self, _c, keyval, _code, state):
+        if keyval in (Gdk.KEY_Left, Gdk.KEY_h, Gdk.KEY_ISO_Left_Tab):
+            self._select(self.idx - 1, animate=True)
+        elif keyval in (Gdk.KEY_Right, Gdk.KEY_l, Gdk.KEY_Tab):
+            shift = bool(state & Gdk.ModifierType.SHIFT_MASK) and keyval == Gdk.KEY_Tab
+            self._select(self.idx - 1 if shift else self.idx + 1, animate=True)
+        elif keyval == Gdk.KEY_Home:
+            self._select(0, animate=True)
+        elif keyval == Gdk.KEY_End:
+            self._select(len(self.files) - 1, animate=True)
+        elif Gdk.KEY_1 <= keyval <= Gdk.KEY_9:
+            pos = keyval - Gdk.KEY_1
+            if pos < len(self.files):
+                self._select(pos, animate=True)
+        elif keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
+            self._close(self.files[self.idx])
+        elif keyval == Gdk.KEY_Escape:
+            self._close(None)
+        else:
+            return False
+        return True
+
+    def _on_scroll(self, _c, dx, dy):
+        now = time.monotonic()
+        if now - self._last_scroll_t < 0.095:
+            return True
+        if dy > 0.05 or dx > 0.05:
+            self._last_scroll_t = now
+            self._select(self.idx + 1, animate=True)
+        elif dy < -0.05 or dx < -0.05:
+            self._last_scroll_t = now
+            self._select(self.idx - 1, animate=True)
+        return True
+
+
+def main():
+    mode = sys.argv[1] if len(sys.argv) > 1 else "carousel"
+
+    send_mode = "toggle" if mode == "carousel" else mode
+    if send_mode in ("toggle", "next", "prev", "apply") and send(send_mode):
+        return 0
+
+    files = common.wallpapers(CFG)
+    if not files:
+        print(f"wallswitch-carousel: no wallpapers in {CFG['wallpaper_dir']}",
+              file=sys.stderr)
+        return 1
+
+    try:
+        cur = common.current(CFG)
+        idx = files.index(cur)
+    except (OSError, ValueError):
+        idx = 0
+    if mode == "next":
+        idx = (idx + 1) % len(files)
+    elif mode == "prev":
+        idx = (idx - 1) % len(files)
+
+    app = Carousel(idx)
+    app.run([])
+    app._cleanup()
+    if app.result:
+        print(app.result)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

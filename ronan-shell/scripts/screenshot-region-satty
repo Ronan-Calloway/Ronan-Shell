@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+OUT="$HOME/Pictures/Screenshots"
+LOG="$HOME/.local/state/satty-screenshot.log"
+
+mkdir -p "$OUT" "$(dirname "$LOG")"
+
+AREA="$(slurp 2>>"$LOG")" || exit 0
+[[ -n "$AREA" ]] || exit 0
+
+if grim -g "$AREA" -t ppm - 2>>"$LOG" |
+   satty --filename - \
+         --copy-command wl-copy \
+         --save-after-copy \
+         --actions-on-enter save-to-clipboard \
+         --output-filename "$OUT/%Y%m%d_%H%M%S.png" \
+         2>>"$LOG"; then
+    exit 0
+else
+    STATUS=$?
+    notify-send "Screenshot gagal" "Detail: $LOG" 2>/dev/null || true
+    exit "$STATUS"
+fi

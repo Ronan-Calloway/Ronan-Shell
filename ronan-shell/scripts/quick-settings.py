@@ -1973,7 +1973,10 @@ class QuickSettings(Gtk.Window):
         on = btn.get_active()
         self.nl_sub.set_text("On" if on else "Off")
         if on:
-            ronan_common.launch_detached([bin_path, "-T", "4500"])
+            if os.path.basename(bin_path) == "wlsunset":
+                ronan_common.launch_detached([bin_path, "-t", "4500", "-T", "6500"])
+            else:
+                ronan_common.launch_detached([bin_path, "-P", "-r", "-O", "4500"])
         else:
             ronan_common.launch_detached(["pkill", "-u", str(os.getuid()), "-x", os.path.basename(bin_path)])
 

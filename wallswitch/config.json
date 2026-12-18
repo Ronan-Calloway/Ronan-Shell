@@ -1,0 +1,10 @@
+{
+  "wallpaper_dir": "~/Pictures/Wallpapers",
+  "state_file": "~/.local/state/wallswitch/wallpaper",
+  "cache_dir": "~/.cache/wallswitch",
+  "apply_command": "/usr/bin/python3 /home/ronancalloway/.config/ronan-shell/scripts/theme-switch.py --by-wallpaper {wallpaper}",
+  "rofi_theme": "",
+  "palette_file": "~/.cache/ronan-shell/wallswitch-palette.json",
+  "accent": "",
+  "thumb_size": 480
+}

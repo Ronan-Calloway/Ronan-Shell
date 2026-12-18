@@ -54,6 +54,9 @@ fi
 pkill -u "$(id -u)" -x ronan-shell-rs 2>/dev/null || true
 pkill -u "$(id -u)" -x swaybg 2>/dev/null || true
 pkill -u "$(id -u)" -x waybar 2>/dev/null || true
-pkill -u "$(id -u)" -x mako 2>/dev/null || true
+backend=$(tr -d '[:space:]' < "$HOME/.config/ronan-shell/backend" 2>/dev/null || printf 'python')
+if [ "$backend" != "rust" ]; then
+    pkill -u "$(id -u)" -x mako 2>/dev/null || true
+fi
 pkill -u "$(id -u)" -x swayidle 2>/dev/null || true
 /usr/bin/python3 "$HOME/.config/ronan-shell/scripts/plugin_manager.py" --stop-all 2>/dev/null || true

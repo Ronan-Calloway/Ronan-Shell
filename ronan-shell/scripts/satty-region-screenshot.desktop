@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Screenshot with Satty
+Comment=Select an area, annotate, and save screenshot
+Exec=/home/ronancalloway/.local/bin/screenshot-region-satty
+Icon=camera-photo
+Terminal=false
+Categories=Graphics;Utility;
+StartupNotify=false

@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""wallswitch-thumbs — build/refresh thumbnails and blurred backdrops for wallswitch."""
+
+import os
+import subprocess
+import sys
+from concurrent.futures import ProcessPoolExecutor
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+LIB = os.path.normpath(os.path.join(HERE, "..", "lib", "wallswitch"))
+if os.path.isdir(LIB):
+    sys.path.insert(0, LIB)
+import common  # noqa: E402
+
+CFG = common.load_config()
+MAX = CFG["thumb_size"]
+
+
+def make(src):
+    dst = common.thumb_of(CFG, src)
+    did_any = False
+    try:
+        need_thumb = not (os.path.exists(dst) and os.path.getmtime(dst) >= os.path.getmtime(src))
+        if need_thumb:
+            did_any = True
+            try:
+                import gi
+                gi.require_version("GdkPixbuf", "2.0")
+                from gi.repository import GdkPixbuf
+                pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_scale(src, MAX, MAX, True)
+                pixbuf.savev(dst, "jpeg", ["quality"], ["85"])
+            except Exception:  # noqa: BLE001
+                subprocess.run(
+                    ["magick", src, "-thumbnail", f"{MAX}x{MAX}",
+                     "-quality", "85", dst],
+                    check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        common.ensure_blur(CFG, src)
+        return dst if did_any else common.blur_of(CFG, src)
+    except Exception as exc:  # noqa: BLE001
+        return ("ERR", src, str(exc))
+
+
+def main():
+    force = "--force" in sys.argv
+    prune = "--prune" in sys.argv
+    common.ensure_dirs(CFG)
+
+    srcs = common.wallpapers(CFG)
+    if force:
+        for src in srcs:
+            for p in (common.thumb_of(CFG, src), common.blur_of(CFG, src)):
+                try:
+                    os.remove(p)
+                except OSError:
+                    pass
+
+    if prune:
+        valid_thumbs = {common.thumb_of(CFG, src) for src in srcs}
+        thumb_dir = os.path.join(CFG["cache_dir"], "thumbs")
+        for name in os.listdir(thumb_dir):
+            path = os.path.join(thumb_dir, name)
+            if path not in valid_thumbs:
+                try:
+                    os.remove(path)
+                except OSError:
+                    pass
+        valid_blurs = {common.blur_of(CFG, src) for src in srcs}
+        blur_dir = os.path.join(CFG["cache_dir"], "blurs")
+        for name in os.listdir(blur_dir):
+            path = os.path.join(blur_dir, name)
+            if path not in valid_blurs:
+                try:
+                    os.remove(path)
+                except OSError:
+                    pass
+
+    todo = [
+        src for src in srcs
+        if not os.path.exists(common.thumb_of(CFG, src))
+        or os.path.getmtime(common.thumb_of(CFG, src)) < os.path.getmtime(src)
+        or not os.path.exists(common.blur_of(CFG, src))
+        or os.path.getmtime(common.blur_of(CFG, src)) < os.path.getmtime(src)
+    ]
+
+    if not todo:
+        print(f"thumbs: up to date ({len(srcs)})", file=sys.stderr)
+        return 0
+
+    done = errs = 0
+    workers = max(1, min(4, os.cpu_count() or 1))
+    with ProcessPoolExecutor(max_workers=workers) as ex:
+        for result in ex.map(make, todo, chunksize=4):
+            if isinstance(result, tuple):
+                errs += 1
+            elif result:
+                done += 1
+                if done % 25 == 0:
+                    print(f"thumbs: {done}/{len(todo)}", file=sys.stderr)
+
+    print(f"thumbs: {done} generated, {errs} errors, {len(srcs)} sources",
+          file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

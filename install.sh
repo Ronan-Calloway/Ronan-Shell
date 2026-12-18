@@ -104,11 +104,58 @@ install_dir() {
   echo "[installed] $dst"
 }
 
+install_file() {
+  local src="$1"
+  local dst="$2"
+  local mode="${3:-644}"
+  local rewrite_path="${4:-0}"
+
+  if [[ ! -f "$src" ]]; then
+    return 0
+  fi
+  local tmp
+  tmp="$(mktemp)"
+  cp "$src" "$tmp"
+  if [[ "$rewrite_path" == "1" ]]; then
+    sed -i "s|/home/ronancalloway|$HOME|g" "$tmp"
+  fi
+  mkdir -p "$(dirname "$dst")"
+  if [[ -f "$dst" ]] && ! cmp -s "$tmp" "$dst"; then
+    local bak="${dst}.bak-${BACKUP_STAMP}"
+    cp -a "$dst" "$bak"
+    echo "[backup] $dst -> $bak"
+  fi
+  install -m "$mode" "$tmp" "$dst"
+  rm -f "$tmp"
+  echo "[installed] $dst"
+}
+
 mkdir -p "$CONFIG_DIR" "$SYSTEMD_USER_DIR"
 
 for component in ronan-shell niri waybar wofi mako; do
   install_dir "$component"
 done
+
+# GTK 3/4 appearance presets (cursor, font, icon theme).
+for gtk_ver in 3.0 4.0; do
+  install_file "$REPO_DIR/gtk/gtk-$gtk_ver/settings.ini" "$CONFIG_DIR/gtk-$gtk_ver/settings.ini" 600 0
+done
+
+# Wallswitch wallpaper/theme carousel and CLI helpers.
+if [[ -d "$REPO_DIR/wallswitch" ]]; then
+  mkdir -p "$HOME/.local/bin" "$HOME/.local/lib/wallswitch" "$HOME/.local/share/wallswitch"
+  for ws_script in wallswitch wallswitch-thumbs wallswitch-carousel; do
+    install_file "$REPO_DIR/wallswitch/bin/$ws_script" "$HOME/.local/bin/$ws_script" 755 0
+  done
+  install_file "$REPO_DIR/wallswitch/lib/wallswitch/common.py" "$HOME/.local/lib/wallswitch/common.py" 644 0
+  install_file "$REPO_DIR/wallswitch/share/wallswitch/rofi.rasi" "$HOME/.local/share/wallswitch/rofi.rasi" 644 0
+  install_file "$REPO_DIR/wallswitch/share/wallswitch/config.example.json" "$HOME/.local/share/wallswitch/config.example.json" 644 0
+  install_file "$REPO_DIR/wallswitch/config.json" "$CONFIG_DIR/wallswitch/config.json" 644 1
+fi
+
+# Satty region screenshot helper and launcher entry.
+install_file "$REPO_DIR/ronan-shell/scripts/screenshot-region-satty" "$HOME/.local/bin/screenshot-region-satty" 755 0
+install_file "$REPO_DIR/ronan-shell/scripts/satty-region-screenshot.desktop" "$HOME/.local/share/applications/satty-region-screenshot.desktop" 644 1
 
 for cfg_file in \
   "$CONFIG_DIR/niri/config.kdl" \
@@ -154,6 +201,22 @@ mkdir -p "$CONFIG_DIR/ronan-shell"
 printf '%s\n' "$BACKEND" > "$CONFIG_DIR/ronan-shell/backend"
 echo "[config] Active backend set to: $BACKEND"
 
+# Build the animated Rune-Dragon-Pixel XCursor theme from the bundled sprite sheet.
+cursor_sheet="$CONFIG_DIR/ronan-shell/assets/rune-dragon-cursor-sheet.jpg"
+cursor_builder="$CONFIG_DIR/ronan-shell/scripts/build-rune-dragon-cursor.py"
+if command -v python3 >/dev/null 2>&1 && [[ -f "$cursor_sheet" && -f "$cursor_builder" ]]; then
+  if python3 -c 'import numpy, PIL' >/dev/null 2>&1; then
+    echo "[cursor] Building Rune-Dragon-Pixel animated cursor theme..."
+    if python3 "$cursor_builder" >/dev/null; then
+      echo "[cursor] Installed $HOME/.local/share/icons/Rune-Dragon-Pixel"
+    else
+      echo "[warn] Cursor build failed; rebuild with: python3 $cursor_builder" >&2
+    fi
+  else
+    echo "[warn] Skipping cursor build (Python numpy + Pillow required)"
+  fi
+fi
+
 if command -v python3 >/dev/null 2>&1 && [[ -f "$CONFIG_DIR/ronan-shell/scripts/ronan_theme.py" ]]; then
   echo "[theme] Applying default theme: moonlit-pack"
   python3 - "$CONFIG_DIR/ronan-shell/scripts" <<'PY' || true
@@ -165,6 +228,16 @@ PY
 fi
 
 if command -v systemctl >/dev/null 2>&1; then
+  if [[ "$BACKEND" == "python" ]]; then
+    # ronan-notify owns org.freedesktop.Notifications; mask Mako to prevent D-Bus auto-start.
+    systemctl --user stop mako.service >/dev/null 2>&1 || true
+    ln -sfn /dev/null "$SYSTEMD_USER_DIR/mako.service"
+    echo "[systemd] Masked mako.service (built-in ronan-notify owns notifications)"
+  elif [[ -L "$SYSTEMD_USER_DIR/mako.service" && "$(readlink "$SYSTEMD_USER_DIR/mako.service")" == "/dev/null" ]]; then
+    # The experimental Rust backend has no notification daemon; keep Mako available.
+    rm -f "$SYSTEMD_USER_DIR/mako.service"
+    echo "[systemd] Unmasked mako.service (Rust backend uses Mako for notifications)"
+  fi
   systemctl --user daemon-reload || true
   systemctl --user enable ronan-shell.service || true
   echo "[systemd] Enabled ronan-shell.service (start with: systemctl --user restart ronan-shell.service)"
