@@ -239,9 +239,20 @@ def signal_fly_pie(sig=signal.SIGUSR2):
     try:
         with open(FLY_PIE_PID_FILE, "r", encoding="utf-8") as fh:
             pid = int(fh.read().strip())
+        if pid <= 1:
+            raise ValueError
+        with open(f"/proc/{pid}/cmdline", "rb") as fh:
+            cmdline = fh.read()
+        if b"fly-pie.py" not in cmdline:
+            os.remove(FLY_PIE_PID_FILE)
+            return False
         os.kill(pid, sig)
         return True
     except (OSError, ValueError):
+        try:
+            os.remove(FLY_PIE_PID_FILE)
+        except OSError:
+            pass
         return False
 
 

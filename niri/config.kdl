@@ -361,8 +361,8 @@ binds {
     Mod+Space hotkey-overlay-title="App Launcher (Cyber / Wofi)" { spawn "/home/ronancalloway/.config/ronan-shell/scripts/ronan-ctl" "toggle" "cyber-launcher"; }
     Mod+D hotkey-overlay-title="Ronan App Menu" { spawn "/home/ronancalloway/.config/ronan-shell/scripts/ronan-ctl" "toggle" "launcher"; }
     Mod+A hotkey-overlay-title="Full-Screen App Grid" { spawn "/usr/bin/python3" "/home/ronancalloway/.config/ronan-shell/scripts/app-grid.py"; }
-    Mod+P hotkey-overlay-title="Radial Fly-Pie Wheel (or Alt+Space)" { spawn "/usr/bin/python3" "/home/ronancalloway/.config/ronan-shell/scripts/fly-pie.py"; }
-    Alt+Space hotkey-overlay-title=null { spawn "/usr/bin/python3" "/home/ronancalloway/.config/ronan-shell/scripts/fly-pie.py"; }
+    Mod+P hotkey-overlay-title="Radial Fly-Pie Wheel (or Alt+Space)" { spawn "/home/ronancalloway/.config/ronan-shell/scripts/fly-pie-toggle.sh"; }
+    Alt+Space hotkey-overlay-title=null { spawn "/home/ronancalloway/.config/ronan-shell/scripts/fly-pie-toggle.sh"; }
     Mod+Shift+P hotkey-overlay-title="Fly-Pie Settings" { spawn "/usr/bin/python3" "/home/ronancalloway/.config/ronan-shell/scripts/fly-pie-settings.py"; }
     Mod+N hotkey-overlay-title="Notification & Calendar Center" { spawn "/home/ronancalloway/.config/ronan-shell/scripts/ronan-ctl" "toggle" "center"; }
     Mod+S hotkey-overlay-title="Quick Settings Panel" { spawn "/home/ronancalloway/.config/ronan-shell/scripts/ronan-ctl" "toggle" "quick-settings"; }

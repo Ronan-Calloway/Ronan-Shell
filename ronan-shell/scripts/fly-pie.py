@@ -87,12 +87,13 @@ def _draw_text(cr, text, cx, cy, font_desc, rgba, max_w=None):
 
 
 class FlyPieWindow(Gtk.Window):
-    def __init__(self, cyber_expanded=False, branch_idx=None):
+    def __init__(self, cyber_expanded=False, branch_idx=None, hidden=False):
         super().__init__(type=Gtk.WindowType.TOPLEVEL)
         if not GtkLayerShell.is_supported():
             raise RuntimeError("Wayland compositor does not support gtk-layer-shell")
 
         self._alive = True
+        self._visible = False
         self.cfg = fly_pie_store.load_config()
         self.categories = self.cfg.get("categories", [])
         self._active_cat = None
@@ -181,9 +182,11 @@ class FlyPieWindow(Gtk.Window):
             if self.categories:
                 self._cyber_open = True
                 self._enter_cyber_category(idx, animate=False)
-        self._apply_layer_and_visibility()
+        if not hidden:
+            self._apply_layer_and_visibility()
         self._preload_pixbufs()
 
+        ronan_common.unix_signal_add(signal.SIGUSR1, self._on_sigusr1_toggle)
         ronan_common.unix_signal_add(signal.SIGUSR2, self._on_sigusr2_reload)
 
     def _on_destroy(self, *_args):
@@ -481,8 +484,66 @@ class FlyPieWindow(Gtk.Window):
         )
         GtkLayerShell.set_layer(self, target_layer)
         GtkLayerShell.set_keyboard_mode(self, GtkLayerShell.KeyboardMode.NONE)
+        self._visible = True
         self.show_all()
         self._update_input_shape()
+
+    def _hide_surface(self):
+        self._visible = False
+        self._cyber_open = False
+        self._active_cat = None
+        self._trail = []
+        self._hover_idx = None
+        self._hover_hub = False
+        self._hover_trail_idx = None
+        self._hover_grip = False
+        self._hover_cfg = False
+        self._hover_pin = False
+        self._hover_close = False
+        self._maybe_drag = False
+        self._dragging = False
+        self._ring_progress = 1.0
+        self._slice_pops = []
+        if self._anim_timer is not None:
+            GLib.source_remove(self._anim_timer)
+            self._anim_timer = None
+        self.hide()
+
+    def _pointer_center(self):
+        try:
+            display = Gdk.Display.get_default()
+            seat = display.get_default_seat() if display is not None else None
+            pointer = seat.get_pointer() if seat is not None else None
+            if pointer is not None:
+                _screen, px, py = pointer.get_position()
+                return float(px), float(py)
+        except Exception:
+            pass
+        return None
+
+    def _show_from_summon(self):
+        if self.cfg.get("trigger_mode", "cursor") == "cursor":
+            pos = self._pointer_center()
+            if pos is not None and (abs(pos[0]) > 1.0 or abs(pos[1]) > 1.0):
+                self._cx, self._cy = pos
+                self._cyber_hx, self._cyber_hy = pos
+        self._cyber_open = False
+        self._active_cat = None
+        self._trail = []
+        self._hover_idx = None
+        self._hover_hub = False
+        self._hover_trail_idx = None
+        self._maybe_drag = False
+        self._dragging = False
+        self._apply_layer_and_visibility()
+        self._queue_dirty_redraw()
+
+    def _on_sigusr1_toggle(self):
+        if self._visible:
+            self._hide_surface()
+        else:
+            self._show_from_summon()
+        return True
 
     def _on_sigusr2_reload(self):
         self.cfg = fly_pie_store.load_config()
@@ -493,7 +554,8 @@ class FlyPieWindow(Gtk.Window):
             cid = self._active_cat.get("id")
             self._active_cat = next((c for c in self.categories if c.get("id") == cid), None)
         self._preload_pixbufs()
-        self._apply_layer_and_visibility()
+        if self._visible:
+            self._apply_layer_and_visibility()
         self._queue_dirty_redraw()
         return True
 
@@ -705,7 +767,7 @@ class FlyPieWindow(Gtk.Window):
             self._toggle_pin_layer()
             return True
         if pill_tag == "close":
-            self.destroy()
+            self._hide_surface()
             return True
         if hub and self._active_cat is not None:
             self._go_back()
@@ -1766,6 +1828,7 @@ class FlyPieWindow(Gtk.Window):
 
 def main():
     expanded = "--expanded" in sys.argv
+    hidden = "--hidden" in sys.argv and not expanded
     branch_idx = None
     if "--branch" in sys.argv:
         try:
@@ -1776,21 +1839,35 @@ def main():
             branch_idx = 0
             expanded = True
 
-    # Toggle behavior: if already open and no explicit inspection flags passed, close cleanly.
-    if not expanded and fly_pie_store.signal_fly_pie(signal.SIGTERM):
-        return 0
-    if expanded:
+    # Toggle a resident instance instead of spawning duplicate Python processes.
+    if not expanded:
+        if hidden:
+            if fly_pie_store.signal_fly_pie(signal.SIGUSR2):
+                return 0
+        elif fly_pie_store.signal_fly_pie(signal.SIGUSR1):
+            return 0
+    else:
         fly_pie_store.signal_fly_pie(signal.SIGTERM)
         import time
         time.sleep(0.08)
 
     ronan_common.ensure_dirs()
+    ronan_common.install_sigterm_quit()
+    _win = FlyPieWindow(cyber_expanded=expanded, branch_idx=branch_idx, hidden=hidden)
     with open(fly_pie_store.FLY_PIE_PID_FILE, "w", encoding="utf-8") as fh:
         fh.write(str(os.getpid()))
-
-    ronan_common.install_sigterm_quit()
-    _win = FlyPieWindow(cyber_expanded=expanded, branch_idx=branch_idx)
     Gtk.main()
+    try:
+        _win.destroy()
+    except Exception:
+        pass
+    try:
+        if os.path.isfile(fly_pie_store.FLY_PIE_PID_FILE):
+            with open(fly_pie_store.FLY_PIE_PID_FILE, "r", encoding="utf-8") as fh:
+                if fh.read().strip() == str(os.getpid()):
+                    os.remove(fly_pie_store.FLY_PIE_PID_FILE)
+    except OSError:
+        pass
     return 0
 
 

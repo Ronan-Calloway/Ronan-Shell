@@ -581,7 +581,7 @@ class FlyPieSettings(Gtk.Window):
     def _launch_pie(self, _btn):
         self._on_close()
         ronan_common.launch_detached(
-            ["/usr/bin/python3", os.path.expanduser("~/.config/ronan-shell/scripts/fly-pie.py")]
+            [os.path.expanduser("~/.config/ronan-shell/scripts/fly-pie-toggle.sh")]
         )
 
     def _show_modal(self, child):
