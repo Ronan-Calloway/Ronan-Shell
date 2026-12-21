@@ -1254,6 +1254,252 @@ def _render_rpg_hud_gtk_css(t):
   font-weight: 700;
   letter-spacing: 0.6px;
 }}
+
+/* === RAYIN RPG · LAUNCHER, SUBMENU & POPUP OVERRIDES === */
+window#ronan-launcher .launcher-top-card,
+window#ronan-launcher .launcher-col,
+window#ronan-launcher .launcher-search-card,
+window#kali-launcher .launcher-top-card,
+window#kali-launcher .launcher-col,
+window#kali-launcher .launcher-search-card,
+window#ronan-db-launcher .launcher-panel,
+window#ronan-bsd-launcher .launcher-panel,
+window#ronan-nix-launcher .nix-panel,
+.wifi-popup,
+.bt-popup {{
+  background-color: rgba(22, 18, 14, 0.94);
+  background-image: linear-gradient(
+    180deg,
+    rgba(245, 191, 86, 0.06) 0%,
+    rgba(22, 18, 14, 0.0) 26%,
+    rgba(0, 0, 0, 0.16) 100%
+  );
+  color: #f3efe2;
+  border: 1.5px solid rgba(182, 128, 100, 0.42);
+  border-top: 2px solid rgba(245, 191, 86, 0.62);
+  border-radius: 10px;
+  box-shadow:
+    0 16px 36px rgba(0, 0, 0, 0.56),
+    inset 0 1px 0 rgba(243, 239, 226, 0.07);
+}}
+window#ronan-db-launcher .launcher-col,
+window#ronan-bsd-launcher .launcher-col {{
+  background-color: transparent;
+  background-image: none;
+  border: none;
+  border-right: 1px solid rgba(182, 128, 100, 0.24);
+  border-radius: 0;
+  box-shadow: none;
+}}
+window#ronan-launcher .launcher-search-card entry,
+window#kali-launcher .launcher-search-card entry,
+window#ronan-db-launcher entry,
+window#ronan-bsd-launcher entry,
+window#ronan-nix-launcher entry {{
+  background-color: rgba(36, 29, 22, 0.88);
+  color: #f3efe2;
+  border: 1px solid rgba(245, 191, 86, 0.44);
+  border-radius: 8px;
+  caret-color: #f5bf56;
+}}
+.launcher-heading,
+.nix-title,
+.kali-title {{
+  color: #f5bf56;
+  font-family: "Cinzel", "JetBrainsMono Nerd Font", serif;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.72);
+}}
+.launcher-row,
+.nix-row {{
+  color: #f3efe2;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-family: "Adwaita Sans", "JetBrainsMono Nerd Font", sans-serif;
+  font-size: 12.5px;
+  text-shadow: none;
+}}
+.launcher-row:hover,
+.launcher-row:selected,
+.launcher-row.active,
+.launcher-row.selected,
+.nix-row:hover,
+.nix-row:selected,
+.nix-row.active {{
+  background-color: rgba(245, 191, 86, 0.14);
+  border-color: rgba(245, 191, 86, 0.42);
+  color: #fff6de;
+}}
+
+/* === RAYIN RPG · QUICK SETTINGS OVERRIDES === */
+window#ronan-quick-settings .qs-popup {{
+  background-color: rgba(22, 18, 14, 0.94);
+  background-image: linear-gradient(
+    180deg,
+    rgba({acc}, 0.08) 0%,
+    rgba(22, 18, 14, 0.0) 24%,
+    rgba(0, 0, 0, 0.22) 100%
+  );
+  color: {t["text"]};
+  border: 1.5px solid rgba({sec}, 0.46);
+  border-top: 2px solid rgba({acc}, 0.72);
+  border-radius: 12px;
+  box-shadow:
+    0 20px 44px rgba(0, 0, 0, 0.62),
+    inset 0 1px 0 rgba(243, 239, 226, 0.09),
+    inset 0 0 0 1px rgba({sec}, 0.16);
+  padding: 15px 17px 17px 17px;
+}}
+window#ronan-quick-settings .android-clock {{
+  color: {t["accent"]};
+  font-family: "Cinzel", "JetBrainsMono Nerd Font", serif;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+}}
+window#ronan-quick-settings .android-date {{
+  color: {t["subtext"]};
+  font-size: 11px;
+  font-weight: 500;
+}}
+window#ronan-quick-settings .battery-pill {{
+  background-color: rgba(36, 29, 22, 0.90);
+  color: {t["green"]};
+  border: 1px solid rgba({sec}, 0.38);
+  border-radius: 7px;
+  padding: 3px 9px;
+}}
+window#ronan-quick-settings .circle-btn,
+window#ronan-quick-settings .media-mini-btn,
+window#ronan-quick-settings .qs-pill-btn,
+window#ronan-quick-settings .qs-pager-btn {{
+  background-color: rgba(36, 29, 22, 0.88);
+  color: {t["text"]};
+  border: 1px solid rgba({sec}, 0.36);
+  border-radius: 8px;
+  box-shadow: inset 0 1px 0 rgba(243, 239, 226, 0.06);
+}}
+window#ronan-quick-settings .circle-btn:hover,
+window#ronan-quick-settings .media-mini-btn:hover,
+window#ronan-quick-settings .qs-pill-btn:hover,
+window#ronan-quick-settings .qs-pager-btn:hover {{
+  background-color: rgba({acc}, 0.18);
+  border-color: rgba({acc}, 0.65);
+  color: {t["accent"]};
+}}
+window#ronan-quick-settings .circle-btn.danger:hover {{
+  background-color: rgba({red}, 0.22);
+  border-color: rgba({red}, 0.72);
+  color: {t["red"]};
+}}
+window#ronan-quick-settings .qs-profile-card,
+window#ronan-quick-settings .qs-sliders-card,
+window#ronan-quick-settings .mixer-card,
+window#ronan-quick-settings .media-mini-card,
+window#ronan-quick-settings .notif-card {{
+  background-color: rgba(36, 29, 22, 0.88);
+  background-image: linear-gradient(180deg, rgba({acc}, 0.04) 0%, transparent 45%);
+  border: 1px solid rgba({sec}, 0.32);
+  border-top-color: rgba({acc}, 0.38);
+  border-radius: 10px;
+  box-shadow: inset 0 1px 0 rgba(243, 239, 226, 0.06);
+}}
+window#ronan-quick-settings .qs-title,
+window#ronan-quick-settings .mixer-title,
+window#ronan-quick-settings .mixer-app-name,
+window#ronan-quick-settings .notif-summary {{
+  color: {t["text"]};
+  font-family: "Adwaita Sans", "JetBrainsMono Nerd Font", sans-serif;
+}}
+window#ronan-quick-settings .qs-subtitle,
+window#ronan-quick-settings .mixer-app-sub,
+window#ronan-quick-settings .notif-body {{
+  color: {t["subtext"]};
+}}
+window#ronan-quick-settings .qs-section {{
+  color: {t["accent"]};
+  font-family: "Cinzel", "JetBrainsMono Nerd Font", serif;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.9px;
+}}
+window#ronan-quick-settings .notif-badge {{
+  background-color: rgba({acc}, 0.18);
+  color: {t["accent"]};
+  border: 1px solid rgba({acc}, 0.42);
+  border-radius: 6px;
+}}
+window#ronan-quick-settings .notif-app {{
+  color: {t["accent"]};
+  font-weight: 700;
+}}
+window#ronan-quick-settings scale.android-slider trough {{
+  background-color: rgba(14, 11, 8, 0.90);
+  border: 1px solid rgba({sec}, 0.34);
+  border-radius: 8px;
+  min-height: 22px;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.65);
+}}
+window#ronan-quick-settings scale.android-slider highlight {{
+  background: linear-gradient(90deg, rgba({sec}, 0.95), rgba({acc}, 0.96), rgba({ter}, 0.98));
+  border-radius: 7px;
+  min-height: 22px;
+}}
+window#ronan-quick-settings scale.android-slider slider {{
+  background-color: #fff6de;
+  border: 2.5px solid {t["accent"]};
+  border-radius: 6px;
+  min-width: 15px;
+  min-height: 18px;
+  box-shadow: 0 0 8px rgba({acc}, 0.38);
+}}
+window#ronan-quick-settings scale.android-slider.boosted highlight {{
+  background: linear-gradient(90deg, rgba({acc}, 0.96), rgba({red}, 0.96));
+}}
+window#ronan-quick-settings .qs-tile {{
+  color: {t["text"]};
+  background-color: rgba(36, 29, 22, 0.86);
+  border: 1px solid rgba({sec}, 0.32);
+  border-radius: 9px;
+  padding: 9px 11px;
+  box-shadow: inset 0 1px 0 rgba(243, 239, 226, 0.05);
+}}
+window#ronan-quick-settings .qs-tile:hover {{
+  background-color: rgba(52, 41, 30, 0.94);
+  border-color: rgba({acc}, 0.48);
+}}
+window#ronan-quick-settings .qs-tile:checked,
+window#ronan-quick-settings .qs-tile.tile-active {{
+  background-color: {t["accent"]};
+  background-image: linear-gradient(135deg, rgba({ter}, 0.30), rgba({sec}, 0.20));
+  color: #1a140d;
+  border: 1px solid rgba({ter}, 0.82);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 248, 225, 0.45),
+    0 2px 10px rgba({acc}, 0.22);
+}}
+window#ronan-quick-settings .qs-tile:checked .tile-icon-wrap,
+window#ronan-quick-settings .qs-tile.tile-active .tile-icon-wrap {{
+  background-color: rgba(26, 20, 13, 0.14);
+  border-radius: 7px;
+}}
+window#ronan-quick-settings .tile-icon-wrap {{
+  background-color: rgba(243, 239, 226, 0.08);
+  border-radius: 7px;
+}}
+window#ronan-quick-settings .qs-page-dot {{
+  color: rgba({sec}, 0.42);
+}}
+window#ronan-quick-settings .qs-page-dot.active {{
+  color: {t["accent"]};
+}}
+window#ronan-quick-settings .warn-card {{
+  background-color: rgba(26, 21, 16, 0.98);
+  border: 1.5px solid rgba({acc}, 0.58);
+  border-radius: 12px;
+}}
 """
 
 

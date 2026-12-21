@@ -43,6 +43,7 @@ import center_popup_classic as classic
 CSS = b""
 
 PAGES = [
+    ("dashboard", "Dashboard", "󰕮", "tab-dashboard"),
     ("calendar", "Kalender", "󰃭", "tab-calendar"),
     ("weather", "Cuaca", "󰖐", "tab-weather"),
     ("media", "Spotify", "󰓇", "tab-media"),
@@ -51,8 +52,9 @@ PAGES = [
 ]
 
 PAGE_SUBTITLES = {
+    "dashboard": "Ringkasan sistem, cuaca, kalender & Spotify",
     "calendar": "Kalender Nasional & agenda libur Indonesia",
-    "weather": "Cuaca terkini & prakiraan 3 hari",
+    "weather": "Cuaca terkini & prakiraan 5 hari",
     "media": "Spotify · album art, visualizer & lirik sinkron",
     "monitor": "CPU, GPU, RAM, SSD & proses aktif",
     "wallpapers": "Koleksi wallpaper Niri",
@@ -582,45 +584,112 @@ def _install_golden_ref_css():
     global _GOLDEN_REF_CSS_INSTALLED
     if _GOLDEN_REF_CSS_INSTALLED:
         return
-    try:
-        t = ronan_theme.get_theme()
-    except Exception:
-        t = {}
-    bg_deep = t.get("bg_deep", "#181826")
-    bg_card = t.get("bg_card", "#292a44")
-    text = t.get("text", "#f3efe2")
-    accent = t.get("accent", "#f5bf56")
-    sub = t.get("subtext", "#b8b3a8")
-    muted = t.get("muted", "#908b82")
-    r_bg, g_bg, b_bg = [int(c * 255) for c in _hex_rgb(bg_deep, (0.09, 0.09, 0.15))]
-    r_tx, g_tx, b_tx = [int(c * 255) for c in _hex_rgb(text, (0.95, 0.94, 0.89))]
-    r_ac, g_ac, b_ac = [int(c * 255) for c in _hex_rgb(accent, (0.96, 0.75, 0.34))]
-    r_cd, g_cd, b_cd = [int(c * 255) for c in _hex_rgb(bg_card, (0.16, 0.16, 0.27))]
+    # Warm obsidian-oak, burnished bronze & parchment-gold RPG palette
+    # (intentionally avoids blue/purple tints for Rayin RPG).
+    bg_deep = "#16120e"
+    bg_card = "#241d16"
+    text = "#f3efe2"
+    accent = "#f5bf56"
+    bronze = "#b68064"
+    sub = "#c9bda4"
+    muted = "#96876f"
+    r_bg, g_bg, b_bg = (22, 18, 14)
+    r_cd, g_cd, b_cd = (36, 29, 22)
+    r_tx, g_tx, b_tx = (243, 239, 226)
+    r_ac, g_ac, b_ac = (245, 191, 86)
+    r_br, g_br, b_br = (182, 128, 100)
 
     css = f"""
     .center-popup {{
-      background-color: rgba({r_bg}, {g_bg}, {b_bg}, 0.88);
-      border: 1px solid rgba({r_tx}, {g_tx}, {b_tx}, 0.11);
-      border-radius: 18px;
-      padding: 16px 22px 18px 22px;
-      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.48);
+      background-color: rgba({r_bg}, {g_bg}, {b_bg}, 0.94);
+      background-image: linear-gradient(
+        180deg,
+        rgba({r_ac}, {g_ac}, {b_ac}, 0.06) 0%,
+        rgba({r_bg}, {g_bg}, {b_bg}, 0.0) 22%,
+        rgba(0, 0, 0, 0.16) 100%
+      );
+      border: 1.5px solid rgba({r_ac}, {g_ac}, {b_ac}, 0.34);
+      border-radius: 14px;
+      padding: 14px 20px 18px 20px;
+      box-shadow:
+        0 20px 48px rgba(0, 0, 0, 0.62),
+        inset 0 1px 0 rgba({r_tx}, {g_tx}, {b_tx}, 0.09),
+        inset 0 0 0 1px rgba({r_br}, {g_br}, {b_br}, 0.14);
     }}
+    /* RPG Profile Banner Header */
+    .gg-header {{
+      background: rgba({r_cd}, {g_cd}, {b_cd}, 0.82);
+      border: 1px solid rgba({r_br}, {g_br}, {b_br}, 0.30);
+      border-radius: 11px;
+      padding: 8px 12px;
+      box-shadow: inset 0 1px 0 rgba({r_ac}, {g_ac}, {b_ac}, 0.12);
+    }}
+    .gg-avatar-ring {{
+      border: 2px solid rgba({r_ac}, {g_ac}, {b_ac}, 0.78);
+      border-radius: 99px;
+      padding: 2px;
+      background: rgba({r_bg}, {g_bg}, {b_bg}, 0.75);
+      box-shadow: 0 0 10px rgba({r_ac}, {g_ac}, {b_ac}, 0.22);
+    }}
+    .gg-user-name {{
+      color: {text};
+      font-size: 13.5px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+    }}
+    .gg-user-meta {{
+      color: {sub};
+      font-size: 10.5px;
+      font-weight: 500;
+    }}
+    .gg-clock {{
+      color: {accent};
+      font-family: "JetBrainsMono Nerd Font Mono", monospace;
+      font-size: 21px;
+      font-weight: 700;
+    }}
+    .gg-clock-sec {{
+      color: {bronze};
+      font-family: "JetBrainsMono Nerd Font Mono", monospace;
+      font-size: 11px;
+      font-weight: 600;
+    }}
+    .gg-header-date {{
+      color: {sub};
+      font-size: 10.5px;
+    }}
+    .gg-spotify-btn {{
+      background: rgba({r_ac}, {g_ac}, {b_ac}, 0.12);
+      border: 1px solid rgba({r_ac}, {g_ac}, {b_ac}, 0.32);
+      border-radius: 9px;
+      color: {accent};
+      min-width: 30px;
+      min-height: 30px;
+      padding: 0;
+    }}
+    .gg-spotify-btn:hover {{
+      background: rgba({r_ac}, {g_ac}, {b_ac}, 0.24);
+    }}
+    /* Caelestia-inspired Tab Bar + Sliding Indicator */
     .gg-nav-row {{
-      border-bottom: 1px solid rgba({r_tx}, {g_tx}, {b_tx}, 0.09);
-      padding-bottom: 2px;
-      margin-bottom: 4px;
+      border-bottom: 1px solid rgba({r_br}, {g_br}, {b_br}, 0.24);
+      padding-bottom: 0;
+      margin-bottom: 2px;
     }}
     .gg-tab {{
       background: transparent;
       border: none;
-      border-radius: 0;
-      padding: 4px 10px 0 10px;
+      border-radius: 6px 6px 0 0;
+      padding: 5px 10px 4px 10px;
       color: {muted};
       box-shadow: none;
     }}
+    .gg-tab:hover {{
+      background: rgba({r_ac}, {g_ac}, {b_ac}, 0.06);
+    }}
     .gg-tab .icon {{
       font-family: "JetBrainsMono Nerd Font", "Adwaita Sans", sans-serif;
-      font-size: 16px;
+      font-size: 15.5px;
       color: {muted};
       margin-bottom: 1px;
     }}
@@ -628,7 +697,7 @@ def _install_golden_ref_css():
       font-size: 11px;
       font-weight: 500;
       color: {muted};
-      letter-spacing: 0.2px;
+      letter-spacing: 0.3px;
     }}
     .gg-tab:hover .icon,
     .gg-tab:hover .gg-tab-label {{
@@ -636,16 +705,227 @@ def _install_golden_ref_css():
     }}
     .gg-tab.active .icon,
     .gg-tab.active .gg-tab-label {{
-      color: {text};
+      color: {accent};
       font-weight: 700;
     }}
     .gg-tab-underline {{
       background: transparent;
-      border-radius: 99px;
-      min-height: 2px;
+      min-height: 0;
     }}
-    .gg-tab.active .gg-tab-underline {{
-      background: {accent};
+    /* Warm RPG Card Overrides (kills blue-purple tint across ALL tabs) */
+    .gg-card,
+    .gg-mon-card,
+    .gg-proc-card,
+    .gg-lyrics-card,
+    .gg-notice {{
+      background-color: rgba({r_cd}, {g_cd}, {b_cd}, 0.88);
+      background-image: linear-gradient(180deg, rgba({r_ac}, {g_ac}, {b_ac}, 0.03), transparent 40%);
+      border: 1px solid rgba({r_br}, {g_br}, {b_br}, 0.28);
+      border-radius: 11px;
+      box-shadow: inset 0 1px 0 rgba({r_tx}, {g_tx}, {b_tx}, 0.05);
+    }}
+    .gg-hol-row {{
+      background-color: rgba({r_cd}, {g_cd}, {b_cd}, 0.72);
+      border: 1px solid rgba({r_br}, {g_br}, {b_br}, 0.22);
+      border-radius: 9px;
+    }}
+    .gg-hol-row:hover {{
+      border-color: rgba({r_ac}, {g_ac}, {b_ac}, 0.44);
+      background-color: rgba({r_ac}, {g_ac}, {b_ac}, 0.08);
+    }}
+    .gg-hol-date {{
+      background-color: rgba({r_bg}, {g_bg}, {b_bg}, 0.72);
+      border: 1px solid rgba({r_br}, {g_br}, {b_br}, 0.34);
+      border-radius: 7px;
+      color: {accent};
+    }}
+    .gg-cal-nav,
+    .gg-mini-btn,
+    .gg-sort-pill {{
+      background-color: rgba({r_bg}, {g_bg}, {b_bg}, 0.56);
+      border: 1px solid rgba({r_br}, {g_br}, {b_br}, 0.32);
+      color: {sub};
+      border-radius: 7px;
+    }}
+    .gg-cal-nav:hover,
+    .gg-mini-btn:hover,
+    .gg-sort-pill:hover,
+    .gg-sort-pill.active {{
+      background-color: rgba({r_ac}, {g_ac}, {b_ac}, 0.16);
+      border-color: rgba({r_ac}, {g_ac}, {b_ac}, 0.55);
+      color: {accent};
+    }}
+    .gg-section-title {{
+      color: {accent};
+      letter-spacing: 0.7px;
+    }}
+    .gg-cal-dow {{
+      color: {sub};
+    }}
+    .gg-cal-month {{
+      color: {text};
+    }}
+    .ggd-card {{
+      background-color: rgba({r_cd}, {g_cd}, {b_cd}, 0.90);
+      background-image: linear-gradient(180deg, rgba({r_ac}, {g_ac}, {b_ac}, 0.05) 0%, transparent 46%);
+      border: 1px solid rgba({r_br}, {g_br}, {b_br}, 0.34);
+      border-top-color: rgba({r_ac}, {g_ac}, {b_ac}, 0.44);
+      border-radius: 13px;
+      padding: 12px 14px;
+      box-shadow: inset 0 1px 0 rgba({r_tx}, {g_tx}, {b_tx}, 0.06);
+    }}
+    .ggd-card-btn {{
+      background-color: rgba({r_cd}, {g_cd}, {b_cd}, 0.90);
+      background-image: linear-gradient(180deg, rgba({r_ac}, {g_ac}, {b_ac}, 0.05) 0%, transparent 46%);
+      border: 1px solid rgba({r_br}, {g_br}, {b_br}, 0.34);
+      border-top-color: rgba({r_ac}, {g_ac}, {b_ac}, 0.44);
+      border-radius: 13px;
+      padding: 12px 14px;
+      box-shadow: inset 0 1px 0 rgba({r_tx}, {g_tx}, {b_tx}, 0.06);
+    }}
+    .ggd-card-btn:hover {{
+      border-color: rgba({r_ac}, {g_ac}, {b_ac}, 0.62);
+      background-color: rgba(46, 36, 26, 0.94);
+    }}
+    .ggd-w-icon {{
+      font-family: "JetBrainsMono Nerd Font", "Adwaita Sans", sans-serif;
+      font-size: 36px;
+      color: {accent};
+    }}
+    .ggd-w-temp {{
+      color: {text};
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+    }}
+    .ggd-w-desc {{
+      color: {sub};
+      font-size: 11px;
+      font-weight: 500;
+    }}
+    .ggd-user-name {{
+      color: {text};
+      font-family: "Cinzel", "Adwaita Sans", serif;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+    }}
+    .ggd-user-pill {{
+      background-color: rgba({r_bg}, {g_bg}, {b_bg}, 0.68);
+      border: 1px solid rgba({r_br}, {g_br}, {b_br}, 0.34);
+      border-radius: 8px;
+      padding: 2px 8px;
+      color: {sub};
+      font-size: 10.5px;
+      font-weight: 500;
+    }}
+    .ggd-dt-num {{
+      color: {text};
+      font-family: "JetBrainsMono Nerd Font Mono", monospace;
+      font-size: 26px;
+      font-weight: 700;
+    }}
+    .ggd-dt-dots {{
+      color: {accent};
+      font-size: 11px;
+      letter-spacing: 2px;
+    }}
+    .ggd-cal-title {{
+      color: {accent};
+      font-family: "Cinzel", "Adwaita Sans", serif;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+    }}
+    .ggd-cal-dow {{
+      color: {muted};
+      font-size: 10px;
+      font-weight: 700;
+    }}
+    .ggd-cal-day {{
+      color: {text};
+      font-size: 11px;
+      min-width: 24px;
+      min-height: 22px;
+      border-radius: 6px;
+    }}
+    .ggd-cal-day.dim {{
+      color: rgba({r_tx}, {g_tx}, {b_tx}, 0.28);
+    }}
+    .ggd-cal-day.sun {{
+      color: #e07a6d;
+    }}
+    .ggd-cal-day.today {{
+      background-color: {accent};
+      color: #1a140d;
+      font-weight: 700;
+    }}
+    .ggd-art-btn,
+    .ggd-art-btn:hover,
+    .ggd-art-btn:focus {{
+      background: transparent;
+      background-image: none;
+      border: none;
+      box-shadow: none;
+      outline: none;
+      padding: 0;
+    }}
+    .ggd-media-time {{
+      color: {sub};
+      font-family: "JetBrainsMono Nerd Font Mono", monospace;
+      font-size: 10.5px;
+      font-weight: 500;
+    }}
+    .ggd-media-title {{
+      color: {text};
+      font-size: 13px;
+      font-weight: 700;
+    }}
+    .ggd-media-artist {{
+      color: {sub};
+      font-size: 11px;
+    }}
+    .ggd-media-ctl {{
+      background-color: rgba({r_bg}, {g_bg}, {b_bg}, 0.72);
+      border: 1px solid rgba({r_br}, {g_br}, {b_br}, 0.36);
+      border-radius: 99px;
+      color: {text};
+      min-width: 30px;
+      min-height: 30px;
+      padding: 0;
+      font-family: "JetBrainsMono Nerd Font", sans-serif;
+      font-size: 13px;
+    }}
+    .ggd-media-ctl:hover {{
+      background-color: rgba({r_ac}, {g_ac}, {b_ac}, 0.20);
+      border-color: rgba({r_ac}, {g_ac}, {b_ac}, 0.65);
+      color: {accent};
+    }}
+    .ggd-media-ctl.primary {{
+      background-color: {accent};
+      border-color: {accent};
+      color: #1a140d;
+      min-width: 36px;
+      min-height: 36px;
+      font-size: 15px;
+    }}
+    .ggd-media-ctl.primary:hover {{
+      background-color: #ffd06e;
+    }}
+    .ggd-media-bar trough,
+    progressbar.ggd-media-bar trough {{
+      background-color: rgba(14, 11, 8, 0.90);
+      background-image: none;
+      border: 1px solid rgba({r_br}, {g_br}, {b_br}, 0.28);
+      border-radius: 99px;
+      min-height: 6px;
+    }}
+    .ggd-media-bar progress,
+    progressbar.ggd-media-bar progress {{
+      background-color: {accent};
+      background-image: linear-gradient(90deg, {bronze}, {accent});
+      border-radius: 99px;
+      min-height: 6px;
     }}
     .ggw-hero-icon {{
       font-family: "JetBrainsMono Nerd Font", "Adwaita Sans", sans-serif;
@@ -1189,17 +1469,20 @@ def _fetch_rich_weather():
     import json
     import urllib.request
 
+    # Default location pinned to Bengkong, Batam (Kepulauan Riau, Indonesia)
+    lat = "1.1586"
+    lon = "104.0419"
+    loc_label = "Bengkong, Batam"
+
     req = urllib.request.Request(
-        "https://wttr.in/?format=j1",
+        f"https://wttr.in/{lat},{lon}?format=j1",
         headers={"User-Agent": "ronan-shell/2.0"},
     )
     with urllib.request.urlopen(req, timeout=5.0) as resp:
         raw = json.loads(resp.read().decode("utf-8"))
 
     data = classic.parse_wttr(raw)
-    area = (raw.get("nearest_area") or [{}])[0]
-    lat = area.get("latitude")
-    lon = area.get("longitude")
+    data["location"] = loc_label
     data["lat"] = lat
     data["lon"] = lon
     data["aqi"] = None
@@ -1266,6 +1549,268 @@ def _fetch_rich_weather():
     except Exception:
         pass
     return data
+
+
+def _cubic_bezier_ease(t, x1=0.2, y1=0.0, x2=0.0, y2=1.0):
+    """Evaluate Caelestia/Material 3 cubic-bezier easing curve."""
+    t = max(0.0, min(1.0, float(t)))
+    if t <= 0.0 or t >= 1.0:
+        return t
+    # Newton-Raphson solve for parameter u where B_x(u) = t
+    u = t
+    for _ in range(5):
+        om = 1.0 - u
+        bx = 3.0 * om * om * u * x1 + 3.0 * om * u * u * x2 + u * u * u
+        dx = 3.0 * om * om * x1 + 6.0 * om * u * (x2 - x1) + 3.0 * u * u * (1.0 - x2)
+        if abs(dx) < 1e-6:
+            break
+        u = max(0.0, min(1.0, u - (bx - t) / dx))
+    om = 1.0 - u
+    return 3.0 * om * om * u * y1 + 3.0 * om * u * u * y2 + u * u * u
+
+
+class SlidingTabIndicator(Gtk.DrawingArea):
+    """Caelestia-inspired vsync-locked sliding active tab indicator with RPG diamond finial."""
+
+    def __init__(self, count=5):
+        super().__init__()
+        self._count = max(1, int(count))
+        self._pos = 0.0
+        self._start_pos = 0.0
+        self._target_pos = 0.0
+        self._start_us = 0
+        self._duration_us = 150_000
+        self._tick_id = 0
+        self._accent = _hex_rgb("#f5bf56", (0.96, 0.75, 0.34))
+        self.set_size_request(-1, 6)
+        self.set_hexpand(True)
+        self.connect("draw", self._on_draw)
+        self.connect("destroy", self._on_destroy)
+
+    def _on_destroy(self, *_args):
+        if self._tick_id:
+            try:
+                self.remove_tick_callback(self._tick_id)
+            except Exception:
+                pass
+            self._tick_id = 0
+
+    def set_active_index(self, idx, animate=True):
+        target = float(max(0, min(self._count - 1, idx)))
+        if not animate or abs(target - self._pos) < 0.001:
+            self._pos = target
+            self._target_pos = target
+            if self._tick_id:
+                try:
+                    self.remove_tick_callback(self._tick_id)
+                except Exception:
+                    pass
+                self._tick_id = 0
+            self.queue_draw()
+            return
+        self._start_pos = self._pos
+        self._target_pos = target
+        fc = self.get_frame_clock()
+        self._start_us = fc.get_frame_time() if fc is not None else int(time.monotonic() * 1_000_000)
+        if not self._tick_id:
+            self._tick_id = self.add_tick_callback(self._on_frame_tick)
+
+    def _on_frame_tick(self, _widget, frame_clock):
+        now_us = frame_clock.get_frame_time()
+        if self._start_us <= 0:
+            self._start_us = now_us
+        t = (now_us - self._start_us) / float(self._duration_us)
+        if t >= 1.0:
+            self._pos = self._target_pos
+            self._tick_id = 0
+            self.queue_draw()
+            return GLib.SOURCE_REMOVE
+        # Caelestia/Material 3 emphasized deceleration curve (locked to vsync)
+        eased = _cubic_bezier_ease(t, 0.2, 0.0, 0.0, 1.0)
+        self._pos = self._start_pos + (self._target_pos - self._start_pos) * eased
+        self.queue_draw()
+        return GLib.SOURCE_CONTINUE
+
+    def _on_draw(self, _widget, cr):
+        alloc = self.get_allocation()
+        w, h = float(alloc.width), float(alloc.height)
+        if w <= 10 or h <= 2:
+            return False
+        seg_w = w / float(self._count)
+        cx = (self._pos + 0.5) * seg_w
+        bar_w = min(54.0, seg_w * 0.52)
+        x0 = cx - bar_w * 0.5
+        y = h - 3.0
+
+        # Subtle warm glow beneath active bar
+        glow = cairo.LinearGradient(x0, y, x0 + bar_w, y)
+        glow.add_color_stop_rgba(0.0, self._accent[0], self._accent[1], self._accent[2], 0.0)
+        glow.add_color_stop_rgba(0.5, self._accent[0], self._accent[1], self._accent[2], 0.40)
+        glow.add_color_stop_rgba(1.0, self._accent[0], self._accent[1], self._accent[2], 0.0)
+        cr.set_source(glow)
+        cr.rectangle(x0 - 8.0, 0.0, bar_w + 16.0, h)
+        cr.fill()
+
+        # Crisp gold bar
+        _rounded_path(cr, x0, y, bar_w, 2.5, 1.25)
+        cr.set_source_rgba(self._accent[0], self._accent[1], self._accent[2], 0.96)
+        cr.fill()
+
+        # Tiny RPG center diamond finial
+        cy = y + 1.25
+        cr.move_to(cx, cy - 3.0)
+        cr.line_to(cx + 3.0, cy)
+        cr.line_to(cx, cy + 3.0)
+        cr.line_to(cx - 3.0, cy)
+        cr.close_path()
+        cr.set_source_rgba(0.98, 0.94, 0.80, 0.96)
+        cr.fill()
+        return False
+
+
+class ResourceRing(Gtk.DrawingArea):
+    """Caelestia-inspired circular progress ring styled in warm RPG bronze & gold."""
+
+    def __init__(self, icon="󰻠", color=(0.96, 0.75, 0.34), size=62):
+        super().__init__()
+        self._icon = icon
+        self._color = color
+        self._frac = 0.0
+        self._pct = 0
+        self.set_size_request(size, size)
+        self.set_halign(Gtk.Align.CENTER)
+        self.set_valign(Gtk.Align.CENTER)
+        self.connect("draw", self._on_draw)
+
+    def set_value(self, pct):
+        try:
+            p = max(0.0, min(100.0, float(pct)))
+        except (TypeError, ValueError):
+            p = 0.0
+        new_pct = int(round(p))
+        if new_pct == self._pct and self._frac > 0.0:
+            return
+        self._pct = new_pct
+        self._frac = p / 100.0
+        self.set_tooltip_text(f"{self._pct}%")
+        self.queue_draw()
+
+    def _on_draw(self, _widget, cr):
+        alloc = self.get_allocation()
+        w, h = float(alloc.width), float(alloc.height)
+        if w < 16 or h < 16:
+            return False
+        cx, cy = w * 0.5, h * 0.5
+        r = min(w, h) * 0.5 - 6.0
+        lw = 4.6
+
+        # Track
+        cr.set_line_width(lw)
+        cr.set_line_cap(cairo.LINE_CAP_ROUND)
+        cr.set_source_rgba(0.95, 0.93, 0.88, 0.11)
+        cr.arc(cx, cy, r, 0, math.tau)
+        cr.stroke()
+
+        # Progress arc
+        if self._frac > 0.005:
+            start = -math.pi * 0.5
+            end = start + math.tau * self._frac
+            cr.set_source_rgba(self._color[0], self._color[1], self._color[2], 0.94)
+            cr.arc(cx, cy, r, start, end)
+            cr.stroke()
+
+        # Center icon + tiny % readout
+        layout = self.create_pango_layout(self._icon)
+        layout.set_font_description(Pango.FontDescription.from_string("JetBrainsMono Nerd Font 13"))
+        lw_p, lh_p = layout.get_pixel_size()
+        cr.set_source_rgba(self._color[0], self._color[1], self._color[2], 0.96)
+        cr.move_to(cx - lw_p * 0.5, cy - lh_p * 0.5 - 5.0)
+        PangoCairo.show_layout(cr, layout)
+
+        p_lay = self.create_pango_layout(f"{self._pct}%")
+        p_lay.set_font_description(Pango.FontDescription.from_string("Adwaita Sans Bold 8"))
+        pw, ph = p_lay.get_pixel_size()
+        cr.set_source_rgba(0.95, 0.94, 0.89, 0.84)
+        cr.move_to(cx - pw * 0.5, cy + 5.0)
+        PangoCairo.show_layout(cr, p_lay)
+        return False
+
+
+class DashArtCanvas(Gtk.DrawingArea):
+    """Rounded album art canvas for the Dashboard Spotify card."""
+
+    def __init__(self, size=176):
+        super().__init__()
+        self._pixbuf = None
+        self._accent = _hex_rgb("#f5bf56", (0.96, 0.75, 0.34))
+        self._bronze = _hex_rgb("#b68064", (0.71, 0.50, 0.39))
+        self.set_size_request(size, size)
+        self.set_hexpand(True)
+        self.set_vexpand(True)
+        self.connect("draw", self._on_draw)
+
+    def set_art_path(self, path):
+        if not path or not os.path.isfile(path):
+            if self._pixbuf is not None:
+                self._pixbuf = None
+                self.queue_draw()
+            return
+        try:
+            self._pixbuf = GdkPixbuf.Pixbuf.new_from_file(path)
+        except Exception:
+            self._pixbuf = None
+            if Image is not None:
+                try:
+                    im = Image.open(path).convert("RGBA")
+                    data = GLib.Bytes.new(im.tobytes())
+                    self._pixbuf = GdkPixbuf.Pixbuf.new_from_bytes(
+                        data, GdkPixbuf.Colorspace.RGB, True, 8,
+                        im.width, im.height, im.width * 4,
+                    )
+                except Exception:
+                    self._pixbuf = None
+        self.queue_draw()
+
+    def _on_draw(self, _widget, cr):
+        alloc = self.get_allocation()
+        w, h = float(alloc.width), float(alloc.height)
+        if w < 12 or h < 12:
+            return False
+        side = min(w, h)
+        ox = (w - side) * 0.5
+        oy = (h - side) * 0.5
+        rad = 14.0
+
+        cr.save()
+        _rounded_path(cr, ox, oy, side, side, rad)
+        cr.clip()
+        if self._pixbuf is not None:
+            pw, ph = float(self._pixbuf.get_width()), float(self._pixbuf.get_height())
+            scale = max(side / max(1.0, pw), side / max(1.0, ph))
+            sw, sh = pw * scale, ph * scale
+            cr.save()
+            cr.translate(ox + (side - sw) * 0.5, oy + (side - sh) * 0.5)
+            cr.scale(scale, scale)
+            Gdk.cairo_set_source_pixbuf(cr, self._pixbuf, 0, 0)
+            cr.paint()
+            cr.restore()
+        else:
+            cr.set_source_rgba(0.09, 0.07, 0.05, 0.92)
+            cr.rectangle(ox, oy, side, side)
+            cr.fill()
+            lay = self.create_pango_layout("󰓇")
+            lay.set_font_description(Pango.FontDescription.from_string("JetBrainsMono Nerd Font 38"))
+            lw, lh = lay.get_pixel_size()
+            cr.set_source_rgba(self._accent[0], self._accent[1], self._accent[2], 0.86)
+            cr.move_to(ox + (side - lw) * 0.5, oy + (side - lh) * 0.5)
+            PangoCairo.show_layout(cr, lay)
+        cr.restore()
+
+        _rounded_path(cr, ox + 0.5, oy + 0.5, side - 1.0, side - 1.0, rad)
+        cr.set_source_rgba(self._bronze[0], self._bronze[1], self._bronze[2], 0.45)
+        cr.set_line_width(1.2)
+        cr.stroke()
+        return False
 
 
 class CenterPopup(classic.CenterPopup):
@@ -1352,15 +1897,20 @@ class CenterPopup(classic.CenterPopup):
         header.set_valign(Gtk.Align.CENTER)
 
         avatar_path = ronan_common.get_account_avatar()
-        surf = ronan_common.circular_surface(avatar_path, 34, device_scale=2) if avatar_path else None
+        surf = ronan_common.circular_surface(avatar_path, 38, device_scale=2) if avatar_path else None
+        av_ring = Gtk.Box()
+        av_ring.get_style_context().add_class("gg-avatar-ring")
+        av_ring.set_valign(Gtk.Align.CENTER)
         if surf is not None:
             avatar = Gtk.Image.new_from_surface(surf)
             avatar.set_valign(Gtk.Align.CENTER)
+            av_ring.add(avatar)
         else:
             avatar = Gtk.Label(label="󰀄")
             avatar.get_style_context().add_class("gg-avatar-fallback")
             avatar.set_valign(Gtk.Align.CENTER)
-        header.pack_start(avatar, False, False, 0)
+            av_ring.add(avatar)
+        header.pack_start(av_ring, False, False, 0)
 
         user_col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         user_col.set_valign(Gtk.Align.CENTER)
@@ -1433,9 +1983,10 @@ class CenterPopup(classic.CenterPopup):
         self.user_meta_lbl.set_text("  ·  ".join(parts))
 
     def _build_nav(self):
-        nav = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
+        nav = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         nav.get_style_context().add_class("gg-nav-row")
-        tabs = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        tabs = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
+        tabs.set_homogeneous(True)
         tabs.get_style_context().add_class("gg-tabs")
         tabs.set_halign(Gtk.Align.FILL)
         tabs.set_hexpand(True)
@@ -1451,24 +2002,362 @@ class CenterPopup(classic.CenterPopup):
             tlbl = Gtk.Label(label=label)
             tlbl.get_style_context().add_class("gg-tab-label")
             tlbl.set_halign(Gtk.Align.CENTER)
-            underline = Gtk.Box()
-            underline.get_style_context().add_class("gg-tab-underline")
-            underline.set_halign(Gtk.Align.CENTER)
-            underline.set_size_request(28, 2)
-            underline.set_margin_top(3)
             tbox.pack_start(ticon, False, False, 0)
             tbox.pack_start(tlbl, False, False, 0)
-            tbox.pack_start(underline, False, False, 0)
             btn.add(tbox)
             btn.connect("clicked", lambda _b, i=idx: self._set_page(i))
             tabs.pack_start(btn, True, True, 0)
             self._nav_pills[pid] = btn
         nav.pack_start(tabs, True, True, 0)
+        self._tab_indicator = SlidingTabIndicator(count=len(PAGES))
+        nav.pack_start(self._tab_indicator, False, False, 0)
         return nav
 
+    def _build_dashboard_page(self):
+        """Caelestia-inspired Bento Dashboard layout styled in warm RPG obsidian-oak & gold."""
+        grid = Gtk.Grid()
+        grid.set_row_spacing(12)
+        grid.set_column_spacing(12)
+        grid.set_column_homogeneous(True)
+        grid.set_margin_top(6)
+        grid.set_vexpand(True)
+        grid.set_hexpand(True)
+
+        # ---- Row 0, Col 0..1: SmallWeather card (click -> Cuaca tab) ----
+        w_btn = Gtk.Button()
+        w_btn.get_style_context().add_class("ggd-card-btn")
+        w_btn.set_relief(Gtk.ReliefStyle.NONE)
+        w_btn.set_tooltip_text("Buka detail cuaca")
+        w_btn.connect("clicked", lambda *_: self._set_page(self._tab_index("weather")))
+        w_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        w_box.set_halign(Gtk.Align.CENTER)
+        w_box.set_valign(Gtk.Align.CENTER)
+        self._d_w_icon = Gtk.Label(label="󰖐")
+        self._d_w_icon.get_style_context().add_class("ggd-w-icon")
+        w_info = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        w_info.set_valign(Gtk.Align.CENTER)
+        self._d_w_temp = Gtk.Label(label="--°", xalign=0)
+        self._d_w_temp.get_style_context().add_class("ggd-w-temp")
+        self._d_w_desc = Gtk.Label(label="Memuat...", xalign=0)
+        self._d_w_desc.get_style_context().add_class("ggd-w-desc")
+        self._d_w_desc.set_ellipsize(Pango.EllipsizeMode.END)
+        self._d_w_desc.set_max_width_chars(16)
+        w_info.pack_start(self._d_w_temp, False, False, 0)
+        w_info.pack_start(self._d_w_desc, False, False, 0)
+        w_box.pack_start(self._d_w_icon, False, False, 0)
+        w_box.pack_start(w_info, False, False, 0)
+        w_btn.add(w_box)
+        grid.attach(w_btn, 0, 0, 2, 1)
+
+        # ---- Row 0, Col 2..3: User profile card (avatar + name + OS + uptime) ----
+        u_card = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        u_card.get_style_context().add_class("ggd-card")
+        avatar_path = ronan_common.get_account_avatar()
+        surf = ronan_common.circular_surface(avatar_path, 52, device_scale=2) if avatar_path else None
+        av_ring = Gtk.Box()
+        av_ring.get_style_context().add_class("gg-avatar-ring")
+        av_ring.set_valign(Gtk.Align.CENTER)
+        if surf is not None:
+            av_img = Gtk.Image.new_from_surface(surf)
+            av_img.set_valign(Gtk.Align.CENTER)
+            av_ring.add(av_img)
+        else:
+            av_lbl = Gtk.Label(label="󰀄")
+            av_lbl.get_style_context().add_class("gg-avatar-fallback")
+            av_ring.add(av_lbl)
+        u_card.pack_start(av_ring, False, False, 0)
+
+        u_col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        u_col.set_valign(Gtk.Align.CENTER)
+        try:
+            import pwd as _pwd
+
+            _pw = _pwd.getpwuid(os.getuid())
+            full_name = (_pw.pw_gecos.split(",")[0] or _pw.pw_name).strip()
+        except Exception:
+            full_name = os.environ.get("USER", "User")
+        u_name = Gtk.Label(label=full_name, xalign=0)
+        u_name.get_style_context().add_class("ggd-user-name")
+        u_name.set_ellipsize(Pango.EllipsizeMode.END)
+        u_col.pack_start(u_name, False, False, 0)
+
+        pills = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        os_icon, os_name = self._read_os_info()
+        os_lbl = Gtk.Label(label=f"{os_icon} {os_name}".strip())
+        os_lbl.get_style_context().add_class("ggd-user-pill")
+        self._d_uptime_lbl = Gtk.Label(label=self._read_uptime() or "up --")
+        self._d_uptime_lbl.get_style_context().add_class("ggd-user-pill")
+        pills.pack_start(os_lbl, False, False, 0)
+        pills.pack_start(self._d_uptime_lbl, False, False, 0)
+        u_col.pack_start(pills, False, False, 0)
+        u_card.pack_start(u_col, True, True, 0)
+        grid.attach(u_card, 2, 0, 2, 1)
+
+        # ---- Row 1, Col 0: Vertical DateTime clock (Caelestia DateTime.qml) ----
+        dt_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        dt_card.get_style_context().add_class("ggd-card")
+        dt_inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
+        dt_inner.set_valign(Gtk.Align.CENTER)
+        dt_inner.set_vexpand(True)
+        now = datetime.datetime.now()
+        self._d_hh = Gtk.Label(label=now.strftime("%H"))
+        self._d_hh.get_style_context().add_class("ggd-dt-num")
+        d1 = Gtk.Label(label="•••")
+        d1.get_style_context().add_class("ggd-dt-dots")
+        self._d_mm = Gtk.Label(label=now.strftime("%M"))
+        self._d_mm.get_style_context().add_class("ggd-dt-num")
+        d2 = Gtk.Label(label="•••")
+        d2.get_style_context().add_class("ggd-dt-dots")
+        self._d_ss = Gtk.Label(label=now.strftime("%S"))
+        self._d_ss.get_style_context().add_class("ggd-dt-num")
+        for w in (self._d_hh, d1, self._d_mm, d2, self._d_ss):
+            w.set_halign(Gtk.Align.CENTER)
+            dt_inner.pack_start(w, False, False, 0)
+        dt_card.pack_start(dt_inner, True, True, 0)
+        grid.attach(dt_card, 0, 1, 1, 1)
+
+        # ---- Row 1, Col 1..2: Compact Calendar card (click -> Kalender tab) ----
+        cal_btn = Gtk.Button()
+        cal_btn.get_style_context().add_class("ggd-card-btn")
+        cal_btn.set_relief(Gtk.ReliefStyle.NONE)
+        cal_btn.set_tooltip_text("Buka kalender lengkap")
+        cal_btn.connect("clicked", lambda *_: self._set_page(self._tab_index("calendar")))
+        cal_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        cal_box.set_valign(Gtk.Align.CENTER)
+        months_id = (
+            "", "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+            "Juli", "Agustus", "September", "Oktober", "November", "Desember",
+        )
+        cal_title = Gtk.Label(label=f"{months_id[now.month]} {now.year}", xalign=0.5)
+        cal_title.get_style_context().add_class("ggd-cal-title")
+        cal_box.pack_start(cal_title, False, False, 0)
+
+        cg = Gtk.Grid()
+        cg.set_column_homogeneous(True)
+        cg.set_row_spacing(3)
+        cg.set_column_spacing(2)
+        for ci, dow in enumerate(("Mi", "Sn", "Sl", "Rb", "Km", "Jm", "Sb")):
+            dl = Gtk.Label(label=dow)
+            dl.get_style_context().add_class("ggd-cal-dow")
+            cg.attach(dl, ci, 0, 1, 1)
+        cal_obj = calendar.Calendar(firstweekday=6)
+        today = now.date()
+        for ri, week in enumerate(cal_obj.monthdatescalendar(today.year, today.month)[:6], start=1):
+            for ci, d in enumerate(week):
+                lbl = Gtk.Label(label=str(d.day))
+                ctx = lbl.get_style_context()
+                ctx.add_class("ggd-cal-day")
+                if d.month != today.month:
+                    ctx.add_class("dim")
+                elif d == today:
+                    ctx.add_class("today")
+                elif d.weekday() == 6:
+                    ctx.add_class("sun")
+                cg.attach(lbl, ci, ri, 1, 1)
+        cal_box.pack_start(cg, True, True, 0)
+        cal_btn.add(cal_box)
+        grid.attach(cal_btn, 1, 1, 2, 1)
+
+        # ---- Row 1, Col 3: Vertical 3-ring Resources (Caelestia Resources.qml) ----
+        res_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        res_card.get_style_context().add_class("ggd-card")
+        res_card.set_valign(Gtk.Align.FILL)
+        self._d_ring_cpu = ResourceRing("󰻠", (0.96, 0.75, 0.34), size=62)
+        self._d_ring_ram = ResourceRing("󰍛", (0.71, 0.50, 0.39), size=62)
+        self._d_ring_ssd = ResourceRing("󰋊", (0.55, 0.71, 0.50), size=62)
+        for rg in (self._d_ring_cpu, self._d_ring_ram, self._d_ring_ssd):
+            res_card.pack_start(rg, True, True, 0)
+        grid.attach(res_card, 3, 1, 1, 1)
+
+        # ---- Row 0..1, Col 4..5: Tall Media Card (Caelestia dash/Media.qml) ----
+        m_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        m_card.get_style_context().add_class("ggd-card")
+        m_card.set_valign(Gtk.Align.FILL)
+
+        self._d_art_canvas = DashArtCanvas(size=176)
+        art_btn = Gtk.Button()
+        art_btn.get_style_context().add_class("ggd-art-btn")
+        art_btn.set_relief(Gtk.ReliefStyle.NONE)
+        art_btn.set_tooltip_text("Buka Spotify")
+        art_btn.connect("clicked", lambda *_: self._set_page(self._tab_index("media")))
+        art_btn.add(self._d_art_canvas)
+        m_card.pack_start(art_btn, True, True, 0)
+
+        self._d_m_title = Gtk.Label(label="Tidak ada pemutaran", xalign=0.5)
+        self._d_m_title.get_style_context().add_class("ggd-media-title")
+        self._d_m_title.set_ellipsize(Pango.EllipsizeMode.END)
+        self._d_m_title.set_max_width_chars(22)
+        self._d_m_artist = Gtk.Label(label="Spotify", xalign=0.5)
+        self._d_m_artist.get_style_context().add_class("ggd-media-artist")
+        self._d_m_artist.set_ellipsize(Pango.EllipsizeMode.END)
+        self._d_m_artist.set_max_width_chars(22)
+        m_card.pack_start(self._d_m_title, False, False, 0)
+        m_card.pack_start(self._d_m_artist, False, False, 0)
+
+        self._d_m_bar = Gtk.ProgressBar()
+        self._d_m_bar.get_style_context().add_class("ggd-media-bar")
+        m_card.pack_start(self._d_m_bar, False, False, 2)
+
+        t_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        self._d_m_pos = Gtk.Label(label="0:00", xalign=0)
+        self._d_m_pos.get_style_context().add_class("ggd-media-time")
+        self._d_m_dur = Gtk.Label(label="0:00", xalign=1)
+        self._d_m_dur.get_style_context().add_class("ggd-media-time")
+        t_row.pack_start(self._d_m_pos, True, True, 0)
+        t_row.pack_end(self._d_m_dur, False, False, 0)
+        m_card.pack_start(t_row, False, False, 0)
+
+        ctls = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        ctls.set_halign(Gtk.Align.CENTER)
+        b_prev = Gtk.Button(label=PREV_ICON)
+        b_prev.get_style_context().add_class("ggd-media-ctl")
+        b_prev.connect("clicked", lambda *_: self._dash_media_action("previous"))
+        self._d_m_play = Gtk.Button(label=PLAY_ICON)
+        self._d_m_play.get_style_context().add_class("ggd-media-ctl")
+        self._d_m_play.get_style_context().add_class("primary")
+        self._d_m_play.connect("clicked", lambda *_: self._dash_media_action("play-pause"))
+        b_next = Gtk.Button(label=NEXT_ICON)
+        b_next.get_style_context().add_class("ggd-media-ctl")
+        b_next.connect("clicked", lambda *_: self._dash_media_action("next"))
+        for b in (b_prev, self._d_m_play, b_next):
+            ctls.pack_start(b, False, False, 0)
+        m_card.pack_start(ctls, False, False, 2)
+        grid.attach(m_card, 4, 0, 2, 2)
+
+        # Hydrate initial cached weather & stats
+        cached_w, _ = _load_golden_weather_cache()
+        if not cached_w:
+            cached_w, _ = classic.load_cached_weather()
+        if cached_w:
+            self._update_dash_weather(cached_w)
+        self._refresh_dash_async()
+        return grid
+
+    @staticmethod
+    def _tab_index(pid):
+        for i, (p, _l, _i, _c) in enumerate(PAGES):
+            if p == pid:
+                return i
+        return 0
+
+    def _dash_media_action(self, action):
+        def worker():
+            try:
+                spotify_media.action(action)
+            except Exception:
+                pass
+            GLib.timeout_add(180, lambda: (self._refresh_dash_async(), False)[1])
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _update_dash_weather(self, data):
+        if not data or getattr(self, "_d_w_temp", None) is None:
+            return
+        self._d_w_icon.set_text(classic.weather_icon_for_code(data.get("code")))
+        self._d_w_temp.set_text(f"{data.get('temp_c', '--')}°")
+        self._d_w_desc.set_text(data.get("desc") or data.get("location") or "")
+
+    def _refresh_dash_async(self):
+        if not self._alive or getattr(self, "_dash_busy", False):
+            return
+        self._dash_busy = True
+
+        def worker():
+            stats = {}
+            media = None
+            try:
+                stats = {
+                    "cpu": ronan_common.read_cpu_percent() if hasattr(ronan_common, "read_cpu_percent") else 0,
+                    "ram": 0,
+                    "ssd": 0,
+                }
+            except Exception:
+                pass
+            try:
+                with open("/proc/meminfo", "r", encoding="utf-8") as fh:
+                    info = {}
+                    for ln in fh:
+                        parts = ln.split()
+                        if len(parts) >= 2:
+                            info[parts[0].rstrip(":")] = float(parts[1])
+                    tot = info.get("MemTotal", 1.0)
+                    avail = info.get("MemAvailable", tot)
+                    stats["ram"] = max(0.0, min(100.0, (tot - avail) * 100.0 / tot))
+            except Exception:
+                pass
+            try:
+                st = os.statvfs("/")
+                tot = float(st.f_blocks * st.f_frsize)
+                free = float(st.f_bavail * st.f_frsize)
+                stats["ssd"] = ((tot - free) * 100.0 / tot) if tot > 0 else 0.0
+            except Exception:
+                pass
+            try:
+                if not stats.get("cpu"):
+                    s1 = [int(x) for x in open("/proc/stat").readline().split()[1:5]]
+                    time.sleep(0.12)
+                    s2 = [int(x) for x in open("/proc/stat").readline().split()[1:5]]
+                    dt = max(1, sum(s2) - sum(s1))
+                    stats["cpu"] = 100.0 * (1.0 - (s2[3] - s1[3]) / float(dt))
+            except Exception:
+                pass
+            try:
+                media = spotify_media.query_spotify()
+                if media and media.get("art_url"):
+                    media["art_path"] = spotify_media.fetch_art(media.get("art_url")) or ""
+            except Exception:
+                media = None
+
+            def apply_ui():
+                self._dash_busy = False
+                if not self._alive:
+                    return False
+                if getattr(self, "_d_ring_cpu", None) is not None:
+                    self._d_ring_cpu.set_value(stats.get("cpu", 0))
+                    self._d_ring_ram.set_value(stats.get("ram", 0))
+                    self._d_ring_ssd.set_value(stats.get("ssd", 0))
+                if getattr(self, "_d_uptime_lbl", None) is not None:
+                    up = self._read_uptime()
+                    if up:
+                        self._d_uptime_lbl.set_text(up)
+                if getattr(self, "_d_m_title", None) is not None:
+                    if media:
+                        title = media.get("title") or "Tidak ada pemutaran"
+                        artist = media.get("artist") or "Spotify"
+                        self._d_m_title.set_text(title)
+                        self._d_m_artist.set_text(artist)
+                        playing = str(media.get("status", "")).lower() == "playing"
+                        self._d_m_play.set_label(PAUSE_ICON if playing else PLAY_ICON)
+                        pos = float(media.get("pos") or 0.0)
+                        dur = float(media.get("length") or 0.0)
+                        self._d_m_bar.set_fraction(max(0.0, min(1.0, pos / dur)) if dur > 0 else 0.0)
+                        if getattr(self, "_d_m_pos", None) is not None:
+                            self._d_m_pos.set_text(classic.format_seconds(pos))
+                            self._d_m_dur.set_text(classic.format_seconds(dur))
+                        art = media.get("art_path") or ""
+                        if art != getattr(self, "_d_last_art", ""):
+                            self._d_last_art = art
+                            if getattr(self, "_d_art_canvas", None) is not None:
+                                self._d_art_canvas.set_art_path(art)
+                    else:
+                        self._d_m_title.set_text("Tidak ada pemutaran")
+                        self._d_m_artist.set_text("Spotify")
+                        self._d_m_play.set_label(PLAY_ICON)
+                        self._d_m_bar.set_fraction(0.0)
+                        if getattr(self, "_d_m_pos", None) is not None:
+                            self._d_m_pos.set_text("0:00")
+                            self._d_m_dur.set_text("0:00")
+                        if getattr(self, "_d_art_canvas", None) is not None and getattr(self, "_d_last_art", ""):
+                            self._d_last_art = ""
+                            self._d_art_canvas.set_art_path("")
+                return False
+
+            GLib.idle_add(apply_ui)
+
+        threading.Thread(target=worker, daemon=True).start()
+
     def _build_ui(self):
-        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-        root.set_size_request(680, -1)
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        root.set_size_request(760, -1)
         root.get_style_context().add_class("center-popup")
         self.anim_widget = ronan_common.setup_popup_anim(root)
         self.add(self.anim_widget)
@@ -1476,22 +2365,22 @@ class CenterPopup(classic.CenterPopup):
         root.pack_start(self._build_nav(), False, False, 0)
 
         self.stack = Gtk.Stack()
-        self.stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
-        self.stack.set_transition_duration(150)
+        self.stack.set_transition_type(Gtk.StackTransitionType.SLIDE_LEFT_RIGHT)
+        self.stack.set_transition_duration(140)
+        self.stack.set_interpolate_size(False)
         self.stack.set_hhomogeneous(False)
         self.stack.set_vhomogeneous(True)
         self.stack.set_size_request(-1, 396)
         root.pack_start(self.stack, True, True, 0)
 
+        self.stack.add_named(self._build_dashboard_page(), "dashboard")
         self.stack.add_named(self._build_calendar_page(), "calendar")
         self.stack.add_named(self._build_weather_page(), "weather")
         self.stack.add_named(self._build_media_page(), "media")
         self.stack.add_named(self._build_monitor_page(), "monitor")
         self.stack.add_named(self._build_wallpapers_page(), "wallpapers")
 
-        self._page_idx = next(
-            (i for i, (pid, _l, _i, _c) in enumerate(PAGES) if pid == "calendar"), 0
-        )
+        self._page_idx = 0
         if self._auto_start:
             self._set_page(self._page_idx, animate=False)
             self._tick_id = GLib.timeout_add_seconds(1, self._tick_1s)
@@ -1517,9 +2406,61 @@ class CenterPopup(classic.CenterPopup):
             self.clock_sec_lbl.set_text(now.strftime(":%S"))
         if getattr(self, "header_date_lbl", None) is not None:
             self.header_date_lbl.set_text(classic.format_id_date(now.date(), short_month=True))
+        if getattr(self, "_d_hh", None) is not None:
+            self._d_hh.set_text(now.strftime("%H"))
+            self._d_mm.set_text(now.strftime("%M"))
+            self._d_ss.set_text(now.strftime("%S"))
         self._update_user_meta()
 
-    def on_open(self, initial_page="calendar"):
+    def _play_open_slide(self):
+        """Caelestia Wrapper.qml style GPU-composited drop-down + fade using frame clock."""
+        if getattr(self, "_open_tick_id", 0):
+            try:
+                self.remove_tick_callback(self._open_tick_id)
+            except Exception:
+                pass
+            self._open_tick_id = 0
+        base_top = 42
+        start_top = 18
+        duration_us = 210_000
+        fc = self.get_frame_clock()
+        start_us = {"v": fc.get_frame_time() if fc is not None else 0}
+        try:
+            GtkLayerShell.set_margin(self, GtkLayerShell.Edge.TOP, start_top)
+            self.set_opacity(0.0)
+        except Exception:
+            return
+
+        def _tick(widget, frame_clock):
+            if not self._alive:
+                self._open_tick_id = 0
+                return GLib.SOURCE_REMOVE
+            now_us = frame_clock.get_frame_time()
+            if start_us["v"] <= 0:
+                start_us["v"] = now_us
+            t = (now_us - start_us["v"]) / float(duration_us)
+            if t >= 1.0:
+                try:
+                    GtkLayerShell.set_margin(widget, GtkLayerShell.Edge.TOP, base_top)
+                    widget.set_opacity(1.0)
+                except Exception:
+                    pass
+                self._open_tick_id = 0
+                return GLib.SOURCE_REMOVE
+            eased = _cubic_bezier_ease(t, 0.2, 0.0, 0.0, 1.0)
+            cur_top = int(round(start_top + (base_top - start_top) * eased))
+            try:
+                GtkLayerShell.set_margin(widget, GtkLayerShell.Edge.TOP, cur_top)
+                widget.set_opacity(min(1.0, eased * 1.15))
+            except Exception:
+                pass
+            return GLib.SOURCE_CONTINUE
+
+        self._open_tick_id = self.add_tick_callback(_tick)
+
+    def on_open(self, initial_page="dashboard"):
+        if initial_page not in {p for p, _l, _i, _c in PAGES}:
+            initial_page = "dashboard"
         now = datetime.datetime.now()
         today = now.date()
         self._update_clock()
@@ -1531,6 +2472,7 @@ class CenterPopup(classic.CenterPopup):
                 self._render_calendar()
         target_idx = next((i for i, (pid, _l, _i, _c) in enumerate(PAGES) if pid == initial_page), 0)
         self._set_page(target_idx, animate=False)
+        GLib.idle_add(lambda: (self._play_open_slide(), False)[1])
         if not self._tick_id:
             self._tick_id = GLib.timeout_add_seconds(1, self._tick_1s)
         pid = PAGES[self._page_idx][0]
@@ -1561,11 +2503,15 @@ class CenterPopup(classic.CenterPopup):
                 except Exception:
                     pass
         self._page_idx = idx
+        # Mark animation window so background 1s polls never stall a frame
+        self._tab_anim_until = time.monotonic() + (0.18 if animate else 0.0)
         if not animate:
             self.stack.set_transition_duration(0)
         self.stack.set_visible_child_name(pid)
         if not animate:
-            GLib.idle_add(lambda: (self.stack.set_transition_duration(150), False)[1])
+            GLib.idle_add(lambda: (self.stack.set_transition_duration(140), False)[1])
+        if getattr(self, "_tab_indicator", None) is not None:
+            self._tab_indicator.set_active_index(idx, animate=animate)
         # Gtk.Stack ignores set_visible_child_name while the window is still
         # unmapped (first open happens before show_all), so re-apply once shown.
         self._stack_pending_pid = pid
@@ -1577,7 +2523,11 @@ class CenterPopup(classic.CenterPopup):
             else:
                 ctx.remove_class("active")
         self._apply_page_chrome(pid)
-        self._ensure_page_loaded(pid)
+        if animate:
+            # Defer heavy page loads until the slide animation has finished
+            GLib.timeout_add(170, lambda _p=pid: (self._ensure_page_loaded(_p), False)[1])
+        else:
+            self._ensure_page_loaded(pid)
         if pid == "media":
             self._start_media_tick()
         else:
@@ -1661,7 +2611,11 @@ class CenterPopup(classic.CenterPopup):
             if getattr(self, "cal_grid", None) is not None:
                 self._render_calendar()
         pid = PAGES[self._page_idx][0]
-        if pid == "media":
+        if time.monotonic() < getattr(self, "_tab_anim_until", 0.0):
+            return True
+        if pid == "dashboard":
+            self._refresh_dash_async()
+        elif pid == "media":
             self._refresh_media_async()
         elif pid == "monitor":
             self._mon_tick += 1
@@ -2277,6 +3231,7 @@ class CenterPopup(classic.CenterPopup):
         if not self._alive:
             return False
         data = data or {}
+        self._update_dash_weather(data)
         self.w_icon.set_text(classic.weather_icon_for_code(data.get("code")))
         lat, lon = data.get("lat"), data.get("lon")
         loc_name = data.get("location", "Cuaca")
