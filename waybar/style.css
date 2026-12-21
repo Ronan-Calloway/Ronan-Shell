@@ -1,17 +1,16 @@
-/* === Rayin RPG · Golden Glass HUD v2 (rayin-rpg only) === */
+/* === Rayin RPG · Compact Rectangular Rice Bar === */
 * {
   font-family: "Adwaita Sans", "Noto Sans", "JetBrainsMono Nerd Font", sans-serif;
-  font-size: 11px;
-  font-weight: 500;
+  font-size: 10px;
+  font-weight: 600;
   min-width: 0;
   min-height: 0;
 }
 
 window#waybar {
-  background: transparent;
+  background: rgba(18, 14, 11, 0.94);
   color: #f3efe2;
-  border: none;
-  box-shadow: none;
+  border-bottom: 1px solid rgba(182, 128, 100, 0.30);
   padding: 0;
   margin: 0;
 }
@@ -19,32 +18,19 @@ window#waybar {
 .modules-left,
 .modules-center,
 .modules-right {
-  background: rgba(41, 42, 68, 0.57);
-  border: 1px solid rgba(245, 191, 86, 0.18);
-  border-radius: 9px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 3px 10px rgba(0, 0, 0, 0.24);
-  margin: 2px 6px;
+  background: transparent;
+  border: none;
+  margin: 0;
   padding: 0 3px;
-  min-height: 28px;
 }
-.modules-left {
-  margin-left: 8px;
-  padding-left: 2px;
-}
-.modules-center {
-  padding: 0 4px;
-}
-.modules-right {
-  margin-right: 8px;
-  padding-right: 2px;
-}
+.modules-left { margin-left: 4px; }
+.modules-right { margin-right: 4px; }
 
 #custom-launcher,
 #custom-db-apps,
 #custom-nix-apps,
 #custom-bsd-apps,
 #custom-kali-apps,
-#workspaces,
 #custom-media,
 #clock,
 #custom-sysmon,
@@ -54,170 +40,95 @@ window#waybar {
 #bluetooth,
 #pulseaudio,
 #battery,
-#custom-profile,
 #custom-quick-settings {
-  padding: 0 6px;
-  margin: 2px 1px;
-  min-height: 22px;
-  border-radius: 7px;
-  background: transparent;
-  color: #f3efe2;
-  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
-}
-
-/* Verbatim Nerd Font metrics for icon-bearing modules so glyphs never collide with labels. */
-#custom-launcher,
-#custom-db-apps,
-#custom-nix-apps,
-#custom-bsd-apps,
-#custom-kali-apps,
-#custom-sysmon,
-#custom-hermes,
-#network,
-#custom-network,
-#bluetooth,
-#pulseaudio,
-#battery,
-#custom-quick-settings {
-  font-family: "JetBrainsMono Nerd Font Mono", "Adwaita Sans", sans-serif;
-}
-
-/* --- Left: apps & workspaces --- */
-#custom-launcher {
-  background: linear-gradient(135deg, rgba(245, 191, 86, 0.26), rgba(182, 128, 100, 0.12));
-  border: 1px solid rgba(245, 191, 86, 0.36);
-  color: #ffe084;
-  border-radius: 8px;
-  padding: 0 8px;
-  margin: 2px 2px 2px 1px;
-  min-height: 22px;
   font-family: "JetBrainsMono Nerd Font", "Adwaita Sans", sans-serif;
-  font-size: 12px;
-  font-weight: 700;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
 }
-#custom-launcher:hover {
-  background: linear-gradient(135deg, rgba(245, 191, 86, 0.38), rgba(182, 128, 100, 0.20));
-  border-color: rgba(245, 191, 86, 0.60);
-  color: #faf8f2;
+
+/* --- Left --- */
+#custom-launcher {
+  background: #f5bf56;
+  color: #18120c;
+  border: none;
+  border-radius: 3px;
+  padding: 0 6px;
+  margin: 3px 2px 3px 0;
+  font-size: 10px;
+  font-weight: 800;
 }
+#custom-launcher:hover { background: #ffd270; }
 
 #custom-db-apps,
 #custom-nix-apps,
 #custom-bsd-apps,
 #custom-kali-apps {
-  border-radius: 7px;
-  padding: 0 7px;
-  margin: 2px 2px;
-  min-height: 22px;
-  font-family: "JetBrainsMono Nerd Font", "Adwaita Sans", sans-serif;
-  font-size: 11.5px;
+  background: rgba(39, 31, 23, 0.95);
+  border: 1px solid rgba(182, 128, 100, 0.24);
+  border-radius: 3px;
+  padding: 0 5px;
+  margin: 3px 1px;
+  font-size: 10px;
   font-weight: 600;
 }
-#custom-db-apps {
-  background: rgba(194, 199, 214, 0.10);
-  border: 1px solid rgba(194, 199, 214, 0.16);
-  color: #c2c7d6;
-}
-#custom-nix-apps {
-  background: rgba(122, 137, 194, 0.15);
-  border: 1px solid rgba(122, 137, 194, 0.22);
-  color: #a3b5ee;
-}
-#custom-bsd-apps {
-  background: rgba(212, 106, 95, 0.13);
-  border: 1px solid rgba(212, 106, 95, 0.20);
-  color: #e28379;
-}
-#custom-kali-apps {
-  background: rgba(195, 176, 224, 0.13);
-  border: 1px solid rgba(195, 176, 224, 0.20);
-  color: #c3b0e0;
-}
+#custom-db-apps { color: #e2d8c5; }
+#custom-nix-apps { color: #d5b49b; }
+#custom-bsd-apps { color: #e28f7f; }
+#custom-kali-apps { color: #f5bf56; }
 #custom-db-apps:hover,
 #custom-nix-apps:hover,
 #custom-bsd-apps:hover,
 #custom-kali-apps:hover {
-  background: rgba(245, 191, 86, 0.18);
-  border-color: rgba(245, 191, 86, 0.36);
-  color: #faf8f2;
+  background: rgba(245, 191, 86, 0.20);
+  border-color: rgba(245, 191, 86, 0.50);
+  color: #fff6de;
 }
 #custom-nix-apps.stopped,
 #custom-bsd-apps.stopped,
-#custom-kali-apps.stopped {
-  background: rgba(51, 53, 84, 0.34);
-  border-color: rgba(243, 239, 226, 0.06);
-  opacity: 0.60;
-}
+#custom-kali-apps.stopped { opacity: 0.70; }
 
 #workspaces {
-  background: rgba(24, 24, 38, 0.48);
-  border: 1px solid rgba(245, 191, 86, 0.12);
-  border-radius: 8px;
-  padding: 0 2px;
-  margin: 2px 2px 2px 4px;
-  min-height: 22px;
+  background: rgba(39, 31, 23, 0.95);
+  border: 1px solid rgba(182, 128, 100, 0.24);
+  border-radius: 3px;
+  padding: 0 4px;
+  margin: 3px 2px;
 }
 #workspaces button {
-  all: unset;
-  min-width: 0;
-  min-height: 18px;
-  padding: 0 4px;
-  margin: 1px 1px;
-  border-radius: 5px;
-  background: transparent;
-  color: #c2c7d6;
-  font-family: "JetBrainsMono Nerd Font Mono", "Adwaita Sans", sans-serif;
-  font-size: 10px;
-  font-weight: 700;
-  transition: background-color 150ms ease, color 150ms ease;
-}
-#workspaces button label {
   padding: 0;
-  margin: 0;
+  margin: 6px 2px;
+  min-height: 4px;
+  min-width: 12px;
+  border: none;
+  border-radius: 2px;
+  background: rgba(201, 189, 164, 0.34);
+  color: transparent;
+  font-size: 0;
+  box-shadow: none;
+  transition: min-width 150ms ease, background-color 150ms ease;
 }
-#workspaces button:hover {
-  background: rgba(245, 191, 86, 0.18);
-  color: #f3efe2;
-}
+#workspaces button:hover { background: rgba(245, 191, 86, 0.55); }
 #workspaces button.active,
 #workspaces button.focused {
-  background: linear-gradient(135deg, #f5bf56, #ffe084);
-  color: #181826;
-  box-shadow: 0 0 6px rgba(245, 191, 86, 0.30);
+  min-width: 24px;
+  background: #f5bf56;
 }
 #workspaces button.urgent {
+  min-width: 12px;
   background: #d46a5f;
-  color: #181826;
 }
 
-/* --- Center: single-line Spotify island + clock --- */
 #custom-media {
-  background: rgba(51, 53, 84, 0.52);
-  border: 1px solid rgba(245, 191, 86, 0.22);
-  border-radius: 9px;
-  padding: 0 9px;
-  margin: 2px 4px 2px 0;
-  min-height: 22px;
+  background: rgba(39, 31, 23, 0.95);
+  border: 1px solid rgba(245, 191, 86, 0.24);
+  border-radius: 3px;
+  padding: 0 6px;
+  margin: 3px 1px;
   color: #f3efe2;
-  font-size: 10.5px;
+  font-size: 9.5px;
   font-weight: 600;
 }
-#custom-media.playing {
-  background: linear-gradient(135deg, rgba(51, 53, 84, 0.62), rgba(41, 42, 68, 0.46));
-  border-color: rgba(245, 191, 86, 0.32);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 0 9px rgba(245, 191, 86, 0.10);
-}
-#custom-media.paused {
-  color: #c2c7d6;
-  background: rgba(41, 42, 68, 0.38);
-  border-color: rgba(243, 239, 226, 0.10);
-  opacity: 0.66;
-}
-#custom-media:hover {
-  border-color: rgba(245, 191, 86, 0.52);
-  background: rgba(51, 53, 84, 0.72);
-}
+#custom-media.paused { opacity: 0.72; }
+#custom-media:hover { border-color: rgba(245, 191, 86, 0.58); color: #fff6de; }
 #custom-media.stopped {
   padding: 0;
   margin: 0;
@@ -225,160 +136,111 @@ window#waybar {
   min-height: 0;
   border: none;
   background: transparent;
-  box-shadow: none;
   opacity: 0;
 }
 
+/* --- Center: clock only --- */
 #clock {
-  color: #f3efe2;
-  padding: 0 8px;
-  margin: 2px 0 2px 2px;
-  min-height: 22px;
-  font-size: 11px;
-  font-weight: 700;
-}
-#clock:hover {
-  background: rgba(245, 191, 86, 0.12);
-  color: #faf8f2;
-}
-
-/* --- Right: colorful telemetry, status cluster & clean avatar --- */
-#custom-sysmon {
-  background: rgba(141, 181, 128, 0.11);
-  border: 1px solid rgba(141, 181, 128, 0.20);
-  border-radius: 8px;
-  padding: 0 7px;
-  margin: 2px 2px 2px 1px;
-  min-height: 22px;
-  color: #9fca96;
-  font-family: "JetBrainsMono Nerd Font", "Adwaita Sans", sans-serif;
-  font-size: 11px;
-  font-weight: 600;
-}
-#custom-sysmon.warm {
-  color: #b68064;
-}
-#custom-sysmon.critical {
-  color: #d46a5f;
-}
-#custom-sysmon:hover {
-  background: rgba(245, 191, 86, 0.16);
-  border-color: rgba(245, 191, 86, 0.34);
-  color: #faf8f2;
-}
-
-#custom-hermes {
-  background: rgba(245, 191, 86, 0.11);
-  border: 1px solid rgba(245, 191, 86, 0.19);
-  border-radius: 8px;
-  padding: 0 7px;
-  margin: 2px 2px;
-  min-height: 22px;
-  color: #ffe084;
-  font-family: "JetBrainsMono Nerd Font", "Adwaita Sans", sans-serif;
-  font-size: 11px;
-  font-weight: 600;
-}
-#custom-hermes.stopped {
-  background: rgba(51, 53, 84, 0.32);
-  border-color: rgba(243, 239, 226, 0.07);
-  opacity: 0.62;
-}
-#custom-hermes:hover {
-  background: rgba(245, 191, 86, 0.22);
-  color: #faf8f2;
-}
-
-#network,
-#custom-network,
-#bluetooth,
-#pulseaudio,
-#battery {
-  padding: 0 6px;
-  margin: 2px 0;
-  min-height: 22px;
-  font-family: "JetBrainsMono Nerd Font", "Adwaita Sans", sans-serif;
-  font-size: 11px;
-}
-#network, #custom-network { color: #ffe084; }
-#bluetooth { color: #a3b5ee; }
-#pulseaudio { color: #d5a486; }
-#battery { color: #9fca96; }
-#network.disconnected,
-#network.disabled,
-#custom-network.disconnected,
-#custom-network.disabled {
-  color: #e28379;
-}
-#custom-network.no-internet,
-#custom-network.portal {
-  color: #b68064;
-}
-#bluetooth.disabled {
-  color: #959cb3;
-}
-#pulseaudio.muted {
-  color: #959cb3;
-}
-#battery.charging,
-#battery.plugged {
-  color: #8db580;
-}
-#battery.warning:not(.charging) {
-  color: #b68064;
-}
-#battery.critical:not(.charging) {
-  color: #d46a5f;
-}
-#network:hover,
-#custom-network:hover,
-#bluetooth:hover,
-#pulseaudio:hover,
-#battery:hover {
-  background: rgba(245, 191, 86, 0.13);
-  color: #faf8f2;
-}
-
-#custom-profile {
-  min-width: 26px;
-  min-height: 26px;
-  padding: 0;
-  margin: 1px 3px 1px 4px;
+  color: #f5e6c8;
+  background: transparent;
   border: none;
-  border-radius: 99px;
-  background-image: url("/home/ronancalloway/.cache/ronan-shell/avatar-circle.png");
-  background-repeat: no-repeat;
-  background-size: 26px 26px;
-  background-position: center;
-  box-shadow: none;
-}
-#custom-profile:hover {
-  background-color: rgba(255, 255, 255, 0.08);
-}
-#custom-quick-settings {
-  color: #f5bf56;
-  padding: 0 4px;
-  margin: 2px 1px 2px 0;
-  min-height: 22px;
+  border-radius: 3px;
+  padding: 0 8px;
+  margin: 3px 0;
   font-size: 10px;
   font-weight: 700;
 }
-#custom-quick-settings:hover {
-  background: rgba(245, 191, 86, 0.16);
-  color: #faf8f2;
+#clock:hover { background: rgba(245, 191, 86, 0.14); color: #fff6de; }
+
+/* --- Right --- */
+#custom-hermes {
+  background: rgba(39, 31, 23, 0.95);
+  border: 1px solid rgba(245, 191, 86, 0.26);
+  border-radius: 3px;
+  padding: 0 5px;
+  margin: 3px 1px;
+  color: #f5bf56;
+  font-size: 9.5px;
+}
+#custom-hermes.stopped {
+  opacity: 0.72;
+  color: #c9bda4;
+  border-color: rgba(182, 128, 100, 0.22);
 }
 
-tooltip {
-  background: rgba(24, 24, 38, 0.96);
-  color: #f3efe2;
-  border: 1px solid rgba(245, 191, 86, 0.38);
-  border-radius: 9px;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.38);
-  padding: 3px;
+#custom-sysmon {
+  background: rgba(39, 31, 23, 0.95);
+  border: 1px solid rgba(141, 181, 128, 0.26);
+  border-radius: 3px;
+  padding: 0 5px;
+  margin: 3px 1px;
+  color: #a9d19b;
+  font-size: 9.5px;
 }
-tooltip label {
+#custom-sysmon.warm { color: #f5bf56; border-color: rgba(245, 191, 86, 0.36); }
+#custom-sysmon.critical { color: #e07a6d; border-color: rgba(212, 106, 95, 0.44); }
+
+#custom-network,
+#network,
+#bluetooth,
+#pulseaudio,
+#battery {
+  background: rgba(39, 31, 23, 0.95);
+  border: 1px solid rgba(182, 128, 100, 0.22);
+  border-radius: 3px;
+  padding: 0 5px;
+  margin: 3px 1px;
+  font-size: 9.5px;
+}
+#custom-network, #network { color: #a9d19b; }
+#bluetooth { color: #d5b49b; font-size: 10.5px; padding: 0 4px; }
+#pulseaudio {
+  background: rgba(245, 191, 86, 0.14);
+  border-color: rgba(245, 191, 86, 0.34);
+  color: #f5bf56;
+}
+#battery {
+  background: rgba(245, 191, 86, 0.14);
+  border-color: rgba(245, 191, 86, 0.34);
+  color: #ffe084;
+}
+#battery.charging,
+#battery.plugged { color: #a9d19b; }
+#battery.warning:not(.charging) { color: #f5bf56; }
+#battery.critical:not(.charging) { color: #e07a6d; }
+#custom-network.disconnected,
+#custom-network.disabled { color: #e07a6d; }
+#bluetooth.disabled { opacity: 0.55; }
+
+#custom-profile {
+  min-width: 18px;
+  min-height: 18px;
+  margin: 3px 1px 3px 3px;
+  padding: 0;
+  border-radius: 99px;
+  border: none;
+  background-color: transparent;
+  background-image: url("/home/ronancalloway/.cache/ronan-shell/avatar-circle.png");
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 18px 18px;
+}
+
+#custom-quick-settings {
+  background: transparent;
+  border: none;
   color: #f3efe2;
-  padding: 2px 5px;
-  font-family: "Adwaita Sans", "Noto Sans", "JetBrainsMono Nerd Font", sans-serif;
-  font-size: 10.5px;
+  min-width: 14px;
+  padding: 0 3px 0 1px;
+  margin: 3px 0;
+  font-size: 11px;
+}
+#custom-quick-settings:hover { color: #f5bf56; }
+
+tooltip {
+  background: rgba(22, 18, 14, 0.96);
+  border: 1px solid rgba(245, 191, 86, 0.36);
+  border-radius: 4px;
+  color: #f3efe2;
+  font-size: 10px;
 }

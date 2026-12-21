@@ -32,7 +32,7 @@ def get_nixos_status(machine="nixos"):
 
 def main():
     vertical = "--vertical" in sys.argv
-    lbl = "\nNix" if vertical else " Nix"
+    lbl = "\nNix" if vertical else "  Nix"
     running, addrs, err = get_nixos_status("nixos")
     if err:
         print(json.dumps({"text": lbl, "class": "stopped", "tooltip": err}))

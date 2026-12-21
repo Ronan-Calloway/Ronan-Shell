@@ -136,32 +136,40 @@ def _progress_bar(info, accent):
     )
 
 
+def _marquee(text, width=18, playing=True):
+    import time as _time
+    clean = " ".join(str(text).split())
+    if len(clean) <= width:
+        return clean
+    if not playing:
+        return clean[: max(1, width - 1)].rstrip() + "…"
+    loop = clean + "   ·   "
+    n = len(loop)
+    # Advance ~2 chars/sec for readable, smooth running text inside Waybar
+    offset = int(_time.time() * 2) % n
+    doubled = loop + loop
+    return doubled[offset : offset + width]
+
+
 def _render(info):
     accent = _load_accent()
     playing = info["status"] == "Playing"
     state_icon = "󰏤" if playing else "󰐊"
-    title = _truncate(info["title"] or info["name"], TITLE_MAX)
+    raw_title = info["title"] or info["name"]
+    title = _marquee(raw_title, width=18, playing=playing)
+
     artist = _truncate(info["artist"], ARTIST_MAX)
-
-    parts = [
-        f'<span foreground="{accent}" font_family="{MONO}">{state_icon}</span>',
-        f'<span font_weight="700">{_esc(title)}</span>',
-    ]
-    if artist:
-        parts.append(f'<span foreground="{DEFAULT_MUTED}">· {_esc(artist)}</span>')
-
     pos_txt = _fmt_time(info["pos"])
     len_txt = _fmt_time(info["length"]) if info["length"] > 0 else "LIVE"
-    parts.extend(
-        [
-            f'<span foreground="{DEFAULT_ELAPSED}" font_family="{MONO}" font_size="small">{pos_txt}</span>',
-            _progress_bar(info, accent),
-            f'<span foreground="{DEFAULT_SUBTEXT}" font_family="{MONO}" font_size="small">{len_txt}</span>',
-        ]
-    )
+    parts = [
+        f'<span foreground="{accent}" font_family="{MONO}">{state_icon}</span>',
+        f'<span foreground="{DEFAULT_ELAPSED}" font_family="{MONO}" font_size="small">{pos_txt}</span>',
+        _progress_bar(info, accent),
+        f'<span foreground="{DEFAULT_SUBTEXT}" font_family="{MONO}" font_size="small">{len_txt}</span>',
+    ]
     line = "\u2002".join(parts)
 
-    tip_lines = [title]
+    tip_lines = [raw_title]
     if artist:
         tip_lines.append(artist)
     if info["album"]:

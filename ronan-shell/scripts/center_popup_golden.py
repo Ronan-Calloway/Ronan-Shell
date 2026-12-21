@@ -2420,8 +2420,8 @@ class CenterPopup(classic.CenterPopup):
             except Exception:
                 pass
             self._open_tick_id = 0
-        base_top = 42
-        start_top = 18
+        base_top = 34
+        start_top = 14
         duration_us = 210_000
         fc = self.get_frame_clock()
         start_us = {"v": fc.get_frame_time() if fc is not None else 0}

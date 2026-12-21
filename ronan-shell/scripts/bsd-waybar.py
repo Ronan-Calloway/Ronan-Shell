@@ -10,7 +10,7 @@ import bsd_common
 
 def main():
     vertical = "--vertical" in sys.argv
-    lbl = "\nBSD" if vertical else " BSD"
+    lbl = "\nBSD" if vertical else "  BSD"
     if not bsd_common.BSDCTL_BIN or not os.path.exists(bsd_common.BSDCTL_BIN):
         print(json.dumps({"text": lbl, "class": "stopped", "tooltip": "bsdctl not found"}))
         return

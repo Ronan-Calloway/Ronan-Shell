@@ -11,7 +11,7 @@ APPS_DIR = os.path.expanduser("~/.local/share/applications")
 
 def main():
     vertical = "--vertical" in sys.argv
-    lbl = "\uf327\nKali" if vertical else "\uf327 Kali"
+    lbl = "\uf327\nKali" if vertical else "\uf327  Kali"
 
     apps = glob.glob(os.path.join(APPS_DIR, "kali-db-app-*.desktop"))
     clis = glob.glob(os.path.join(APPS_DIR, "kali-db-cli-*.desktop"))
