@@ -312,15 +312,32 @@ def _hex_to_rgb(hex_color):
     return tuple(int(h[i : i + 2], 16) / 255.0 for i in (0, 2, 4))
 
 
+def _icon_text_markup(icon_text, text):
+    """Pango markup keeping icon glyphs in Nerd Font while text follows CSS font."""
+    gap = "  " if _is_rpg() else " "
+    ico = GLib.markup_escape_text(str(icon_text))
+    esc = GLib.markup_escape_text(str(text))
+    return f'<span font_family="JetBrainsMono Nerd Font">{ico}{gap}</span>{esc}'
+
+
+def _icon_button(icon_text, text):
+    btn = Gtk.Button()
+    lbl = Gtk.Label()
+    lbl.set_markup(_icon_text_markup(icon_text, text))
+    btn.add(lbl)
+    return btn
+
+
 _SCANLINE_PATTERN = None
 _CACHED_THEME = {}
 _CACHED_CYBER = False
+_CACHED_RPG = False
 _CACHED_SKY_GLASS = False
 _CACHED_RGB = {}
 
 
 def _refresh_widget_theme_cache():
-    global _CACHED_THEME, _CACHED_CYBER, _CACHED_SKY_GLASS, _CACHED_RGB
+    global _CACHED_THEME, _CACHED_CYBER, _CACHED_RPG, _CACHED_SKY_GLASS, _CACHED_RGB
     ronan_theme.invalidate_cache()
     t = ronan_theme.get_theme_fast()
     _CACHED_THEME = t
@@ -330,12 +347,17 @@ def _refresh_widget_theme_cache():
         wstyle = "default"
     _CACHED_SKY_GLASS = wstyle == "cloud-glass"
     _CACHED_CYBER = t.get("ui_style") == "cyber-hud" and not _CACHED_SKY_GLASS
+    _CACHED_RPG = t.get("ui_style") == "rpg" and not _CACHED_SKY_GLASS
     pal = dict(t)
     if t.get("id") == "skybound-duo" and isinstance(t.get("widget_palette"), dict):
         pal.update(t["widget_palette"])
     _CACHED_RGB = {
         k: ronan_theme.hex_to_rgb_float(pal[k])
-        for k in ("aqua", "secondary", "tertiary", "accent", "green", "blue", "red", "text", "subtext_hi", "muted", "bg_deep")
+        for k in (
+            "aqua", "secondary", "tertiary", "accent", "accent_dark", "green", "blue", "red",
+            "text", "text_bright", "subtext_hi", "subtext", "muted", "dim",
+            "bg_deep", "bg_surface", "bg_card", "bg_card_alt", "bg_hover", "bg_muted",
+        )
         if k in pal
     }
     return t
@@ -350,6 +372,10 @@ def _is_cyber_hud():
 
 def _is_sky_glass():
     return _CACHED_SKY_GLASS
+
+
+def _is_rpg():
+    return _CACHED_RPG
 
 
 def _get_scanline_pattern():
@@ -367,6 +393,8 @@ def _get_scanline_pattern():
 
 
 def _draw_hud_card_overlay(widget, cr):
+    if _CACHED_RPG:
+        return _draw_rpg_card_overlay(widget, cr)
     if not _CACHED_CYBER:
         return False
     ctx = widget.get_style_context()
@@ -463,6 +491,69 @@ def _draw_hud_card_overlay(widget, cr):
     return False
 
 
+def _draw_rpg_card_overlay(widget, cr):
+    """Gilded Tome card ornament: chamfered inner hairline frame + brass corner brackets."""
+    ctx = widget.get_style_context()
+    if ctx.has_class("w-cyber-actions-bare") or ctx.has_class("w-cyber-media"):
+        return False
+    alloc = widget.get_allocation()
+    w, h = float(alloc.width), float(alloc.height)
+    if w < 36.0 or h < 26.0:
+        return False
+    ar, ag, ab = _CACHED_RGB["accent"]
+    tr, tg, tb = _CACHED_RGB["tertiary"]
+    cr.save()
+    cr.set_line_cap(cairo.LINE_CAP_SQUARE)
+    cr.set_line_join(cairo.LINE_JOIN_MITER)
+    # Inner chamfered hairline frame
+    inset = 4.5
+    cut = 4.5
+    cr.new_path()
+    cr.move_to(inset + cut, inset)
+    cr.line_to(w - inset - cut, inset)
+    cr.line_to(w - inset, inset + cut)
+    cr.line_to(w - inset, h - inset - cut)
+    cr.line_to(w - inset - cut, h - inset)
+    cr.line_to(inset + cut, h - inset)
+    cr.line_to(inset, h - inset - cut)
+    cr.line_to(inset, inset + cut)
+    cr.close_path()
+    cr.set_line_width(0.9)
+    cr.set_source_rgba(ar, ag, ab, 0.15)
+    cr.stroke()
+    # Brass corner brackets
+    bracket = 13.0
+    m = 3.0
+    cr.set_line_width(1.35)
+    cr.set_source_rgba(ar, ag, ab, 0.66)
+    cr.new_path()
+    cr.move_to(m, m + bracket)
+    cr.line_to(m, m)
+    cr.line_to(m + bracket, m)
+    cr.move_to(w - m - bracket, m)
+    cr.line_to(w - m, m)
+    cr.line_to(w - m, m + bracket)
+    cr.move_to(m, h - m - bracket)
+    cr.line_to(m, h - m)
+    cr.line_to(m + bracket, h - m)
+    cr.move_to(w - m - bracket, h - m)
+    cr.line_to(w - m, h - m)
+    cr.line_to(w - m, h - m - bracket)
+    cr.stroke()
+    # Pale diamond studs at the inner frame chamfers
+    for x, y in (
+        (inset + cut, inset + cut),
+        (w - inset - cut, inset + cut),
+        (inset + cut, h - inset - cut),
+        (w - inset - cut, h - inset - cut),
+    ):
+        _diamond_path(cr, x, y, 1.6)
+        cr.set_source_rgba(tr, tg, tb, 0.55)
+        cr.fill()
+    cr.restore()
+    return False
+
+
 def _chamfer_polygon_path(cr, x, y, w, h, tl=6.0, tr=6.0, br=6.0, bl=6.0):
     cr.new_path()
     cr.move_to(x + tl, y)
@@ -531,6 +622,35 @@ def _draw_pango_text(cr, text, x, y, font_desc, rgba, align="left", max_w=None, 
     cr.new_path()
     cr.restore()
     return w, h
+
+
+def _diamond_path(cr, x, y, r):
+    cr.new_path()
+    cr.move_to(x, y - r)
+    cr.line_to(x + r, y)
+    cr.line_to(x, y + r)
+    cr.line_to(x - r, y)
+    cr.close_path()
+
+
+def _draw_centered_pango(cr, text, cx, cy, font_desc, rgba, shadow=True):
+    layout = PangoCairo.create_layout(cr)
+    layout.set_font_description(_get_font_desc(font_desc))
+    layout.set_text(text, -1)
+    tw, th = layout.get_pixel_size()
+    dx = cx - tw / 2.0
+    dy = cy - th / 2.0
+    if shadow:
+        cr.save()
+        cr.set_source_rgba(0.03, 0.02, 0.06, 0.72 * rgba[3])
+        cr.move_to(dx + 1.0, dy + 1.0)
+        PangoCairo.show_layout(cr, layout)
+        cr.restore()
+    cr.save()
+    cr.set_source_rgba(*rgba)
+    cr.move_to(dx, dy)
+    PangoCairo.show_layout(cr, layout)
+    cr.restore()
 
 
 def _draw_cyber_media_bg(widget, cr):
@@ -1463,6 +1583,69 @@ class CircularGauge(Gtk.DrawingArea):
         self._val_text = val_text if val_text is not None else f"{int(round(self._pct))}%"
         self.queue_draw()
 
+    def _draw_rpg(self, cr, w, h, cx, cy, radius):
+        ar, ag, ab = _CACHED_RGB["accent"]
+        tr, tg, tb = _CACHED_RGB["tertiary"]
+        dr, dg, db = _CACHED_RGB["bg_deep"]
+        br, bg, bb = _CACHED_RGB["text_bright"]
+        r, g, b = self._rgb
+        # Engraved astrolabe tick ring
+        cr.set_line_cap(cairo.LINE_CAP_BUTT)
+        cr.set_line_width(1.0)
+        for i in range(24):
+            ang = -math.pi / 2.0 + (2.0 * math.pi * i / 24.0)
+            major = (i % 6 == 0)
+            r0 = radius + (2.0 if major else 3.0)
+            r1 = radius + (5.8 if major else 4.8)
+            cr.set_source_rgba(ar, ag, ab, 0.66 if major else 0.28)
+            cr.move_to(cx + math.cos(ang) * r0, cy + math.sin(ang) * r0)
+            cr.line_to(cx + math.cos(ang) * r1, cy + math.sin(ang) * r1)
+            cr.stroke()
+        # Dark indigo track with gilded rims
+        cr.set_line_cap(cairo.LINE_CAP_BUTT)
+        cr.set_line_width(5.2)
+        cr.set_source_rgba(dr, dg, db, 0.94)
+        cr.arc(cx, cy, radius, 0, 2.0 * math.pi)
+        cr.stroke()
+        cr.set_line_width(1.0)
+        cr.set_source_rgba(ar, ag, ab, 0.34)
+        cr.arc(cx, cy, radius + 2.9, 0, 2.0 * math.pi)
+        cr.stroke()
+        cr.arc(cx, cy, radius - 2.9, 0, 2.0 * math.pi)
+        cr.stroke()
+        # Progress arc with pale core and diamond tip
+        if self._pct > 0.5:
+            start = -math.pi / 2.0
+            end = start + 2.0 * math.pi * (self._pct / 100.0)
+            cr.set_line_cap(cairo.LINE_CAP_ROUND)
+            cr.set_line_width(8.0)
+            cr.set_source_rgba(r, g, b, 0.13)
+            cr.arc(cx, cy, radius, start, end)
+            cr.stroke()
+            cr.set_line_width(4.6)
+            cr.set_source_rgba(r, g, b, 0.96)
+            cr.arc(cx, cy, radius, start, end)
+            cr.stroke()
+            cr.set_line_width(1.35)
+            cr.set_source_rgba(tr, tg, tb, 0.58)
+            cr.arc(cx, cy, radius, start, end)
+            cr.stroke()
+            ex = cx + math.cos(end) * radius
+            ey = cy + math.sin(end) * radius
+            _diamond_path(cr, ex, ey, 3.4)
+            cr.set_source_rgba(tr, tg, tb, 0.98)
+            cr.fill_preserve()
+            cr.set_line_width(1.0)
+            cr.set_source_rgba(dr, dg, db, 0.92)
+            cr.stroke()
+        # Small inner sigil ring
+        cr.set_line_width(0.9)
+        cr.set_source_rgba(ar, ag, ab, 0.16)
+        cr.arc(cx, cy, max(6.0, radius - 8.0), 0, 2.0 * math.pi)
+        cr.stroke()
+        _draw_centered_pango(cr, self._val_text, cx, cy + 0.5, "Cinzel Bold 9", (br, bg, bb, 0.98), shadow=True)
+        _draw_centered_pango(cr, self._label, cx, h - 6.5, "Cinzel Bold 6.5", (ar, ag, ab, 0.95), shadow=True)
+
     def _on_draw(self, _widget, cr):
         alloc = self.get_allocation()
         w, h = alloc.width, alloc.height
@@ -1470,6 +1653,9 @@ class CircularGauge(Gtk.DrawingArea):
         cx = w / 2.0
         cy = ring_h / 2.0
         radius = min(w, ring_h) / 2.0 - 5.0
+        if _CACHED_RPG:
+            self._draw_rpg(cr, w, h, cx, cy, radius)
+            return False
         if _CACHED_SKY_GLASS:
             tr, tg, tb = _hex_to_rgb("#1b2233")
             sr, sg, sb = _hex_to_rgb("#43506b")
@@ -1686,6 +1872,76 @@ class AudioVisualizer(Gtk.DrawingArea):
             return False
         return True
 
+    def _draw_rpg(self, cr, w, h, bar_w, step):
+        dr, dg, db = _CACHED_RGB["bg_deep"]
+        sr, sg, sb = _CACHED_RGB["secondary"]
+        ar, ag, ab = _CACHED_RGB["accent"]
+        tr, tg, tb = _CACHED_RGB["tertiary"]
+        seg_h = 3.0
+        seg_gap = 1.2
+        seg_step = seg_h + seg_gap
+        usable_h = max(seg_step, h - 4.0)
+        max_segs = max(1, int(usable_h // seg_step))
+        cr.set_line_width(1.0)
+        cr.set_source_rgba(ar, ag, ab, 0.40)
+        cr.move_to(0.0, h - 1.5)
+        cr.line_to(w, h - 1.5)
+        cr.stroke()
+        xs = [i * step for i in range(self._bars)]
+        # Idle troughs in one batched path.
+        trough_w = max(1.5, bar_w - 2.0)
+        trough_h = max(1.0, h - 5.0)
+        cr.new_path()
+        for x in xs:
+            cr.rectangle(x + 1.0, 2.0, trough_w, trough_h)
+        cr.set_source_rgba(dr, dg, db, 0.42)
+        cr.fill()
+        active_counts = []
+        for i in range(self._bars):
+            lv = max(0.0, min(1.0, self._levels[i]))
+            active = int(round(lv * max_segs))
+            if lv > 0.02 and active == 0:
+                active = 1
+            active_counts.append(active)
+        # Segments row-major: one fill per tier/row instead of per segment.
+        seg_w = max(1.5, bar_w - 2.4)
+        denom = float(max(1, max_segs - 1))
+        for s in range(max_segs):
+            frac = s / denom
+            if frac < 0.48:
+                rr, gg, bb = sr, sg, sb
+            elif frac < 0.78:
+                rr, gg, bb = ar, ag, ab
+            else:
+                rr, gg, bb = tr, tg, tb
+            y = h - 2.0 - seg_h - s * seg_step
+            cr.new_path()
+            drew = False
+            for i, active in enumerate(active_counts):
+                if active > s:
+                    cr.rectangle(xs[i] + 1.2, y, seg_w, seg_h)
+                    drew = True
+            if drew:
+                cr.set_source_rgba(rr, gg, bb, 0.92)
+                cr.fill()
+        # Peak diamonds batched into one path.
+        cr.new_path()
+        peak_drew = False
+        for i, x in enumerate(xs):
+            pk = max(0.0, min(1.0, self._peaks[i]))
+            if pk > 0.04:
+                py = max(3.0, h - 2.5 - pk * (h - 6.0))
+                cx = x + bar_w / 2.0
+                cr.move_to(cx, py - 2.2)
+                cr.line_to(cx + 2.2, py)
+                cr.line_to(cx, py + 2.2)
+                cr.line_to(cx - 2.2, py)
+                cr.close_path()
+                peak_drew = True
+        if peak_drew:
+            cr.set_source_rgba(tr, tg, tb, 0.96)
+            cr.fill()
+
     def _on_draw(self, _widget, cr):
         alloc = self.get_allocation()
         w, h = alloc.width, alloc.height
@@ -1696,6 +1952,9 @@ class AudioVisualizer(Gtk.DrawingArea):
         gap = 3.0
         bar_w = max(2.0, (w - (n - 1) * gap) / n)
         step = bar_w + gap
+        if _CACHED_RPG:
+            self._draw_rpg(cr, w, h, bar_w, step)
+            return False
         min_h = 3.5
 
         t = _CACHED_THEME
@@ -1794,10 +2053,86 @@ class SparklineGraph(Gtk.DrawingArea):
         self._ram_hist.append(max(0.0, min(100.0, ram_pct)))
         self.queue_draw()
 
+    def _draw_rpg(self, cr, w, h):
+        ar, ag, ab = _CACHED_RGB["accent"]
+        tr, tg, tb = _CACHED_RGB["tertiary"]
+        dr, dg, db = _CACHED_RGB["bg_deep"]
+        aqr, aqg, aqb = _CACHED_RGB["aqua"]
+        # Ruled parchment grid
+        cr.set_line_width(1.0)
+        cr.set_dash([2.0, 3.0])
+        cr.set_source_rgba(ar, ag, ab, 0.20)
+        for frac in (0.25, 0.5, 0.75):
+            y = h * frac
+            cr.move_to(0.0, y)
+            cr.line_to(w, y)
+        cr.stroke()
+        cr.set_dash([])
+        cr.set_line_width(1.0)
+        cr.set_source_rgba(ar, ag, ab, 0.42)
+        cr.move_to(0.0, h - 1.5)
+        cr.line_to(w, h - 1.5)
+        cr.stroke()
+
+        def draw_series(vals, rgb):
+            pts = list(vals)
+            n = len(pts)
+            if n < 2:
+                return
+            step = w / float(n - 1)
+            r, g, b = rgb
+            cr.set_line_cap(cairo.LINE_CAP_ROUND)
+            cr.set_line_join(cairo.LINE_JOIN_ROUND)
+            cr.move_to(0.0, h - 1.5)
+            for i, v in enumerate(pts):
+                x = i * step
+                y = h - 2.5 - (v / 100.0) * (h - 9.0)
+                cr.line_to(x, y)
+            cr.line_to(w, h - 1.5)
+            cr.close_path()
+            grad = cairo.LinearGradient(0.0, 0.0, 0.0, h)
+            grad.add_color_stop_rgba(0.0, r, g, b, 0.24)
+            grad.add_color_stop_rgba(1.0, r, g, b, 0.01)
+            cr.set_source(grad)
+            cr.fill()
+            cr.set_line_width(2.0)
+            last_x = last_y = 0.0
+            for i, v in enumerate(pts):
+                x = i * step
+                y = h - 2.5 - (v / 100.0) * (h - 9.0)
+                if i == 0:
+                    cr.move_to(x, y)
+                else:
+                    cr.line_to(x, y)
+                last_x, last_y = x, y
+            cr.set_source_rgba(r, g, b, 0.96)
+            cr.stroke()
+            last_x = min(max(last_x, 4.0), w - 4.0)
+            _diamond_path(cr, last_x, last_y, 3.1)
+            cr.set_source_rgba(tr, tg, tb, 0.96)
+            cr.fill_preserve()
+            cr.set_line_width(1.0)
+            cr.set_source_rgba(dr, dg, db, 0.92)
+            cr.stroke()
+
+        draw_series(self._cpu_hist, _CACHED_RGB["aqua"])
+        draw_series(self._ram_hist, _CACHED_RGB["accent"])
+        _diamond_path(cr, 6.0, 7.5, 2.4)
+        cr.set_source_rgba(aqr, aqg, aqb, 0.96)
+        cr.fill()
+        _draw_pango_text(cr, "CPU", 12.0, 0.5, "Cinzel Bold 6.5", (aqr, aqg, aqb, 0.95), shadow=True)
+        _diamond_path(cr, 40.0, 7.5, 2.4)
+        cr.set_source_rgba(ar, ag, ab, 0.96)
+        cr.fill()
+        _draw_pango_text(cr, "RAM", 46.0, 0.5, "Cinzel Bold 6.5", (ar, ag, ab, 0.95), shadow=True)
+
     def _on_draw(self, _widget, cr):
         alloc = self.get_allocation()
         w, h = alloc.width, alloc.height
         if w < 10 or h < 10:
+            return False
+        if _CACHED_RPG:
+            self._draw_rpg(cr, w, h)
             return False
 
         sky = _CACHED_SKY_GLASS
@@ -2773,7 +3108,8 @@ class LeftDesktopWidgets(Gtk.Window):
         self.clock_card.pack_start(self.greet_lbl, False, False, 2)
 
         kver = os.uname().release.split("-")[0]
-        arch_lbl = Gtk.Label(label=f"󰣇 Arch · {kver} · Niri", xalign=0)
+        arch_lbl = Gtk.Label(xalign=0)
+        arch_lbl.set_markup(_icon_text_markup("󰣇", f"Arch · {kver} · Niri"))
         arch_lbl.get_style_context().add_class("w-arch-line")
         self.clock_card.pack_start(arch_lbl, False, False, 0)
         col.pack_start(self.clock_card, False, False, 0)
@@ -2781,6 +3117,7 @@ class LeftDesktopWidgets(Gtk.Window):
         # 2. Mini Calendar Card
         self.cal_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         self.cal_card.get_style_context().add_class("w-glass-card")
+        self.cal_card.get_style_context().add_class("w-cal-card")
         self.cal_card.connect_after("draw", _draw_hud_card_overlay)
         self.cal_hdr = Gtk.Label(label="CALENDAR", xalign=0)
         self.cal_hdr.get_style_context().add_class("w-card-hdr")
@@ -2796,6 +3133,7 @@ class LeftDesktopWidgets(Gtk.Window):
         # 3. Storage & Live Network Card
         self.net_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         self.net_card.get_style_context().add_class("w-glass-card")
+        self.net_card.get_style_context().add_class("w-net-card")
         self.net_card.connect_after("draw", _draw_hud_card_overlay)
         self.net_hdr = Gtk.Label(label="STORAGE & NETWORK", xalign=0)
         self.net_hdr.get_style_context().add_class("w-card-hdr")
@@ -2827,6 +3165,7 @@ class LeftDesktopWidgets(Gtk.Window):
         # 4. Containers Status Card
         self.ctr_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         self.ctr_card.get_style_context().add_class("w-glass-card")
+        self.ctr_card.get_style_context().add_class("w-ctr-card")
         self.ctr_card.connect_after("draw", _draw_hud_card_overlay)
         self.ctr_hdr = Gtk.Label(label="CONTAINERS", xalign=0)
         self.ctr_hdr.get_style_context().add_class("w-card-hdr")
@@ -2914,6 +3253,10 @@ class LeftDesktopWidgets(Gtk.Window):
             self.cal_hdr.set_text(f"CAL.00 // {mon}")
             self.net_hdr.set_text("NET.02 // UPLINK")
             self.ctr_hdr.set_text("CTR.03 // NODES")
+        elif _is_rpg():
+            self.cal_hdr.set_text(mon)
+            self.net_hdr.set_text("VAULT & NETWORK")
+            self.ctr_hdr.set_text("GUILD SEALS")
         elif _is_sky_glass():
             self.cal_hdr.set_text(f"{calendar.month_name[lt.tm_mon]} {lt.tm_year}")
             self.net_hdr.set_text("Storage & Network")
@@ -3045,7 +3388,8 @@ class LeftDesktopWidgets(Gtk.Window):
         for c in self.ctr_flow.get_children():
             self.ctr_flow.remove(c)
         for name, up, ico in items:
-            lbl = Gtk.Label(label=f"{'●' if up else '○'} {ico} {name}")
+            lbl = Gtk.Label()
+            lbl.set_markup(_icon_text_markup(f"{'●' if up else '○'} {ico}", name))
             lbl.get_style_context().add_class("w-ctr-pill")
             if up:
                 lbl.get_style_context().add_class("up")
@@ -3108,6 +3452,7 @@ class RightDesktopWidgets(Gtk.Window):
         self.sys_card.set_halign(Gtk.Align.END)
         self.sys_card.set_size_request(324, -1)
         self.sys_card.get_style_context().add_class("w-glass-card")
+        self.sys_card.get_style_context().add_class("w-sys-card")
         self.sys_card.connect_after("draw", _draw_hud_card_overlay)
 
         hdr_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
@@ -3144,6 +3489,7 @@ class RightDesktopWidgets(Gtk.Window):
         self.media_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.media_card.set_halign(Gtk.Align.END)
         self.media_card.get_style_context().add_class("w-glass-card")
+        self.media_card.get_style_context().add_class("w-media-card")
         self.media_card.connect("draw", _draw_cyber_media_bg)
         self.media_card.connect_after("draw", _draw_hud_card_overlay)
         self.media_card.set_no_show_all(True)
@@ -3254,6 +3600,7 @@ class RightDesktopWidgets(Gtk.Window):
         self.proc_card.set_halign(Gtk.Align.END)
         self.proc_card.set_size_request(324, -1)
         self.proc_card.get_style_context().add_class("w-glass-card")
+        self.proc_card.get_style_context().add_class("w-proc-card")
         self.proc_card.connect_after("draw", _draw_hud_card_overlay)
         self.proc_hdr = Gtk.Label(label="TOP PROCESSES", xalign=0)
         self.proc_hdr.get_style_context().add_class("w-card-hdr")
@@ -3268,6 +3615,7 @@ class RightDesktopWidgets(Gtk.Window):
         self.act_card = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         self.act_card.set_halign(Gtk.Align.END)
         self.act_card.get_style_context().add_class("w-glass-card")
+        self.act_card.get_style_context().add_class("w-action-bar")
         self.act_card.connect_after("draw", _draw_hud_card_overlay)
         self.act_card.set_homogeneous(True)
         self._act_children = []
@@ -3282,9 +3630,11 @@ class RightDesktopWidgets(Gtk.Window):
 
         self.weather_card = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         self.weather_card.get_style_context().add_class("w-glass-card")
+        self.weather_card.get_style_context().add_class("w-weather-card")
         self.weather_card.connect_after("draw", _draw_hud_card_overlay)
         self.weather_ico = Gtk.Label(label="󰖐")
         self.weather_ico.get_style_context().add_class("w-val")
+        self.weather_ico.get_style_context().add_class("w-weather-ico")
         wcol = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         self.weather_temp = Gtk.Label(label="--°C", xalign=0)
         self.weather_temp.get_style_context().add_class("w-val")
@@ -3299,18 +3649,21 @@ class RightDesktopWidgets(Gtk.Window):
 
         self.holiday_card = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         self.holiday_card.get_style_context().add_class("w-glass-card")
+        self.holiday_card.get_style_context().add_class("w-holiday-card")
         self.holiday_card.connect_after("draw", _draw_hud_card_overlay)
         self.holiday_lbl = Gtk.Label(label="—", xalign=0)
         self.holiday_lbl.set_ellipsize(Pango.EllipsizeMode.END)
         self.holiday_lbl.get_style_context().add_class("w-val")
         self.holiday_sub = Gtk.Label(label="", xalign=1)
         self.holiday_sub.get_style_context().add_class("w-sub")
+        self.holiday_sub.get_style_context().add_class("w-holiday-sub")
         self.holiday_card.pack_start(self.holiday_lbl, True, True, 0)
         self.holiday_card.pack_end(self.holiday_sub, False, False, 0)
         self.extra_box.pack_start(self.holiday_card, False, False, 0)
 
         self.notes_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
         self.notes_card.get_style_context().add_class("w-glass-card")
+        self.notes_card.get_style_context().add_class("w-notes-card")
         self.notes_card.connect_after("draw", _draw_hud_card_overlay)
         nh = Gtk.Label(label="NOTES", xalign=0)
         nh.get_style_context().add_class("w-card-hdr")
@@ -3324,6 +3677,7 @@ class RightDesktopWidgets(Gtk.Window):
 
         self.todo_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
         self.todo_card.get_style_context().add_class("w-glass-card")
+        self.todo_card.get_style_context().add_class("w-todo-card")
         self.todo_card.connect_after("draw", _draw_hud_card_overlay)
         th = Gtk.Label(label="TODO", xalign=0)
         th.get_style_context().add_class("w-card-hdr")
@@ -3424,6 +3778,9 @@ class RightDesktopWidgets(Gtk.Window):
             dot = "●" if self._pulse_on else "○"
             self.sys_hdr.set_text(f"SYS.01 // TELEMETRY {dot}")
             self.proc_hdr.set_text("PROC.04 // TASKS")
+        elif _is_rpg():
+            self.sys_hdr.set_text("SCRYING MIRROR")
+            self.proc_hdr.set_text("GUILD LEDGER")
         elif _is_sky_glass():
             self.sys_hdr.set_text("System")
             self.proc_hdr.set_text("Processes")
@@ -3445,6 +3802,8 @@ class RightDesktopWidgets(Gtk.Window):
             self.g_bat.set_color_hex(t["green"])
         self.apply_config()
         self.spark.queue_draw()
+        for g in (self.g_cpu, self.g_gpu, self.g_ram, self.g_bat):
+            g.queue_draw()
         self.jarvis_sys.queue_draw()
         self.jarvis_proc.queue_draw()
         self.visualizer.queue_draw()
@@ -3573,7 +3932,7 @@ class RightDesktopWidgets(Gtk.Window):
             for p in self._players:
                 pid = p["id"]
                 ico, lbl = _player_badge(pid, p.get("url", ""))
-                b = Gtk.Button(label=f"{ico} {lbl}")
+                b = _icon_button(ico, lbl)
                 ctx = b.get_style_context()
                 ctx.add_class("w-player-pill")
                 if self._pinned_player == pid:
@@ -3589,7 +3948,7 @@ class RightDesktopWidgets(Gtk.Window):
         elif len(self._players) == 1:
             p = self._players[0]
             ico, lbl = _player_badge(p["id"], p.get("url", ""))
-            b = Gtk.Button(label=f"{ico} {lbl}")
+            b = _icon_button(ico, lbl)
             b.set_tooltip_text(f"Active media source: {lbl}")
             b.get_style_context().add_class("w-player-pill")
             b.get_style_context().add_class("active")
@@ -4014,7 +4373,7 @@ class RightDesktopWidgets(Gtk.Window):
     def _set_art(self, path):
         if not self._alive:
             return False
-        pix = ronan_common.rounded_pixbuf(path, 50, 50, radius=14 if _is_sky_glass() else 12)
+        pix = ronan_common.rounded_pixbuf(path, 50, 50, radius=3 if _is_rpg() else (14 if _is_sky_glass() else 12))
         if pix is None:
             return False
         for c in self.art_box.get_children():

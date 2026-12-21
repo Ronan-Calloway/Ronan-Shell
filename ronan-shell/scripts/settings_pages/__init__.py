@@ -6,7 +6,7 @@ import sys
 
 import plugin_manager
 
-from . import backup, cursor, idle_dnd, launcher, live_bg, niri
+from . import avatar, backup, cursor, idle_dnd, launcher, live_bg, niri
 
 CATEGORY_ORDER = (
     "Appearance",
@@ -67,7 +67,7 @@ def discover_pages(app, legacy_pages):
     for spec in legacy_pages:
         by_key[spec["key"]] = spec
 
-    for mod in (cursor, live_bg, niri, idle_dnd, launcher, backup):
+    for mod in (avatar, cursor, live_bg, niri, idle_dnd, launcher, backup):
         spec = mod.create_page(app)
         by_key[spec["key"]] = spec
 
@@ -75,6 +75,7 @@ def discover_pages(app, legacy_pages):
         "wallpaper",
         "themes",
         "cursor",
+        "avatar",
         "live_bg",
         "appearance",
         "bar",

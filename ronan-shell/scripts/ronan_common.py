@@ -149,15 +149,19 @@ def get_account_avatar():
     return ""
 
 
-def circular_pixbuf(path, size):
-    """Load an image file and clip it into a crisp circular GdkPixbuf of size x size (cached)."""
+def circular_pixbuf(path, size, fit="cover"):
+    """Load an image file and clip it into a crisp circular GdkPixbuf of size x size (cached).
+
+    fit="cover" fills the circle (may clip edges); fit="full" fits the whole image inside
+    the circle without cropping, filling the backdrop with the image corner color.
+    """
     if not path or not os.path.isfile(path):
         return None
     try:
         mtime = os.stat(path).st_mtime_ns
     except OSError:
         mtime = 0
-    ckey = (path, int(size), mtime)
+    ckey = (path, int(size), mtime, fit)
     if ckey in _CIRCULAR_PIXBUF_CACHE:
         return _CIRCULAR_PIXBUF_CACHE[ckey]
     try:
@@ -165,10 +169,11 @@ def circular_pixbuf(path, size):
     except Exception:
         fmt, src_w, src_h = None, 0, 0
     try:
-        if fmt is not None and src_w > 0 and src_h > 0 and (src_w > size * 2 or src_h > size * 2):
-            pre_scale = max(size / src_w, size / src_h)
-            pre_w = max(size, int(round(src_w * pre_scale)))
-            pre_h = max(size, int(round(src_h * pre_scale)))
+        target_pre = size * 4
+        if fmt is not None and src_w > 0 and src_h > 0 and (src_w > target_pre or src_h > target_pre):
+            pre_scale = max(target_pre / src_w, target_pre / src_h)
+            pre_w = max(target_pre, int(round(src_w * pre_scale)))
+            pre_h = max(target_pre, int(round(src_h * pre_scale)))
             src = GdkPixbuf.Pixbuf.new_from_file_at_size(path, pre_w, pre_h)
         else:
             src = GdkPixbuf.Pixbuf.new_from_file(path)
@@ -177,15 +182,34 @@ def circular_pixbuf(path, size):
     w, h = src.get_width(), src.get_height()
     if w <= 0 or h <= 0:
         return None
-    scale = max(size / w, size / h)
-    scaled_w = max(size, int(round(w * scale)))
-    scaled_h = max(size, int(round(h * scale)))
-    scaled = src.scale_simple(scaled_w, scaled_h, GdkPixbuf.InterpType.BILINEAR)
+    if fit == "full":
+        scale = size / ((w * w + h * h) ** 0.5)
+        scaled_w = max(1, int(w * scale))
+        scaled_h = max(1, int(h * scale))
+    else:
+        scale = max(size / w, size / h)
+        scaled_w = max(size, int(round(w * scale)))
+        scaled_h = max(size, int(round(h * scale)))
+    scaled = src.scale_simple(scaled_w, scaled_h, GdkPixbuf.InterpType.HYPER)
     if scaled is None:
         return None
 
     surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, size, size)
     cr = cairo.Context(surface)
+    cr.set_antialias(cairo.ANTIALIAS_BEST)
+    if fit == "full":
+        try:
+            px = bytes(src.get_pixels())
+            stride = src.get_rowstride()
+            nc = src.get_n_channels()
+            if src.get_bits_per_sample() == 8 and nc >= 3:
+                r, g, b = px[0], px[1], px[2]
+                a = px[3] / 255.0 if nc == 4 else 1.0
+                cr.set_source_rgba(r / 255.0, g / 255.0, b / 255.0, a)
+                cr.arc(size / 2.0, size / 2.0, size / 2.0, 0, 2.0 * 3.141592653589793)
+                cr.fill()
+        except Exception:
+            pass
     cr.arc(size / 2.0, size / 2.0, size / 2.0, 0, 2.0 * 3.141592653589793)
     cr.clip()
     ox = (size - scaled_w) / 2.0
@@ -198,6 +222,21 @@ def circular_pixbuf(path, size):
             _CIRCULAR_PIXBUF_CACHE.clear()
         _CIRCULAR_PIXBUF_CACHE[ckey] = pix
     return pix
+
+
+def circular_surface(path, size, device_scale=2):
+    """Render a crisp HiDPI circular Cairo surface backed by (size*device_scale) pixels."""
+    phys_size = max(1, int(round(size * device_scale)))
+    pix = circular_pixbuf(path, phys_size)
+    if pix is None:
+        return None
+    surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, phys_size, phys_size)
+    cr = cairo.Context(surf)
+    cr.set_antialias(cairo.ANTIALIAS_BEST)
+    Gdk.cairo_set_source_pixbuf(cr, pix, 0, 0)
+    cr.paint()
+    surf.set_device_scale(float(device_scale), float(device_scale))
+    return surf
 
 
 def rounded_pixbuf(path, width, height, radius=12):
@@ -258,7 +297,7 @@ def sync_avatar_cache():
         shutil.copyfile(avatar, raw_dest)
     except OSError:
         pass
-    pix = circular_pixbuf(avatar, 64)
+    pix = circular_pixbuf(avatar, 128, fit="cover")
     if pix is not None:
         try:
             pix.savev(circle_dest, "png", [], [])

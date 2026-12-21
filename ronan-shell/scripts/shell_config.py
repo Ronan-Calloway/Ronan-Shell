@@ -193,6 +193,13 @@ def apply_bar_settings(cfg=None, plugin_bar_modules=None):
         pos = "top"
     vertical = pos in ("left", "right")
 
+    theme_hint = {}
+    try:
+        theme_hint = ronan_theme.get_theme(app.get("theme"))
+    except Exception:
+        theme_hint = {}
+    glass_bar = theme_hint.get("bar_style") == "golden-glass" and not vertical
+
     if plugin_bar_modules is None:
         import plugin_manager
         plugin_bar_modules = plugin_manager.get_enabled_bar_modules()
@@ -209,8 +216,26 @@ def apply_bar_settings(cfg=None, plugin_bar_modules=None):
         if k.startswith("custom/plugin-"):
             del wb[k]
 
+    if glass_bar:
+        media_cmd = "/usr/bin/python3 ~/.config/ronan-shell/scripts/media-waybar.py"
+        wb["custom/media"] = {
+            "exec": media_cmd,
+            "return-type": "json",
+            "interval": 1,
+            "tooltip": True,
+            "on-click": f"{media_cmd} --action play-pause",
+            "on-click-middle": f"{media_cmd} --action previous",
+            "on-click-right": f"{media_cmd} --action next",
+            "on-scroll-up": f"{media_cmd} --action seek+5",
+            "on-scroll-down": f"{media_cmd} --action seek-5",
+        }
+    else:
+        wb.pop("custom/media", None)
+
     wb["position"] = pos
     bar_size = max(26, min(52, int(bar.get("size", 30) or 30)))
+    if glass_bar:
+        bar_size = max(34, bar_size)
     rot = 90 if pos == "left" else 270
     if vertical:
         wb.pop("height", None)
@@ -231,7 +256,11 @@ def apply_bar_settings(cfg=None, plugin_bar_modules=None):
     if bar.get("show_workspaces", True):
         mod_left.append("niri/workspaces")
 
-    mod_center = ["clock"] if bar.get("show_clock", True) else []
+    mod_center = []
+    if glass_bar:
+        mod_center.append("custom/media")
+    if bar.get("show_clock", True):
+        mod_center.append("clock")
 
     mod_right = []
     if bar.get("show_sysmon", True):
@@ -317,7 +346,15 @@ def apply_bar_settings(cfg=None, plugin_bar_modules=None):
         wb["custom/quick-settings"]["on-click"] = f"{ronan_ctl} toggle quick-settings"
 
     if "clock" in wb and isinstance(wb["clock"], dict):
-        wb["clock"]["format"] = "{:%d %b %H:%M}"
+        if glass_bar:
+            time_color = theme_hint.get("tertiary", "#ffe084")
+            date_color = "#a3b5ee"
+            wb["clock"]["format"] = (
+                f"<span weight='bold' size='large' foreground='{time_color}'>{{0:%H:%M}}</span>"
+                f"  <span foreground='{date_color}' size='small'>{{0:%a, %d %b}}</span>"
+            )
+        else:
+            wb["clock"]["format"] = "{:%d %b %H:%M}"
         wb["clock"]["on-click"] = f"{ronan_ctl} toggle center"
         if vertical:
             wb["clock"]["rotate"] = rot

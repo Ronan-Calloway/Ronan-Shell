@@ -25,6 +25,7 @@ THEME_ORDER = [
     "sunlit-glade",
     "amber-studio",
     "skybound-duo",
+    "rayin-rpg",
     "catppuccin-mocha",
 ]
 
@@ -548,7 +549,7 @@ BUILTIN_THEMES = {
         "name": "Skybound Duo",
         "ui_style": "cyber-hud",
         "description": "Cerulean sky wings, canyon flame & crimson cloak",
-        "wallpaper": os.path.expanduser("~/Pictures/Wallpapers/07-skybound-duo.png"),
+        "wallpaper": os.path.expanduser("~/Pictures/Wallpapers/07-skybound-duo-8K.png"),
         "bg_deep": "#111520",
         "bg_surface": "#171d2b",
         "bg_card": "#1f2738",
@@ -772,7 +773,13 @@ def _load_active_theme_cached():
         try:
             with open(ACTIVE_THEME_CACHE, "r", encoding="utf-8") as fh:
                 cached = json.load(fh)
-            if isinstance(cached, dict) and cached.get("id") == target_id:
+            if (
+                isinstance(cached, dict)
+                and cached.get("id") == target_id
+                and "bar_style" in cached
+                and "ui_style" in cached
+                and "bg_deep" in cached
+            ):
                 theme = cached
         except (OSError, json.JSONDecodeError):
             pass
@@ -891,12 +898,1483 @@ def apply_css_theme(css, theme=None):
     out = _CSS_TOKEN_RE.sub(_replace, text)
     if t.get("ui_style") == "cyber-hud":
         out = out + "\n" + _render_cyber_hud_gtk_css(t)
+    elif t.get("ui_style") == "rpg":
+        out = out + "\n" + _render_rpg_hud_gtk_css(t)
+    if t.get("bar_style") == "golden-glass" and t.get("ui_style") == "rpg":
+        out = out + "\n" + _render_golden_glass_popup_css(t)
     if t.get("id") == "skybound-duo" and t.get("widget_palette"):
         out = out + "\n" + _render_skybound_widget_palette_css(t)
     widgets_cfg = _read_settings_raw().get("widgets", {})
     if isinstance(widgets_cfg, dict) and widgets_cfg.get("style") == "cloud-glass":
         out = out + "\n" + _render_sky_glass_widget_css(t)
     return out.encode("utf-8") if is_bytes else out
+
+
+def _render_rpg_hud_gtk_css(t):
+    """Bespoke Rayin RPG "Gilded Tome" parchment/indigo widget theme (Cinzel + JetBrainsMono, scoped to ui_style=rpg)."""
+    deep = hex_to_rgb_css(t["bg_deep"])
+    surf = hex_to_rgb_css(t["bg_surface"])
+    card = hex_to_rgb_css(t["bg_card"])
+    card_alt = hex_to_rgb_css(t["bg_card_alt"])
+    acc = hex_to_rgb_css(t["accent"])
+    acc_dk = hex_to_rgb_css(t["accent_dark"])
+    sec = hex_to_rgb_css(t["secondary"])
+    ter = hex_to_rgb_css(t["tertiary"])
+    sub = hex_to_rgb_css(t["subtext"])
+    red = hex_to_rgb_css(t["red"])
+    wop = max(0.86, min(0.95, _widget_opacity() + 0.46))
+    return f"""
+/* === RONAN SHELL RAYIN RPG · GILDED TOME WIDGET THEME === */
+.w-clock-card {{
+  background-color: rgba({surf}, 0.93);
+  background-image: linear-gradient(180deg, rgba({card_alt}, 0.62) 0%, rgba({surf}, 0.28) 44%, rgba({deep}, 0.90) 100%);
+  border: 1.5px solid rgba({acc}, 0.62);
+  border-top: 2px solid rgba({ter}, 0.78);
+  border-left: 4px solid rgba({acc}, 0.90);
+  border-bottom: 2px solid rgba({sec}, 0.68);
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px rgba({deep}, 0.92), inset 0 1px 0 rgba({ter}, 0.18), inset 0 -1px 0 rgba({acc_dk}, 0.35);
+  padding: 14px 16px;
+}}
+.w-glass-card {{
+  background-color: rgba({surf}, {wop:.2f});
+  background-image: linear-gradient(180deg, rgba({card_alt}, 0.55) 0%, rgba({surf}, 0.20) 48%, rgba({deep}, 0.82) 100%);
+  border: 1.5px solid rgba({acc}, 0.48);
+  border-top: 2px solid rgba({acc}, 0.72);
+  border-bottom: 2px solid rgba({sec}, 0.58);
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px rgba({deep}, 0.90), inset 0 1px 0 rgba({ter}, 0.13), inset 0 -1px 0 rgba({acc_dk}, 0.24);
+  padding: 12px 15px;
+  transition: background-color 180ms ease, border-color 180ms ease;
+}}
+.w-action-bar {{
+  padding: 8px 10px;
+}}
+.w-media-card {{
+  background-image: linear-gradient(180deg, rgba({card_alt}, 0.64) 0%, rgba({card}, 0.28) 45%, rgba({deep}, 0.88) 100%);
+  border-top: 2px solid rgba({ter}, 0.62);
+  padding: 12px 14px;
+}}
+.w-weather-card {{
+  border-left: 3px solid rgba({acc}, 0.78);
+  padding: 10px 14px;
+}}
+.w-holiday-card {{
+  border-left: 3px solid rgba({sec}, 0.82);
+  padding: 10px 14px;
+}}
+.w-time {{
+  font-family: "Cinzel", "JetBrainsMono Nerd Font", serif;
+  font-size: 40px;
+  font-weight: 700;
+  color: {t["tertiary"]};
+  letter-spacing: 2px;
+  text-shadow: 0 2px 0 rgba({deep}, 0.95);
+}}
+.w-date {{
+  font-family: "Cinzel", "JetBrainsMono Nerd Font", serif;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: {t["accent"]};
+  letter-spacing: 1.6px;
+  margin-top: 1px;
+}}
+.w-greet {{
+  font-family: "Cinzel", "JetBrainsMono Nerd Font", serif;
+  font-size: 11px;
+  font-weight: 600;
+  color: {t["text_bright"]};
+  letter-spacing: 0.5px;
+}}
+.w-arch-line {{
+  font-family: "Cinzel", "JetBrainsMono Nerd Font", serif;
+  font-size: 9.5px;
+  font-weight: 600;
+  color: {t["secondary"]};
+  letter-spacing: 0.5px;
+  border-top: 1px solid rgba({acc}, 0.28);
+  padding-top: 4px;
+  margin-top: 3px;
+}}
+.w-card-hdr {{
+  font-family: "Cinzel", "JetBrainsMono Nerd Font", serif;
+  font-size: 10px;
+  font-weight: 700;
+  color: {t["accent"]};
+  letter-spacing: 1.8px;
+  border-bottom: 1px solid rgba({acc}, 0.36);
+  padding-bottom: 4px;
+  margin-bottom: 2px;
+  text-shadow: 0 1px 0 rgba({deep}, 0.92);
+}}
+.w-sub {{
+  color: {t["subtext"]};
+  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-size: 10px;
+}}
+.w-val {{
+  color: {t["text_bright"]};
+  font-family: "Cinzel", "JetBrainsMono Nerd Font", serif;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+}}
+.w-cal-dow {{
+  font-family: "Cinzel", "JetBrainsMono Nerd Font", serif;
+  color: {t["secondary"]};
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+}}
+.w-cal-day {{
+  color: {t["subtext_hi"]};
+  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-size: 10px;
+  padding: 2px 0;
+}}
+.w-cal-today {{
+  background-color: {t["accent"]};
+  background-image: linear-gradient(180deg, {t["tertiary"]} 0%, {t["accent"]} 100%);
+  color: {t["bg_deep"]};
+  border: 1px solid {t["tertiary"]};
+  border-radius: 3px;
+  font-family: "Cinzel", "JetBrainsMono Nerd Font", serif;
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 2px 0;
+  box-shadow: inset 0 0 0 1px rgba({deep}, 0.25);
+}}
+.w-disk-bar trough,
+.w-media-bar trough {{
+  background-color: rgba({deep}, 0.92);
+  background-image: none;
+  border: 1px solid rgba({acc_dk}, 0.60);
+  border-radius: 2px;
+  box-shadow: inset 0 1px 2px rgba({deep}, 0.95);
+}}
+.w-disk-bar trough {{ min-height: 9px; }}
+.w-media-bar trough {{ min-height: 6px; }}
+.w-disk-bar progress,
+.w-media-bar progress {{
+  background-color: {t["secondary"]};
+  background-image: linear-gradient(90deg, {t["secondary"]} 0%, {t["accent"]} 55%, {t["tertiary"]} 100%);
+  border: 1px solid rgba({ter}, 0.32);
+  border-radius: 1px;
+  box-shadow: inset 0 1px 0 rgba({ter}, 0.35);
+}}
+.w-disk-bar progress {{ min-height: 7px; }}
+.w-media-bar progress {{ min-height: 4px; }}
+.w-ctr-pill {{
+  background-color: rgba({deep}, 0.80);
+  background-image: linear-gradient(180deg, rgba({card_alt}, 0.55) 0%, rgba({deep}, 0.55) 100%);
+  border: 1px solid rgba({sec}, 0.45);
+  border-top-color: rgba({acc}, 0.52);
+  border-radius: 3px;
+  color: {t["subtext"]};
+  padding: 2px 8px;
+  font-family: "Cinzel", "JetBrainsMono Nerd Font", serif;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+}}
+.w-ctr-pill.up {{
+  background-color: rgba({acc}, 0.18);
+  border-color: rgba({acc}, 0.66);
+  border-top-color: rgba({ter}, 0.78);
+  color: {t["tertiary"]};
+}}
+.w-media-btn {{
+  background-color: rgba({deep}, 0.85);
+  background-image: linear-gradient(180deg, rgba({card_alt}, 0.70) 0%, rgba({deep}, 0.80) 100%);
+  border: 1px solid rgba({acc}, 0.50);
+  border-top-color: rgba({ter}, 0.72);
+  border-bottom-color: rgba({acc_dk}, 0.85);
+  border-radius: 99px;
+  min-width: 25px;
+  min-height: 25px;
+  padding: 0;
+  color: {t["tertiary"]};
+  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-size: 11px;
+  box-shadow: inset 0 0 0 1px rgba({deep}, 0.80), inset 0 1px 0 rgba({ter}, 0.20);
+  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+}}
+.w-media-btn:hover {{
+  background-color: {t["accent"]};
+  background-image: linear-gradient(180deg, {t["tertiary"]} 0%, {t["accent"]} 100%);
+  border-color: {t["tertiary"]};
+  color: {t["bg_deep"]};
+}}
+.w-media-btn:active {{
+  background-color: {t["secondary"]};
+  background-image: none;
+  border-color: {t["secondary"]};
+  color: {t["bg_deep"]};
+}}
+.w-action-btn {{
+  background-color: rgba({deep}, 0.82);
+  background-image: linear-gradient(180deg, rgba({card_alt}, 0.60) 0%, rgba({deep}, 0.72) 100%);
+  border: 1px solid rgba({acc}, 0.42);
+  border-top-color: rgba({ter}, 0.62);
+  border-bottom-color: rgba({acc_dk}, 0.76);
+  border-radius: 4px;
+  min-height: 30px;
+  padding: 5px 4px;
+  color: {t["tertiary"]};
+  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: inset 0 1px 0 rgba({ter}, 0.10), inset 0 -1px 0 rgba({deep}, 0.70);
+  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+}}
+.w-action-btn:hover {{
+  background-color: rgba({acc}, 0.24);
+  background-image: linear-gradient(180deg, rgba({acc}, 0.22) 0%, rgba({sec}, 0.16) 100%);
+  border-color: {t["tertiary"]};
+  color: {t["text_bright"]};
+}}
+.w-action-btn:active {{
+  background-color: {t["secondary"]};
+  background-image: none;
+  border-color: {t["secondary"]};
+  color: {t["bg_deep"]};
+}}
+.w-dnd-btn {{
+  border-left-color: rgba({red}, 0.72);
+}}
+.w-track {{
+  color: {t["text_bright"]};
+  font-family: "Cinzel", "JetBrainsMono Nerd Font", serif;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+}}
+.w-artist {{
+  color: {t["secondary"]};
+  font-family: "Cinzel", "JetBrainsMono Nerd Font", serif;
+  font-size: 9.5px;
+  letter-spacing: 0.5px;
+}}
+.w-lyrics-box {{
+  background-color: rgba({card_alt}, 0.22);
+  border: 1px solid rgba({acc}, 0.18);
+  border-top: 1px solid rgba({acc}, 0.36);
+  border-radius: 3px;
+  padding: 6px 8px 4px 8px;
+  margin-top: 3px;
+}}
+.w-lyric-dim {{
+  color: rgba({sub}, 0.58);
+  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-size: 9.5px;
+}}
+.w-lyric-cur {{
+  color: {t["tertiary"]};
+  font-family: "Cinzel", "JetBrainsMono Nerd Font", serif;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+}}
+.w-lyric-meta {{
+  color: rgba({sec}, 0.90);
+  font-family: "Cinzel", "JetBrainsMono Nerd Font", serif;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}}
+.w-lyric-meta.est {{
+  color: {t["accent"]};
+}}
+.w-mini-btn {{
+  min-width: 22px;
+  min-height: 20px;
+  padding: 0 5px;
+  border-radius: 99px;
+  background-color: rgba({deep}, 0.82);
+  border: 1px solid rgba({acc}, 0.42);
+  color: {t["accent"]};
+  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-size: 10px;
+}}
+.w-mini-btn:hover {{
+  background-color: rgba({acc}, 0.24);
+  border-color: {t["tertiary"]};
+  color: {t["text_bright"]};
+}}
+.w-player-pill {{
+  background-color: rgba({deep}, 0.74);
+  color: {t["subtext"]};
+  border: 1px solid rgba({sec}, 0.40);
+  border-radius: 3px;
+  padding: 1px 8px;
+  min-height: 20px;
+  font-family: "Cinzel", "JetBrainsMono Nerd Font", serif;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}}
+.w-player-pill:hover {{
+  background-color: rgba({acc}, 0.16);
+  border-color: {t["accent"]};
+  color: {t["text_bright"]};
+}}
+.w-player-pill.active {{
+  background-color: {t["accent"]};
+  background-image: linear-gradient(180deg, {t["tertiary"]} 0%, {t["accent"]} 100%);
+  border-color: {t["tertiary"]};
+  color: {t["bg_deep"]};
+}}
+.w-player-pill.pinned {{
+  background-color: rgba({sec}, 0.34);
+  border-color: {t["secondary"]};
+  color: {t["tertiary"]};
+}}
+.w-proc-row {{
+  color: {t["text"]};
+  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-size: 10px;
+}}
+.w-weather-ico {{
+  background-color: rgba({deep}, 0.82);
+  background-image: linear-gradient(180deg, rgba({card_alt}, 0.50) 0%, rgba({deep}, 0.72) 100%);
+  color: {t["tertiary"]};
+  border: 1px solid rgba({acc}, 0.58);
+  border-top-color: rgba({ter}, 0.78);
+  border-radius: 99px;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 3px;
+  font-family: "JetBrainsMono Nerd Font", "Cinzel", serif;
+  font-size: 15px;
+}}
+.w-holiday-sub {{
+  color: {t["accent"]};
+  font-family: "Cinzel", "JetBrainsMono Nerd Font", serif;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+}}
+"""
+
+
+def _render_golden_glass_popup_css(t):
+    """Golden Glass center-dashboard skin (rayin-rpg only, appended after RPG overrides)."""
+    deep_rgb = hex_to_rgb_css(t["bg_deep"])
+    surf_rgb = hex_to_rgb_css(t["bg_surface"])
+    card_rgb = hex_to_rgb_css(t["bg_card"])
+    alt_rgb = hex_to_rgb_css(t["bg_card_alt"])
+    hover_rgb = hex_to_rgb_css(t["bg_hover"])
+    muted_rgb = hex_to_rgb_css(t["muted"])
+    text_rgb = hex_to_rgb_css(t["text"])
+    sub_rgb = hex_to_rgb_css(t["subtext"])
+    acc_rgb = hex_to_rgb_css(t["accent"])
+    sec_rgb = hex_to_rgb_css(t["secondary"])
+    ter_rgb = hex_to_rgb_css(t["tertiary"])
+    green_rgb = hex_to_rgb_css(t["green"])
+    blue_rgb = hex_to_rgb_css(t["blue"])
+    red_rgb = hex_to_rgb_css(t["red"])
+    violet = "#c3b0e0"
+    violet_rgb = hex_to_rgb_css(violet)
+    sky_text = "#a3b5ee"
+    mint_text = "#9fca96"
+    rose_text = "#d5a486"
+    red_text = "#e28379"
+    font_ui = '"Adwaita Sans", "Noto Sans", "JetBrainsMono Nerd Font", sans-serif'
+    font_icon = '"JetBrainsMono Nerd Font Mono", "Adwaita Sans", sans-serif'
+    font_mono = '"JetBrainsMono Nerd Font Mono", "JetBrainsMono Nerd Font", monospace'
+
+    tokens = {
+        "__DEEP__": t["bg_deep"],
+        "__SURF__": t["bg_surface"],
+        "__CARD__": t["bg_card"],
+        "__ALT__": t["bg_card_alt"],
+        "__ACC__": t["accent"],
+        "__ACC_DK__": t["accent_dark"],
+        "__SEC__": t["secondary"],
+        "__TER__": t["tertiary"],
+        "__TEXT__": t["text"],
+        "__TEXT_BR__": t["text_bright"],
+        "__SUB__": t["subtext"],
+        "__MUTED__": t["muted"],
+        "__GREEN__": t["green"],
+        "__BLUE__": t["blue"],
+        "__RED__": t["red"],
+        "__VIOLET__": violet,
+        "__SKY_TEXT__": sky_text,
+        "__MINT_TEXT__": mint_text,
+        "__ROSE_TEXT__": rose_text,
+        "__RED_TEXT__": red_text,
+        "__DEEP_RGB__": deep_rgb,
+        "__SURF_RGB__": surf_rgb,
+        "__CARD_RGB__": card_rgb,
+        "__ALT_RGB__": alt_rgb,
+        "__HOVER_RGB__": hover_rgb,
+        "__MUTED_RGB__": muted_rgb,
+        "__TEXT_RGB__": text_rgb,
+        "__SUB_RGB__": sub_rgb,
+        "__ACC_RGB__": acc_rgb,
+        "__SEC_RGB__": sec_rgb,
+        "__TER_RGB__": ter_rgb,
+        "__GREEN_RGB__": green_rgb,
+        "__BLUE_RGB__": blue_rgb,
+        "__RED_RGB__": red_rgb,
+        "__VIOLET_RGB__": violet_rgb,
+        "__FONT_UI__": font_ui,
+        "__FONT_ICON__": font_icon,
+        "__FONT_MONO__": font_mono,
+    }
+
+    template = r"""
+/* === Rayin RPG · Golden Glass Center Dashboard (rayin-rpg / golden-glass only) === */
+.center-popup {
+  background-color: rgba(__DEEP_RGB__, 0.78);
+  background-image: linear-gradient(160deg, rgba(__ALT_RGB__, 0.54) 0%, rgba(__CARD_RGB__, 0.34) 45%, rgba(__DEEP_RGB__, 0.82) 100%);
+  color: __TEXT__;
+  border: 1px solid rgba(__ACC_RGB__, 0.30);
+  border-top-color: rgba(__TER_RGB__, 0.42);
+  border-radius: 24px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), inset 0 -1px 0 rgba(__ACC_RGB__, 0.10), 0 16px 36px rgba(0, 0, 0, 0.34);
+  padding: 12px 14px 14px 14px;
+  font-family: __FONT_UI__;
+}
+.center-popup label {
+  font-family: __FONT_UI__;
+}
+.center-popup .icon {
+  font-family: __FONT_ICON__;
+}
+.center-popup .mono {
+  font-family: __FONT_MONO__;
+}
+.gg-header {
+  padding: 0;
+}
+.gg-user-name {
+  color: __TEXT_BR__;
+  font-size: 14.5px;
+  font-weight: 800;
+}
+.gg-user-meta {
+  color: __SUB__;
+  font-size: 10px;
+  font-weight: 600;
+}
+.gg-avatar-fallback {
+  background-color: rgba(__CARD_RGB__, 0.60);
+  border: 1px solid rgba(__ACC_RGB__, 0.34);
+  border-radius: 99px;
+  color: __ACC__;
+  min-width: 38px;
+  min-height: 38px;
+  font-family: __FONT_ICON__;
+  font-size: 18px;
+}
+.gg-spotify-btn {
+  background-color: rgba(__GREEN_RGB__, 0.14);
+  background-image: linear-gradient(135deg, rgba(__GREEN_RGB__, 0.24), rgba(__ACC_RGB__, 0.12));
+  border: 1px solid rgba(__GREEN_RGB__, 0.38);
+  border-radius: 99px;
+  color: __TEXT_BR__;
+  padding: 6px 12px;
+  min-height: 0;
+  font-size: 11px;
+  font-weight: 700;
+  box-shadow: none;
+  text-shadow: none;
+}
+.gg-spotify-btn:hover {
+  background-image: linear-gradient(135deg, rgba(__GREEN_RGB__, 0.36), rgba(__ACC_RGB__, 0.20));
+  border-color: rgba(__GREEN_RGB__, 0.62);
+}
+.gg-spotify-btn .icon {
+  color: __GREEN__;
+  font-size: 14px;
+}
+.gg-clock {
+  color: __TEXT_BR__;
+  font-family: __FONT_MONO__;
+  font-size: 25px;
+  font-weight: 700;
+}
+.gg-clock-sec {
+  color: __ACC__;
+  font-family: __FONT_MONO__;
+  font-size: 12px;
+  font-weight: 600;
+}
+.gg-header-date {
+  color: __SUB__;
+  font-size: 10.5px;
+  font-weight: 500;
+}
+.gg-nav-row {
+  padding: 0;
+}
+.gg-nav-arrow {
+  background-color: transparent;
+  background-image: none;
+  border: 1px solid transparent;
+  border-radius: 99px;
+  color: __MUTED__;
+  min-width: 22px;
+  min-height: 34px;
+  padding: 0;
+  font-family: __FONT_ICON__;
+  font-size: 17px;
+  box-shadow: none;
+  text-shadow: none;
+}
+.gg-nav-arrow:hover {
+  background-color: rgba(__TEXT_RGB__, 0.07);
+  border-color: rgba(__TEXT_RGB__, 0.10);
+  color: __TEXT_BR__;
+}
+.gg-tabs {
+  background-color: transparent;
+  background-image: none;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  box-shadow: none;
+}
+.gg-tab {
+  background-color: transparent;
+  background-image: none;
+  border: none;
+  border-radius: 0;
+  color: __MUTED__;
+  padding: 3px 6px 0 6px;
+  min-height: 0;
+  box-shadow: none;
+  text-shadow: none;
+}
+.gg-tab:hover {
+  background-color: transparent;
+  color: __TEXT__;
+}
+.gg-tab:hover .icon { color: __TEXT__; }
+.gg-tab.active {
+  background-color: transparent;
+  background-image: none;
+  border: none;
+  color: __TEXT_BR__;
+  box-shadow: none;
+}
+.gg-tab .icon {
+  font-size: 20px;
+  color: __MUTED__;
+}
+.gg-tab-label {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: inherit;
+}
+.gg-tab-underline {
+  min-height: 2px;
+  min-width: 22px;
+  border-radius: 99px;
+  background-color: transparent;
+  margin-top: 2px;
+}
+.gg-tab.active .gg-tab-underline {
+  background-color: __ACC__;
+  background-image: linear-gradient(90deg, __ACC__, __TER__);
+}
+.gg-tab.tab-calendar.active .gg-tab-underline { background-color: __TER__; background-image: none; }
+.gg-tab.tab-weather.active .gg-tab-underline { background-color: __SKY_TEXT__; background-image: none; }
+.gg-tab.tab-media.active .gg-tab-underline { background-color: __MINT_TEXT__; background-image: none; }
+.gg-tab.tab-monitor.active .gg-tab-underline { background-color: __ROSE_TEXT__; background-image: none; }
+.gg-tab.tab-wallpapers.active .gg-tab-underline { background-color: __VIOLET__; background-image: none; }
+.gg-tab.tab-calendar .icon { color: __MUTED__; }
+.gg-tab.tab-weather .icon { color: __MUTED__; }
+.gg-tab.tab-media .icon { color: __MUTED__; }
+.gg-tab.tab-monitor .icon { color: __MUTED__; }
+.gg-tab.tab-wallpapers .icon { color: __MUTED__; }
+.gg-tab.active .icon { color: __TEXT_BR__; }
+.gg-tab.tab-calendar.active .icon { color: __TER__; }
+.gg-tab.tab-weather.active .icon { color: __SKY_TEXT__; }
+.gg-tab.tab-media.active .icon { color: __MINT_TEXT__; }
+.gg-tab.tab-monitor.active .icon { color: __ROSE_TEXT__; }
+.gg-tab.tab-wallpapers.active .icon { color: __VIOLET__; }
+.gg-card {
+  background-color: rgba(__CARD_RGB__, 0.44);
+  background-image: linear-gradient(155deg, rgba(__ALT_RGB__, 0.44) 0%, rgba(__CARD_RGB__, 0.26) 58%, rgba(__DEEP_RGB__, 0.38) 100%);
+  border: 1px solid rgba(__TEXT_RGB__, 0.09);
+  border-radius: 16px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  padding: 10px;
+}
+.gg-card.tint-blue {
+  background-image: linear-gradient(155deg, rgba(__BLUE_RGB__, 0.22), rgba(__CARD_RGB__, 0.28) 56%, rgba(__DEEP_RGB__, 0.40));
+  border-color: rgba(__BLUE_RGB__, 0.24);
+}
+.gg-card.tint-green {
+  background-image: linear-gradient(155deg, rgba(__GREEN_RGB__, 0.20), rgba(__CARD_RGB__, 0.28) 56%, rgba(__DEEP_RGB__, 0.40));
+  border-color: rgba(__GREEN_RGB__, 0.24);
+}
+.gg-section-title {
+  color: __ACC__;
+  font-size: 9.5px;
+  font-weight: 800;
+}
+.gg-subtitle {
+  color: __SUB__;
+  font-size: 11px;
+}
+.gg-muted {
+  color: __MUTED__;
+  font-size: 10px;
+}
+.gg-scroll {
+  background-color: transparent;
+  background-image: none;
+  border: none;
+  box-shadow: none;
+}
+.gg-scroll viewport {
+  background-color: transparent;
+  border: none;
+}
+.gg-scroll scrollbar {
+  background: transparent;
+  border: none;
+  min-width: 6px;
+}
+.gg-scroll scrollbar slider {
+  background-color: rgba(__ACC_RGB__, 0.32);
+  border: none;
+  border-radius: 99px;
+  min-width: 5px;
+  min-height: 22px;
+}
+.gg-scroll scrollbar slider:hover {
+  background-color: rgba(__ACC_RGB__, 0.58);
+}
+
+/* --- Calendar two-column grid + agenda --- */
+.gg-cal-month {
+  color: __TEXT_BR__;
+  font-size: 14.5px;
+  font-weight: 800;
+}
+.gg-cal-nav {
+  background-color: rgba(__CARD_RGB__, 0.50);
+  background-image: none;
+  border: 1px solid rgba(__TEXT_RGB__, 0.10);
+  border-radius: 9px;
+  color: __SUB__;
+  min-width: 27px;
+  min-height: 25px;
+  padding: 0 6px;
+  font-family: __FONT_ICON__;
+  font-size: 13px;
+  box-shadow: none;
+  text-shadow: none;
+}
+.gg-cal-nav:hover {
+  background-color: rgba(__ACC_RGB__, 0.20);
+  border-color: rgba(__ACC_RGB__, 0.42);
+  color: __TER__;
+}
+.gg-today-btn {
+  background-color: rgba(__ACC_RGB__, 0.14);
+  background-image: linear-gradient(135deg, rgba(__ACC_RGB__, 0.20), rgba(__SEC_RGB__, 0.08));
+  border: 1px solid rgba(__ACC_RGB__, 0.34);
+  border-radius: 99px;
+  color: __ACC__;
+  padding: 3px 10px;
+  min-height: 0;
+  font-size: 10px;
+  font-weight: 700;
+  box-shadow: none;
+  text-shadow: none;
+}
+.gg-today-btn:hover {
+  background-color: rgba(__ACC_RGB__, 0.28);
+  color: __TEXT_BR__;
+}
+.gg-cal-dow {
+  color: __SUB__;
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 0;
+}
+.gg-cal-dow.sunday {
+  color: __RED_TEXT__;
+}
+.gg-cal-day {
+  background-color: transparent;
+  background-image: none;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  color: __TEXT__;
+  min-width: 36px;
+  min-height: 31px;
+  padding: 1px 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  box-shadow: none;
+  text-shadow: none;
+}
+.gg-cal-day:hover {
+  background-color: rgba(__TEXT_RGB__, 0.10);
+  border-color: rgba(__ACC_RGB__, 0.24);
+}
+.gg-cal-day.muted {
+  opacity: 0.28;
+}
+.gg-cal-day.sunday {
+  color: __RED_TEXT__;
+}
+.gg-cal-day.holiday {
+  color: __RED_TEXT__;
+  background-color: rgba(__RED_RGB__, 0.16);
+  border-color: rgba(__RED_RGB__, 0.34);
+  font-weight: 700;
+}
+.gg-cal-day.cuti {
+  color: __TER__;
+  background-color: rgba(__ACC_RGB__, 0.14);
+  border-color: rgba(__ACC_RGB__, 0.30);
+  font-weight: 700;
+}
+.gg-cal-day.selected {
+  border: 1.5px solid __ACC__;
+  background-color: rgba(__ACC_RGB__, 0.14);
+}
+.gg-cal-day.today {
+  background-color: __ACC__;
+  background-image: linear-gradient(135deg, __TER__ 0%, __ACC__ 58%, __SEC__ 100%);
+  color: __DEEP__;
+  border-color: __ACC__;
+  font-weight: 800;
+  box-shadow: 0 2px 8px rgba(__ACC_RGB__, 0.30);
+}
+.gg-cal-day.today.sunday,
+.gg-cal-day.today.holiday {
+  border: 1.5px solid __RED_TEXT__;
+}
+.gg-cal-dot {
+  font-size: 5px;
+  min-height: 4px;
+  padding: 0;
+}
+.gg-cal-dot.holiday { color: __RED_TEXT__; }
+.gg-cal-dot.cuti { color: __TER__; }
+.gg-cal-day.today .gg-cal-dot { color: __DEEP__; }
+.gg-legend {
+  color: __MUTED__;
+  font-size: 9.5px;
+}
+.gg-legend-dot {
+  font-size: 7px;
+}
+.gg-legend-dot.holiday { color: __RED_TEXT__; }
+.gg-legend-dot.cuti { color: __TER__; }
+.gg-notice {
+  background-color: rgba(__CARD_RGB__, 0.42);
+  background-image: linear-gradient(150deg, rgba(__ALT_RGB__, 0.38), rgba(__DEEP_RGB__, 0.34));
+  border: 1px solid rgba(__TEXT_RGB__, 0.09);
+  border-radius: 14px;
+  padding: 9px 11px;
+}
+.gg-notice.holiday {
+  background-image: linear-gradient(150deg, rgba(__RED_RGB__, 0.22), rgba(__CARD_RGB__, 0.32));
+  border-color: rgba(__RED_RGB__, 0.36);
+}
+.gg-notice.cuti {
+  background-image: linear-gradient(150deg, rgba(__ACC_RGB__, 0.20), rgba(__CARD_RGB__, 0.32));
+  border-color: rgba(__ACC_RGB__, 0.36);
+}
+.gg-notice-title {
+  color: __TEXT_BR__;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+.gg-notice.holiday .gg-notice-title { color: __RED_TEXT__; }
+.gg-notice.cuti .gg-notice-title { color: __TER__; }
+.gg-notice-sub {
+  color: __SUB__;
+  font-size: 10.5px;
+  font-weight: 500;
+}
+.gg-hol-row {
+  background-color: rgba(__CARD_RGB__, 0.38);
+  background-image: none;
+  border: 1px solid rgba(__TEXT_RGB__, 0.07);
+  border-radius: 11px;
+  padding: 6px 8px;
+  box-shadow: none;
+  text-shadow: none;
+}
+.gg-hol-row:hover {
+  background-color: rgba(__ACC_RGB__, 0.12);
+  border-color: rgba(__ACC_RGB__, 0.29);
+}
+.gg-hol-date {
+  background-color: rgba(__RED_RGB__, 0.18);
+  color: __RED_TEXT__;
+  border: 1px solid rgba(__RED_RGB__, 0.26);
+  border-radius: 8px;
+  padding: 3px 5px;
+  font-family: __FONT_MONO__;
+  font-size: 9px;
+  font-weight: 700;
+}
+.gg-hol-date.cuti {
+  background-color: rgba(__ACC_RGB__, 0.16);
+  color: __TER__;
+  border-color: rgba(__ACC_RGB__, 0.28);
+}
+.gg-hol-name {
+  color: __TEXT__;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+.gg-hol-meta {
+  color: __MUTED__;
+  font-size: 9px;
+}
+
+/* --- Weather hero + forecast bars + dense metric tiles (reference-inspired) --- */
+.gg-weather-hero {
+  background-color: rgba(__CARD_RGB__, 0.44);
+  background-image: linear-gradient(135deg, rgba(__BLUE_RGB__, 0.26) 0%, rgba(__ALT_RGB__, 0.40) 48%, rgba(__ACC_RGB__, 0.14) 100%);
+  border: 1px solid rgba(__BLUE_RGB__, 0.24);
+  border-radius: 18px;
+  padding: 10px 13px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+.gg-weather-icon {
+  color: __TER__;
+  font-family: __FONT_ICON__;
+  font-size: 40px;
+}
+.gg-weather-loc {
+  color: __TEXT_BR__;
+  font-size: 14px;
+  font-weight: 800;
+}
+.gg-weather-desc {
+  color: __SUB__;
+  font-size: 10.5px;
+  font-weight: 500;
+}
+.gg-weather-temp {
+  color: __TEXT_BR__;
+  font-family: __FONT_MONO__;
+  font-size: 34px;
+  font-weight: 700;
+}
+.gg-weather-hilo {
+  color: __SUB__;
+  font-family: __FONT_MONO__;
+  font-size: 9.5px;
+  font-weight: 600;
+}
+.gg-weather-badge {
+  color: __SKY_TEXT__;
+  background-color: rgba(__BLUE_RGB__, 0.16);
+  border: 1px solid rgba(__BLUE_RGB__, 0.28);
+  border-radius: 99px;
+  padding: 1px 7px;
+  font-size: 8.5px;
+  font-weight: 700;
+}
+.gg-weather-detail {
+  background-color: rgba(__CARD_RGB__, 0.42);
+  background-image: linear-gradient(150deg, rgba(__ALT_RGB__, 0.40), rgba(__DEEP_RGB__, 0.34));
+  border: 1px solid rgba(__TEXT_RGB__, 0.09);
+  border-radius: 18px;
+  padding: 9px 11px;
+}
+.gg-weather-detail-loc {
+  color: __SUB__;
+  font-size: 9.5px;
+  font-weight: 600;
+}
+.gg-temp-legend {
+  background-image: linear-gradient(90deg, __BLUE__ 0%, __GREEN__ 30%, __ACC__ 62%, __RED__ 100%);
+  border-radius: 99px;
+  min-height: 6px;
+}
+.gg-refresh-icon {
+  background-color: rgba(__CARD_RGB__, 0.46);
+  background-image: none;
+  border: 1px solid rgba(__TEXT_RGB__, 0.10);
+  border-radius: 99px;
+  color: __SUB__;
+  min-width: 26px;
+  min-height: 26px;
+  padding: 0;
+  box-shadow: none;
+  text-shadow: none;
+}
+.gg-refresh-icon:hover {
+  background-color: rgba(__ACC_RGB__, 0.16);
+  border-color: rgba(__ACC_RGB__, 0.38);
+  color: __TER__;
+}
+.gg-refresh-icon .icon { font-size: 13px; }
+.gg-metric-card {
+  background-color: rgba(__CARD_RGB__, 0.42);
+  background-image: linear-gradient(150deg, rgba(__ALT_RGB__, 0.40), rgba(__CARD_RGB__, 0.22) 60%, rgba(__DEEP_RGB__, 0.34));
+  border: 1px solid rgba(__TEXT_RGB__, 0.09);
+  border-radius: 13px;
+  padding: 7px 9px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+.gg-w-tile {
+  padding: 6px 8px;
+}
+.gg-metric-card.tint-amber {
+  background-image: linear-gradient(150deg, rgba(__ACC_RGB__, 0.20), rgba(__CARD_RGB__, 0.26) 60%, rgba(__DEEP_RGB__, 0.34));
+  border-color: rgba(__ACC_RGB__, 0.22);
+}
+.gg-metric-card.tint-blue {
+  background-image: linear-gradient(150deg, rgba(__BLUE_RGB__, 0.20), rgba(__CARD_RGB__, 0.26) 60%, rgba(__DEEP_RGB__, 0.34));
+  border-color: rgba(__BLUE_RGB__, 0.22);
+}
+.gg-metric-card.tint-green {
+  background-image: linear-gradient(150deg, rgba(__GREEN_RGB__, 0.20), rgba(__CARD_RGB__, 0.26) 60%, rgba(__DEEP_RGB__, 0.34));
+  border-color: rgba(__GREEN_RGB__, 0.22);
+}
+.gg-metric-card.tint-rose {
+  background-image: linear-gradient(150deg, rgba(__RED_RGB__, 0.20), rgba(__CARD_RGB__, 0.26) 60%, rgba(__DEEP_RGB__, 0.34));
+  border-color: rgba(__RED_RGB__, 0.22);
+}
+.gg-metric-icon {
+  border-radius: 8px;
+  min-width: 26px;
+  min-height: 26px;
+  padding: 0;
+  font-family: __FONT_ICON__;
+  font-size: 14px;
+}
+.gg-metric-icon.tint-amber { background-color: rgba(__ACC_RGB__, 0.18); color: __TER__; }
+.gg-metric-icon.tint-blue { background-color: rgba(__BLUE_RGB__, 0.18); color: __SKY_TEXT__; }
+.gg-metric-icon.tint-green { background-color: rgba(__GREEN_RGB__, 0.18); color: __MINT_TEXT__; }
+.gg-metric-icon.tint-rose { background-color: rgba(__RED_RGB__, 0.18); color: __RED_TEXT__; }
+.gg-metric-title {
+  color: __MUTED__;
+  font-size: 8px;
+  font-weight: 700;
+}
+.gg-metric-value {
+  color: __TEXT_BR__;
+  font-family: __FONT_MONO__;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.gg-forecast-row {
+  background-color: rgba(__CARD_RGB__, 0.34);
+  background-image: linear-gradient(150deg, rgba(__ALT_RGB__, 0.28), rgba(__DEEP_RGB__, 0.22));
+  border: 1px solid rgba(__TEXT_RGB__, 0.06);
+  border-radius: 11px;
+  padding: 5px 10px;
+}
+.gg-forecast-day {
+  color: __TEXT__;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+.gg-forecast-icon {
+  color: __TER__;
+  font-family: __FONT_ICON__;
+  font-size: 16px;
+}
+.gg-forecast-min {
+  color: __SKY_TEXT__;
+  font-family: __FONT_MONO__;
+  font-size: 10px;
+  font-weight: 600;
+}
+.gg-forecast-max {
+  color: __ROSE_TEXT__;
+  font-family: __FONT_MONO__;
+  font-size: 10px;
+  font-weight: 700;
+}
+.gg-refresh-btn {
+  background-color: rgba(__CARD_RGB__, 0.42);
+  background-image: none;
+  border: 1px solid rgba(__TEXT_RGB__, 0.10);
+  border-radius: 99px;
+  color: __SUB__;
+  padding: 4px 10px;
+  min-height: 0;
+  font-size: 10px;
+  font-weight: 600;
+  box-shadow: none;
+  text-shadow: none;
+}
+.gg-refresh-btn:hover {
+  background-color: rgba(__ACC_RGB__, 0.16);
+  border-color: rgba(__ACC_RGB__, 0.38);
+  color: __TEXT_BR__;
+}
+
+/* --- Monitor gradient cards + sparklines + process bars --- */
+.gg-mon-card {
+  background-color: rgba(__CARD_RGB__, 0.42);
+  border: 1px solid rgba(__TEXT_RGB__, 0.09);
+  border-radius: 16px;
+  padding: 11px 13px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+.gg-mon-card.cpu {
+  background-image: linear-gradient(135deg, rgba(__ACC_RGB__, 0.22), rgba(__CARD_RGB__, 0.28) 58%, rgba(__DEEP_RGB__, 0.36));
+  border-color: rgba(__ACC_RGB__, 0.24);
+}
+.gg-mon-card.gpu {
+  background-image: linear-gradient(135deg, rgba(__RED_RGB__, 0.22), rgba(__CARD_RGB__, 0.28) 58%, rgba(__DEEP_RGB__, 0.36));
+  border-color: rgba(__RED_RGB__, 0.24);
+}
+.gg-mon-card.ram {
+  background-image: linear-gradient(135deg, rgba(__BLUE_RGB__, 0.22), rgba(__CARD_RGB__, 0.28) 58%, rgba(__DEEP_RGB__, 0.36));
+  border-color: rgba(__BLUE_RGB__, 0.24);
+}
+.gg-mon-card.ssd {
+  background-image: linear-gradient(135deg, rgba(__GREEN_RGB__, 0.22), rgba(__CARD_RGB__, 0.28) 58%, rgba(__DEEP_RGB__, 0.36));
+  border-color: rgba(__GREEN_RGB__, 0.24);
+}
+.gg-mon-card.cpu .gg-mon-icon { color: __ACC__; }
+.gg-mon-card.gpu .gg-mon-icon { color: __RED_TEXT__; }
+.gg-mon-card.ram .gg-mon-icon { color: __SKY_TEXT__; }
+.gg-mon-card.ssd .gg-mon-icon { color: __MINT_TEXT__; }
+.gg-mon-title {
+  color: __SUB__;
+  font-size: 9.5px;
+  font-weight: 800;
+}
+.gg-mon-icon {
+  font-family: __FONT_ICON__;
+  font-size: 15px;
+}
+.gg-mon-value {
+  color: __TEXT_BR__;
+  font-family: __FONT_MONO__;
+  font-size: 22px;
+  font-weight: 700;
+}
+.gg-mon-sub {
+  color: __SUB__;
+  font-size: 10px;
+}
+.gg-mon-progress trough {
+  background-color: rgba(__DEEP_RGB__, 0.62);
+  border: none;
+  border-radius: 99px;
+  min-height: 4px;
+}
+.gg-mon-progress progress {
+  background-color: __ACC__;
+  background-image: linear-gradient(90deg, __GREEN__, __ACC__ 55%, __RED__);
+  border-radius: 99px;
+  min-height: 4px;
+}
+.gg-sort-pill {
+  background-color: rgba(__CARD_RGB__, 0.44);
+  background-image: none;
+  border: 1px solid transparent;
+  border-radius: 99px;
+  color: __SUB__;
+  padding: 3px 10px;
+  min-height: 0;
+  font-size: 9.5px;
+  font-weight: 700;
+  box-shadow: none;
+  text-shadow: none;
+}
+.gg-sort-pill:hover {
+  color: __TEXT__;
+  background-color: rgba(__TEXT_RGB__, 0.08);
+}
+.gg-sort-pill.active {
+  background-color: rgba(__ACC_RGB__, 0.18);
+  background-image: linear-gradient(135deg, rgba(__ACC_RGB__, 0.22), rgba(__SEC_RGB__, 0.10));
+  border-color: rgba(__ACC_RGB__, 0.42);
+  color: __TER__;
+}
+.gg-proc-card {
+  padding: 10px 12px;
+}
+.gg-proc-hdr {
+  color: __SUB__;
+  font-size: 9px;
+  font-weight: 800;
+}
+.gg-proc-row {
+  background-color: transparent;
+  background-image: none;
+  border: none;
+  border-radius: 8px;
+  color: __TEXT__;
+  padding: 3px 4px;
+}
+.gg-proc-row:hover {
+  background-color: rgba(__ACC_RGB__, 0.10);
+}
+.gg-proc-name {
+  color: __TEXT__;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+.gg-proc-pid {
+  color: __MUTED__;
+  font-family: __FONT_MONO__;
+  font-size: 9.5px;
+}
+.gg-proc-val {
+  color: __TEXT__;
+  font-family: __FONT_MONO__;
+  font-size: 9.5px;
+  font-weight: 600;
+}
+.gg-proc-val.muted {
+  color: __MUTED__;
+}
+.gg-cpu-bar trough {
+  background-color: rgba(__DEEP_RGB__, 0.64);
+  background-image: none;
+  border: none;
+  border-radius: 99px;
+  min-height: 4px;
+}
+.gg-cpu-bar progress {
+  background-color: __ACC__;
+  background-image: linear-gradient(90deg, __GREEN__, __ACC__ 60%, __RED__);
+  border: none;
+  border-radius: 99px;
+  min-height: 4px;
+}
+
+/* --- Media page: ambient album backdrop, art, visualizer, transport, lyrics --- */
+.gg-media-page {
+  background-color: transparent;
+  border-radius: 18px;
+}
+.gg-media-badge {
+  background-color: rgba(__GREEN_RGB__, 0.86);
+  background-image: linear-gradient(135deg, __GREEN__ 0%, __MINT_TEXT__ 100%);
+  border: 1px solid rgba(__GREEN_RGB__, 0.72);
+  border-radius: 99px;
+  color: __DEEP__;
+  padding: 1px 7px;
+  font-size: 8px;
+  font-weight: 800;
+}
+.gg-media-status {
+  color: __SUB__;
+  background-color: rgba(__DEEP_RGB__, 0.46);
+  border: 1px solid rgba(__TEXT_RGB__, 0.10);
+  border-radius: 99px;
+  padding: 1px 7px;
+  font-size: 8px;
+  font-weight: 700;
+}
+.gg-media-status.playing {
+  color: __MINT_TEXT__;
+  background-color: rgba(__GREEN_RGB__, 0.13);
+  border-color: rgba(__GREEN_RGB__, 0.34);
+}
+.gg-media-status.paused {
+  color: __TER__;
+  background-color: rgba(__ACC_RGB__, 0.12);
+  border-color: rgba(__ACC_RGB__, 0.32);
+}
+.gg-media-status.offline {
+  color: __MUTED__;
+  border-color: rgba(__TEXT_RGB__, 0.10);
+}
+.gg-media-title {
+  color: __TEXT_BR__;
+  font-family: __FONT_UI__;
+  font-size: 15px;
+  font-weight: 800;
+}
+.gg-media-artist {
+  color: __TER__;
+  font-family: __FONT_UI__;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.gg-media-album {
+  color: __SUB__;
+  font-size: 9.5px;
+  font-weight: 500;
+}
+.gg-media-empty-btn {
+  background-color: __ACC__;
+  background-image: linear-gradient(135deg, __TER__ 0%, __ACC__ 55%, __SEC__ 100%);
+  border: 1px solid rgba(__TER_RGB__, 0.72);
+  border-radius: 99px;
+  color: __DEEP__;
+  padding: 6px 13px;
+  min-height: 0;
+  font-size: 10.5px;
+  font-weight: 800;
+  box-shadow: 0 4px 12px rgba(__ACC_RGB__, 0.22);
+  text-shadow: none;
+}
+.gg-media-empty-btn:hover {
+  background-image: linear-gradient(135deg, __TER__ 0%, __ACC__ 100%);
+  color: __DEEP__;
+}
+.gg-media-empty-btn .icon { color: __DEEP__; }
+.gg-time {
+  color: __SUB__;
+  font-family: __FONT_MONO__;
+  font-size: 9.5px;
+  font-weight: 600;
+  min-width: 30px;
+}
+scale.gg-media-seek {
+  padding: 0;
+  margin: 0;
+  min-height: 16px;
+}
+scale.gg-media-seek trough {
+  background-color: rgba(__DEEP_RGB__, 0.62);
+  border: 1px solid rgba(__TEXT_RGB__, 0.08);
+  border-radius: 99px;
+  min-height: 4px;
+}
+scale.gg-media-seek highlight {
+  background-color: __ACC__;
+  background-image: linear-gradient(90deg, __ACC__ 0%, __SEC__ 100%);
+  border-radius: 99px;
+  border: none;
+  min-height: 4px;
+}
+scale.gg-media-seek slider {
+  background-color: __TEXT_BR__;
+  border: 2px solid __ACC__;
+  border-radius: 99px;
+  min-width: 10px;
+  min-height: 10px;
+  margin: -5px;
+  box-shadow: 0 0 6px rgba(__ACC_RGB__, 0.42);
+}
+scale.gg-media-seek slider:hover {
+  background-color: __TER__;
+  border-color: __SEC__;
+}
+scale.gg-media-seek:disabled {
+  opacity: 0.35;
+}
+.gg-media-ctl {
+  background-color: rgba(__CARD_RGB__, 0.58);
+  background-image: linear-gradient(160deg, rgba(__ALT_RGB__, 0.54), rgba(__DEEP_RGB__, 0.34));
+  border: 1px solid rgba(__TEXT_RGB__, 0.12);
+  border-radius: 99px;
+  color: __TEXT__;
+  padding: 0;
+  min-width: 30px;
+  min-height: 30px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 3px 10px rgba(0, 0, 0, 0.18);
+  text-shadow: none;
+}
+.gg-media-ctl .icon {
+  font-size: 14px;
+  color: __TEXT__;
+}
+.gg-media-ctl:hover {
+  background-color: rgba(__ACC_RGB__, 0.18);
+  background-image: linear-gradient(160deg, rgba(__ACC_RGB__, 0.22), rgba(__SEC_RGB__, 0.12));
+  border-color: rgba(__ACC_RGB__, 0.46);
+  color: __TEXT_BR__;
+}
+.gg-media-ctl:hover .icon { color: __TEXT_BR__; }
+.gg-media-ctl:disabled {
+  opacity: 0.34;
+}
+.gg-media-ctl.small {
+  min-width: 27px;
+  min-height: 27px;
+  background-color: rgba(__CARD_RGB__, 0.38);
+  border-color: rgba(__TEXT_RGB__, 0.08);
+  color: __SUB__;
+}
+.gg-media-ctl.small .icon {
+  color: __SUB__;
+  font-size: 12px;
+}
+.gg-media-ctl.small.active {
+  background-color: rgba(__ACC_RGB__, 0.16);
+  background-image: linear-gradient(135deg, rgba(__ACC_RGB__, 0.24), rgba(__SEC_RGB__, 0.12));
+  border-color: rgba(__ACC_RGB__, 0.42);
+  color: __TER__;
+}
+.gg-media-ctl.small.active .icon { color: __TER__; }
+.gg-media-ctl.play {
+  min-width: 44px;
+  min-height: 44px;
+  background-color: __ACC__;
+  background-image: linear-gradient(135deg, __TER__ 0%, __ACC__ 52%, __SEC__ 100%);
+  border: 1px solid rgba(__TER_RGB__, 0.76);
+  color: __DEEP__;
+  box-shadow: 0 4px 12px rgba(__ACC_RGB__, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+.gg-media-ctl.play .icon {
+  color: __DEEP__;
+  font-size: 19px;
+}
+.gg-media-ctl.play:hover {
+  background-image: linear-gradient(135deg, __TER__ 0%, __ACC__ 100%);
+  border-color: __TER__;
+}
+.gg-media-ctl.play:hover .icon { color: __DEEP__; }
+.gg-lyrics-card {
+  background-color: rgba(__DEEP_RGB__, 0.48);
+  background-image: linear-gradient(160deg, rgba(__ALT_RGB__, 0.38), rgba(__DEEP_RGB__, 0.30));
+  border: 1px solid rgba(__TEXT_RGB__, 0.09);
+  border-radius: 16px;
+  padding: 8px 10px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+.gg-lyrics-meta {
+  color: __MUTED__;
+  font-size: 9px;
+  font-weight: 600;
+}
+.gg-mini-btn {
+  background-color: rgba(__CARD_RGB__, 0.40);
+  background-image: none;
+  border: 1px solid rgba(__TEXT_RGB__, 0.10);
+  border-radius: 99px;
+  color: __SUB__;
+  min-width: 24px;
+  min-height: 22px;
+  padding: 0 7px;
+  font-size: 9.5px;
+  font-weight: 700;
+  box-shadow: none;
+  text-shadow: none;
+}
+.gg-mini-btn:hover {
+  background-color: rgba(__ACC_RGB__, 0.16);
+  border-color: rgba(__ACC_RGB__, 0.38);
+  color: __TER__;
+}
+.gg-lyric-line {
+  color: __SUB__;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 3px 8px;
+  border-radius: 8px;
+  border-left: 2px solid transparent;
+}
+.gg-lyric-line.active {
+  color: __TEXT_BR__;
+  font-size: 13.5px;
+  font-weight: 800;
+  background-color: rgba(__ACC_RGB__, 0.10);
+  background-image: linear-gradient(90deg, rgba(__ACC_RGB__, 0.22), rgba(__ACC_RGB__, 0.02));
+  border-left-color: __ACC__;
+}
+.gg-lyrics-empty {
+  color: __SUB__;
+  font-size: 11.5px;
+}
+.gg-lyrics-empty-icon {
+  color: __ACC__;
+  font-family: __FONT_ICON__;
+  font-size: 26px;
+}
+.gg-art-fallback {
+  color: __ACC__;
+  background-color: rgba(__CARD_RGB__, 0.40);
+  border: 1px solid rgba(__ACC_RGB__, 0.20);
+  border-radius: 14px;
+  font-family: __FONT_ICON__;
+  font-size: 46px;
+}
+
+/* --- Wallpapers larger grid with hover filename + active badge --- */
+.gg-wp-count {
+  color: __SUB__;
+  font-size: 11px;
+  font-weight: 600;
+}
+.gg-wp-btn {
+  background-color: rgba(__CARD_RGB__, 0.44);
+  background-image: linear-gradient(150deg, rgba(__ALT_RGB__, 0.38), rgba(__DEEP_RGB__, 0.30));
+  border: 1px solid rgba(__TEXT_RGB__, 0.10);
+  border-radius: 99px;
+  color: __TEXT__;
+  padding: 5px 11px;
+  min-height: 0;
+  font-size: 10.5px;
+  font-weight: 700;
+  box-shadow: none;
+  text-shadow: none;
+}
+.gg-wp-btn:hover {
+  background-color: rgba(__ACC_RGB__, 0.16);
+  background-image: linear-gradient(150deg, rgba(__ACC_RGB__, 0.22), rgba(__SEC_RGB__, 0.10));
+  border-color: rgba(__ACC_RGB__, 0.40);
+  color: __TEXT_BR__;
+}
+.gg-wp-btn .icon {
+  color: __ACC__;
+  font-size: 13px;
+}
+.gg-wall-thumb {
+  background-color: rgba(__CARD_RGB__, 0.42);
+  background-image: none;
+  border: 2px solid transparent;
+  border-radius: 16px;
+  padding: 3px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  text-shadow: none;
+}
+.gg-wall-thumb:hover {
+  border-color: rgba(__ACC_RGB__, 0.56);
+  background-color: rgba(__ACC_RGB__, 0.10);
+}
+.gg-wall-thumb.active {
+  border-color: __ACC__;
+  background-color: rgba(__ACC_RGB__, 0.16);
+  box-shadow: 0 0 0 1px rgba(__ACC_RGB__, 0.22), 0 6px 18px rgba(0, 0, 0, 0.22);
+}
+.gg-wp-placeholder {
+  background-color: rgba(__DEEP_RGB__, 0.42);
+  border-radius: 12px;
+  color: __MUTED__;
+  font-family: __FONT_ICON__;
+  font-size: 24px;
+}
+.gg-wp-overlay {
+  background-image: linear-gradient(180deg, rgba(__DEEP_RGB__, 0.0) 0%, rgba(__DEEP_RGB__, 0.90) 100%);
+  padding: 14px 8px 7px 8px;
+  border-radius: 0 0 13px 13px;
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+.gg-wall-thumb:hover .gg-wp-overlay {
+  opacity: 1;
+}
+.gg-wp-filename {
+  color: __TEXT_BR__;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+.gg-wp-badge {
+  background-color: __ACC__;
+  background-image: linear-gradient(135deg, __TER__ 0%, __ACC__ 100%);
+  color: __DEEP__;
+  border: 1px solid rgba(__TER_RGB__, 0.75);
+  border-radius: 99px;
+  padding: 2px 7px;
+  font-size: 8px;
+  font-weight: 800;
+}
+"""
+    out = template
+    for key, val in tokens.items():
+        out = out.replace(key, val)
+    return ronan_common.scope_css(out.encode("utf-8"), "ronan-center").decode("utf-8")
 
 
 def _widget_opacity():
@@ -1504,11 +2982,457 @@ def _render_sky_glass_widget_css(t):
 """
 
 
+def _render_golden_glass_waybar_css(t, bar_pos="top", bar_opacity=0.78, plugin_bar_modules=None):
+    """Rayin RPG 'Golden Glass HUD' v2: compact colorful glass capsules, inline Spotify island."""
+    alpha = max(0.35, min(0.98, float(bar_opacity)))
+    shell_a = max(0.46, min(0.84, alpha * 0.74))
+    inner_a = max(0.42, min(0.82, alpha * 0.86))
+
+    deep_rgb = hex_to_rgb_css(t["bg_deep"])
+    surf_rgb = hex_to_rgb_css(t["bg_surface"])
+    card_rgb = hex_to_rgb_css(t["bg_card"])
+    alt_rgb = hex_to_rgb_css(t["bg_card_alt"])
+    text_rgb = hex_to_rgb_css(t["text"])
+    sub_rgb = hex_to_rgb_css(t["subtext"])
+    muted_rgb = hex_to_rgb_css(t["muted"])
+    acc_rgb = hex_to_rgb_css(t["accent"])
+    sec_rgb = hex_to_rgb_css(t["secondary"])
+    ter_rgb = hex_to_rgb_css(t["tertiary"])
+    aqua_rgb = hex_to_rgb_css(t["aqua"])
+    blue_rgb = hex_to_rgb_css(t["blue"])
+    green_rgb = hex_to_rgb_css(t["green"])
+    red_rgb = hex_to_rgb_css(t["red"])
+    violet = "#c3b0e0"
+    violet_rgb = hex_to_rgb_css(violet)
+    sky_text = "#a3b5ee"
+    mint_text = "#9fca96"
+    rose_text = "#d5a486"
+    red_text = "#e28379"
+    avatar_path = os.path.expanduser("~/.cache/ronan-shell/avatar-circle.png")
+    font_ui = '"Adwaita Sans", "Noto Sans", "JetBrainsMono Nerd Font", sans-serif'
+    font_icon = '"JetBrainsMono Nerd Font Mono", "Adwaita Sans", sans-serif'
+
+    lines = [
+        "/* === Rayin RPG · Golden Glass HUD v2 (rayin-rpg only) === */",
+        "* {",
+        f"  font-family: {font_ui};",
+        "  font-size: 11px;",
+        "  font-weight: 500;",
+        "  min-width: 0;",
+        "  min-height: 0;",
+        "}",
+        "",
+        "window#waybar {",
+        "  background: transparent;",
+        f"  color: {t['text']};",
+        "  border: none;",
+        "  box-shadow: none;",
+        "  padding: 0;",
+        "  margin: 0;",
+        "}",
+        "",
+        ".modules-left,",
+        ".modules-center,",
+        ".modules-right {",
+        f"  background: rgba({card_rgb}, {shell_a:.2f});",
+        f"  border: 1px solid rgba({acc_rgb}, 0.18);",
+        "  border-radius: 9px;",
+        "  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 3px 10px rgba(0, 0, 0, 0.24);",
+        "  margin: 2px 6px;",
+        "  padding: 0 3px;",
+        "  min-height: 28px;",
+        "}",
+        ".modules-left {",
+        "  margin-left: 8px;",
+        "  padding-left: 2px;",
+        "}",
+        ".modules-center {",
+        "  padding: 0 4px;",
+        "}",
+        ".modules-right {",
+        "  margin-right: 8px;",
+        "  padding-right: 2px;",
+        "}",
+        "",
+        "#custom-launcher,",
+        "#custom-db-apps,",
+        "#custom-nix-apps,",
+        "#custom-bsd-apps,",
+        "#custom-kali-apps,",
+        "#workspaces,",
+        "#custom-media,",
+        "#clock,",
+        "#custom-sysmon,",
+        "#custom-hermes,",
+        "#network,",
+        "#custom-network,",
+        "#bluetooth,",
+        "#pulseaudio,",
+        "#battery,",
+        "#custom-profile,",
+        "#custom-quick-settings {",
+        "  padding: 0 6px;",
+        "  margin: 2px 1px;",
+        "  min-height: 22px;",
+        "  border-radius: 7px;",
+        "  background: transparent;",
+        f"  color: {t['text']};",
+        "  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;",
+        "}",
+        "",
+        "/* Verbatim Nerd Font metrics for icon-bearing modules so glyphs never collide with labels. */",
+        "#custom-launcher,",
+        "#custom-db-apps,",
+        "#custom-nix-apps,",
+        "#custom-bsd-apps,",
+        "#custom-kali-apps,",
+        "#custom-sysmon,",
+        "#custom-hermes,",
+        "#network,",
+        "#custom-network,",
+        "#bluetooth,",
+        "#pulseaudio,",
+        "#battery,",
+        "#custom-quick-settings {",
+        f"  font-family: {font_icon};",
+        "}",
+        "",
+        "/* --- Left: apps & workspaces --- */",
+        "#custom-launcher {",
+        f"  background: linear-gradient(135deg, rgba({acc_rgb}, 0.26), rgba({sec_rgb}, 0.12));",
+        f"  border: 1px solid rgba({acc_rgb}, 0.36);",
+        f"  color: {t['tertiary']};",
+        "  border-radius: 8px;",
+        "  padding: 0 8px;",
+        "  margin: 2px 2px 2px 1px;",
+        "  min-height: 22px;",
+        "  font-family: \"JetBrainsMono Nerd Font\", \"Adwaita Sans\", sans-serif;",
+        "  font-size: 12px;",
+        "  font-weight: 700;",
+        "  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);",
+        "}",
+        "#custom-launcher:hover {",
+        f"  background: linear-gradient(135deg, rgba({acc_rgb}, 0.38), rgba({sec_rgb}, 0.20));",
+        f"  border-color: rgba({acc_rgb}, 0.60);",
+        f"  color: {t['text_bright']};",
+        "}",
+        "",
+        "#custom-db-apps,",
+        "#custom-nix-apps,",
+        "#custom-bsd-apps,",
+        "#custom-kali-apps {",
+        "  border-radius: 7px;",
+        "  padding: 0 7px;",
+        "  margin: 2px 2px;",
+        "  min-height: 22px;",
+        "  font-family: \"JetBrainsMono Nerd Font\", \"Adwaita Sans\", sans-serif;",
+        "  font-size: 11.5px;",
+        "  font-weight: 600;",
+        "}",
+        "#custom-db-apps {",
+        f"  background: rgba({aqua_rgb}, 0.10);",
+        f"  border: 1px solid rgba({aqua_rgb}, 0.16);",
+        f"  color: {t['aqua']};",
+        "}",
+        "#custom-nix-apps {",
+        f"  background: rgba({blue_rgb}, 0.15);",
+        f"  border: 1px solid rgba({blue_rgb}, 0.22);",
+        f"  color: {sky_text};",
+        "}",
+        "#custom-bsd-apps {",
+        f"  background: rgba({red_rgb}, 0.13);",
+        f"  border: 1px solid rgba({red_rgb}, 0.20);",
+        f"  color: {red_text};",
+        "}",
+        "#custom-kali-apps {",
+        f"  background: rgba({violet_rgb}, 0.13);",
+        f"  border: 1px solid rgba({violet_rgb}, 0.20);",
+        f"  color: {violet};",
+        "}",
+        "#custom-db-apps:hover,",
+        "#custom-nix-apps:hover,",
+        "#custom-bsd-apps:hover,",
+        "#custom-kali-apps:hover {",
+        f"  background: rgba({acc_rgb}, 0.18);",
+        f"  border-color: rgba({acc_rgb}, 0.36);",
+        f"  color: {t['text_bright']};",
+        "}",
+        "#custom-nix-apps.stopped,",
+        "#custom-bsd-apps.stopped,",
+        "#custom-kali-apps.stopped {",
+        f"  background: rgba({alt_rgb}, 0.34);",
+        f"  border-color: rgba({text_rgb}, 0.06);",
+        "  opacity: 0.60;",
+        "}",
+        "",
+        "#workspaces {",
+        f"  background: rgba({deep_rgb}, 0.48);",
+        f"  border: 1px solid rgba({acc_rgb}, 0.12);",
+        "  border-radius: 8px;",
+        "  padding: 0 2px;",
+        "  margin: 2px 2px 2px 4px;",
+        "  min-height: 22px;",
+        "}",
+        "#workspaces button {",
+        "  all: unset;",
+        "  min-width: 0;",
+        "  min-height: 18px;",
+        "  padding: 0 4px;",
+        "  margin: 1px 1px;",
+        "  border-radius: 5px;",
+        "  background: transparent;",
+        f"  color: {t['subtext']};",
+        f"  font-family: {font_icon};",
+        "  font-size: 10px;",
+        "  font-weight: 700;",
+        "  transition: background-color 150ms ease, color 150ms ease;",
+        "}",
+        "#workspaces button label {",
+        "  padding: 0;",
+        "  margin: 0;",
+        "}",
+        "#workspaces button:hover {",
+        f"  background: rgba({acc_rgb}, 0.18);",
+        f"  color: {t['text']};",
+        "}",
+        "#workspaces button.active,",
+        "#workspaces button.focused {",
+        f"  background: linear-gradient(135deg, {t['accent']}, {t['tertiary']});",
+        f"  color: {t['bg_deep']};",
+        f"  box-shadow: 0 0 6px rgba({acc_rgb}, 0.30);",
+        "}",
+        "#workspaces button.urgent {",
+        f"  background: {t['red']};",
+        f"  color: {t['bg_deep']};",
+        "}",
+        "",
+        "/* --- Center: single-line Spotify island + clock --- */",
+        "#custom-media {",
+        f"  background: rgba({alt_rgb}, 0.52);",
+        f"  border: 1px solid rgba({acc_rgb}, 0.22);",
+        "  border-radius: 9px;",
+        "  padding: 0 9px;",
+        "  margin: 2px 4px 2px 0;",
+        "  min-height: 22px;",
+        f"  color: {t['text']};",
+        "  font-size: 10.5px;",
+        "  font-weight: 600;",
+        "}",
+        "#custom-media.playing {",
+        f"  background: linear-gradient(135deg, rgba({alt_rgb}, 0.62), rgba({card_rgb}, 0.46));",
+        f"  border-color: rgba({acc_rgb}, 0.32);",
+        f"  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 0 9px rgba({acc_rgb}, 0.10);",
+        "}",
+        "#custom-media.paused {",
+        f"  color: {t['subtext']};",
+        f"  background: rgba({card_rgb}, 0.38);",
+        f"  border-color: rgba({text_rgb}, 0.10);",
+        "  opacity: 0.66;",
+        "}",
+        "#custom-media:hover {",
+        f"  border-color: rgba({acc_rgb}, 0.52);",
+        f"  background: rgba({alt_rgb}, 0.72);",
+        "}",
+        "#custom-media.stopped {",
+        "  padding: 0;",
+        "  margin: 0;",
+        "  min-width: 0;",
+        "  min-height: 0;",
+        "  border: none;",
+        "  background: transparent;",
+        "  box-shadow: none;",
+        "  opacity: 0;",
+        "}",
+        "",
+        "#clock {",
+        f"  color: {t['text']};",
+        "  padding: 0 8px;",
+        "  margin: 2px 0 2px 2px;",
+        "  min-height: 22px;",
+        "  font-size: 11px;",
+        "  font-weight: 700;",
+        "}",
+        "#clock:hover {",
+        f"  background: rgba({acc_rgb}, 0.12);",
+        f"  color: {t['text_bright']};",
+        "}",
+        "",
+        "/* --- Right: colorful telemetry, status cluster & clean avatar --- */",
+        "#custom-sysmon {",
+        f"  background: rgba({green_rgb}, 0.11);",
+        f"  border: 1px solid rgba({green_rgb}, 0.20);",
+        "  border-radius: 8px;",
+        "  padding: 0 7px;",
+        "  margin: 2px 2px 2px 1px;",
+        "  min-height: 22px;",
+        f"  color: {mint_text};",
+        "  font-size: 10px;",
+        "  font-weight: 600;",
+        "}",
+        "#custom-sysmon.warm {",
+        f"  color: {t['secondary']};",
+        "}",
+        "#custom-sysmon.critical {",
+        f"  color: {t['red']};",
+        "}",
+        "#custom-sysmon:hover {",
+        f"  background: rgba({acc_rgb}, 0.16);",
+        f"  border-color: rgba({acc_rgb}, 0.34);",
+        f"  color: {t['text_bright']};",
+        "}",
+        "",
+        "#custom-hermes {",
+        f"  background: rgba({acc_rgb}, 0.11);",
+        f"  border: 1px solid rgba({acc_rgb}, 0.19);",
+        "  border-radius: 8px;",
+        "  padding: 0 7px;",
+        "  margin: 2px 2px;",
+        "  min-height: 22px;",
+        f"  color: {t['tertiary']};",
+        "  font-size: 10px;",
+        "  font-weight: 600;",
+        "}",
+        "#custom-hermes.stopped {",
+        f"  background: rgba({alt_rgb}, 0.32);",
+        f"  border-color: rgba({text_rgb}, 0.07);",
+        "  opacity: 0.62;",
+        "}",
+        "#custom-hermes:hover {",
+        f"  background: rgba({acc_rgb}, 0.22);",
+        f"  color: {t['text_bright']};",
+        "}",
+        "",
+        "#network,",
+        "#custom-network,",
+        "#bluetooth,",
+        "#pulseaudio,",
+        "#battery {",
+        "  padding: 0 6px;",
+        "  margin: 2px 0;",
+        "  min-height: 22px;",
+        "  font-size: 10px;",
+        "}",
+        f"#network, #custom-network {{ color: {t['tertiary']}; }}",
+        f"#bluetooth {{ color: {sky_text}; }}",
+        f"#pulseaudio {{ color: {rose_text}; }}",
+        f"#battery {{ color: {mint_text}; }}",
+        "#network.disconnected,",
+        "#network.disabled,",
+        "#custom-network.disconnected,",
+        "#custom-network.disabled {",
+        f"  color: {red_text};",
+        "}",
+        "#custom-network.no-internet,",
+        "#custom-network.portal {",
+        f"  color: {t['secondary']};",
+        "}",
+        "#bluetooth.disabled {",
+        f"  color: {t['muted']};",
+        "}",
+        "#pulseaudio.muted {",
+        f"  color: {t['muted']};",
+        "}",
+        "#battery.charging,",
+        "#battery.plugged {",
+        f"  color: {t['green']};",
+        "}",
+        "#battery.warning:not(.charging) {",
+        f"  color: {t['secondary']};",
+        "}",
+        "#battery.critical:not(.charging) {",
+        f"  color: {t['red']};",
+        "}",
+        "#network:hover,",
+        "#custom-network:hover,",
+        "#bluetooth:hover,",
+        "#pulseaudio:hover,",
+        "#battery:hover {",
+        f"  background: rgba({acc_rgb}, 0.13);",
+        f"  color: {t['text_bright']};",
+        "}",
+        "",
+        "#custom-profile {",
+        "  min-width: 26px;",
+        "  min-height: 26px;",
+        "  padding: 0;",
+        "  margin: 1px 3px 1px 4px;",
+        "  border: none;",
+        "  border-radius: 99px;",
+        f'  background-image: url("{avatar_path}");',
+        "  background-repeat: no-repeat;",
+        "  background-size: 26px 26px;",
+        "  background-position: center;",
+        "  box-shadow: none;",
+        "}",
+        "#custom-profile:hover {",
+        "  background-color: rgba(255, 255, 255, 0.08);",
+        "}",
+        "#custom-quick-settings {",
+        f"  color: {t['accent']};",
+        "  padding: 0 4px;",
+        "  margin: 2px 1px 2px 0;",
+        "  min-height: 22px;",
+        "  font-size: 10px;",
+        "  font-weight: 700;",
+        "}",
+        "#custom-quick-settings:hover {",
+        f"  background: rgba({acc_rgb}, 0.16);",
+        f"  color: {t['text_bright']};",
+        "}",
+        "",
+        "tooltip {",
+        f"  background: rgba({deep_rgb}, 0.96);",
+        f"  color: {t['text']};",
+        f"  border: 1px solid rgba({acc_rgb}, 0.38);",
+        "  border-radius: 9px;",
+        "  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.38);",
+        "  padding: 3px;",
+        "}",
+        "tooltip label {",
+        f"  color: {t['text']};",
+        "  padding: 2px 5px;",
+        f"  font-family: {font_ui};",
+        "  font-size: 10.5px;",
+        "}",
+    ]
+
+    if plugin_bar_modules:
+        lines.append("")
+        lines.append("/* === RONAN PLUGINS === */")
+        for pmod in plugin_bar_modules:
+            sel = f"#custom-plugin-{pmod['id']}"
+            lines.append(
+                f"{sel} {{\n"
+                f"  background: rgba({alt_rgb}, 0.52);\n"
+                f"  border: 1px solid rgba({text_rgb}, 0.08);\n"
+                "  border-radius: 8px;\n"
+                "  padding: 0 7px;\n"
+                "  margin: 2px 2px;\n"
+                "  min-height: 22px;\n"
+                f"  color: {t['tertiary']};\n"
+                "  font-size: 10px;\n"
+                "}\n"
+                f"{sel}:hover {{\n"
+                f"  background: rgba({acc_rgb}, 0.18);\n"
+                f"  color: {t['text_bright']};\n"
+                "}"
+            )
+
+    return "\n".join(lines) + "\n"
+
+
 def render_waybar_css(theme, bar_pos="top", bar_opacity=0.78, plugin_bar_modules=None):
     """Render complete Waybar style.css using the active theme palette."""
     t = theme or get_theme()
     pos = bar_pos if bar_pos in ("top", "bottom", "left", "right") else "top"
     vertical = pos in ("left", "right")
+    if t.get("bar_style") == "golden-glass" and not vertical:
+        return _render_golden_glass_waybar_css(
+            t,
+            bar_pos=pos,
+            bar_opacity=bar_opacity,
+            plugin_bar_modules=plugin_bar_modules,
+        )
     alpha = max(0.35, min(0.98, float(bar_opacity)))
     border_prop = {
         "top": "border-bottom",
@@ -1559,10 +3483,10 @@ def render_waybar_css(theme, bar_pos="top", bar_opacity=0.78, plugin_bar_modules
     bat_font = "10.5px" if vertical else "11.5px"
     net_pad = "4px 0" if vertical else "0 7px"
     qs_pad = "4px 0" if vertical else "0 6px"
-    prof_w = "18px" if vertical else "24px"
-    prof_h = "22px" if vertical else "18px"
-    prof_pad = "2px 0" if vertical else "0 2px"
-    prof_sz = "18px 18px"
+    prof_w = "26px" if vertical else "30px"
+    prof_h = "26px" if vertical else "26px"
+    prof_pad = "2px 0" if vertical else "0 3px"
+    prof_sz = "25px 25px"
 
     lines = [
         f"@define-color base {t['bg_card']};",
@@ -2331,7 +4255,11 @@ def apply_niri_theme(theme, config_path=None):
             out = re.sub(r"(\bblur\s+)true", r"\g<1>false", out)
         if ns in _LAYER_RADII:
             rad = _LAYER_RADII[ns][0] if is_cyber else _LAYER_RADII[ns][1]
+            if ns == "^ronan-center$" and theme.get("bar_style") == "golden-glass" and theme.get("ui_style") == "rpg":
+                rad = 24
             out = re.sub(r"(\bgeometry-corner-radius\s+)\d+", rf"\g<1>{rad}", out)
+        if ns == "^ronan-center$" and theme.get("bar_style") == "golden-glass" and theme.get("ui_style") == "rpg":
+            out = re.sub(r"(\bopacity\s+)[0-9.]+", r"\g<1>1.0", out)
         noise_val = "0.0" if is_cyber else _DEFAULT_LAYER_NOISE.get(ns, "0.02")
         out = re.sub(r"(\bnoise\s+)[0-9.]+", rf"\g<1>{noise_val}", out)
         return out
@@ -2519,341 +4447,297 @@ def apply_hyprlock_theme(theme):
     if not os.path.isdir(os.path.dirname(os.path.realpath(path))):
         return
 
+    import pwd
+
     t = dict(theme)
     try:
-        import shell_config
-        app = shell_config.load_settings().get("appearance", {})
-        acc_ov = app.get("accent")
-        if (
-            app.get("theme") == t.get("id")
-            and isinstance(acc_ov, str)
-            and re.match(r"^#[0-9a-fA-F]{6}$", acc_ov)
-        ):
-            t["accent"] = acc_ov
+        pw = pwd.getpwuid(os.getuid())
+        full_name = (pw.pw_gecos.split(",")[0] or pw.pw_name).strip()
     except Exception:
-        pass
+        full_name = "Ronan Calloway"
 
-    deep = hex_to_rgb_css(t["bg_deep"])
-    surf = hex_to_rgb_css(t["bg_surface"])
-    card = hex_to_rgb_css(t["bg_card"])
-    acc = hex_to_rgb_css(t["accent"])
-    sec = hex_to_rgb_css(t["secondary"])
-    blue = hex_to_rgb_css(t["blue"])
-    green = hex_to_rgb_css(t["green"])
-    red = hex_to_rgb_css(t["red"])
-    txt = hex_to_rgb_css(t["text"])
-    sub = hex_to_rgb_css(t["subtext"])
-    sub_hex = t["subtext"].lstrip("#")
     scripts = os.path.expanduser("~/.config/ronan-shell/scripts")
     cache = os.path.expanduser("~/.cache/ronan-shell")
 
-    conf = f"""# Ronan Shell Cyber Lockscreen — {t['name']}
+    # Read active PlasmaLogin/lockscreen preset (beast / ranger)
+    preset = "beast"
+    preset_path = "/usr/local/lib/plasmalogin-redesign/ronan-preset"
+    if os.path.isfile(preset_path):
+        try:
+            with open(preset_path, "r", encoding="utf-8") as fh:
+                val = fh.read().strip().lower()
+            if val in ("beast", "ranger"):
+                preset = val
+        except OSError:
+            pass
+
+    if preset == "ranger":
+        outer_col = "168, 228, 57"
+        inner_col = "255, 255, 255"
+        font_col = "24, 48, 22"
+        check_col = "159, 224, 51"
+        placeholder_hex = "395b25"
+        capslock_col = "228, 178, 102"
+    else:
+        outer_col = "94, 102, 153"
+        inner_col = "255, 255, 255"
+        font_col = "61, 44, 11"
+        check_col = "242, 200, 92"
+        placeholder_hex = "705626"
+        capslock_col = "217, 119, 6"
+
+    crimson = "198, 40, 40"
+
+    # Stage geometry (1920x1200, card 1210x555 @ 1.15x -> FX=264.25, FY=288.875)
+    conf = f"""# Ronan Shell PlasmaLogin-Style RPG Lockscreen — {t['name']}
+# preset={preset}
 general {{
     hide_cursor = false
     ignore_empty_input = true
-    grace = 0
     fractional_scaling = 2
+    immediate_render = true
+}}
+
+animations {{
+    enabled = true
+    bezier = linear, 1, 1, 0, 0
+    animation = fadeIn, 1, 2, linear
+    animation = fadeOut, 1, 2, linear
+    animation = inputFieldDots, 0
+    animation = inputFieldColors, 0
+    animation = inputFieldWidth, 0
+    animation = inputFieldFade, 0
 }}
 
 background {{
     monitor =
     path = {cache}/lock-wallpaper
-    color = rgba({deep}, 1.0)
-    blur_passes = 3
-    blur_size = 7
-    noise = 0.018
-    contrast = 1.04
-    brightness = 0.54
-    vibrancy = 0.24
+    color = rgba(10, 13, 18, 1.0)
+    blur_passes = 1
+    blur_size = 6
+    noise = 0
+    contrast = 1.02
+    brightness = 0.88
+    vibrancy = 0.16
 }}
 
 # ==========================================================
-# HUD PANELS: 2x Supersampled PyCairo Cyber Frames
+# FULL-SCREEN PLASMALOGIN-STYLE RPG STAGE (1920x1200 @2x)
 # ==========================================================
 image {{
     monitor =
-    path = {cache}/lock-left-hud.png
-    size = 192
+    path = {cache}/lock-rpg-stage-bg.png
+    size = 1200
     rounding = 0
     border_size = 0
-    position = 28, -24
-    halign = left
-    valign = top
-    zindex = 2
-    reload_time = 4
-    reload_cmd = /usr/bin/python3 {scripts}/render-lock-hud.py --dynamic
+    position = 0, 0
+    halign = center
+    valign = center
+    zindex = 1
 }}
 
+# ==========================================================
+# DYNAMIC LIVE OVERLAYS (Media, Clock, Uptime, Stats, Stance)
+# ==========================================================
 image {{
     monitor =
-    path = {cache}/lock-right-hud.png
-    size = 192
+    path = {cache}/lock-rpg-top-right.png
+    size = 44
     rounding = 0
     border_size = 0
-    position = -28, -24
+    position = -36, -13
     halign = right
     valign = top
-    zindex = 2
-    reload_time = 4
+    zindex = 3
+    reload_time = 5
+    reload_cmd = /usr/bin/python3 {scripts}/render-lock-hud.py --topbar
 }}
 
 image {{
     monitor =
-    path = {cache}/lock-chrono-hud.png
-    size = 184
+    path = {cache}/lock-rpg-uptime.png
+    size = 30
     rounding = 0
     border_size = 0
-    position = 0, 236
-    halign = center
-    valign = center
-    zindex = 1
+    position = 1449, -250
+    halign = left
+    valign = top
+    zindex = 3
 }}
 
 image {{
     monitor =
-    path = {cache}/lock-center-hud.png
-    size = 340
+    path = {cache}/lock-rpg-right-live.png
+    size = 160
     rounding = 0
     border_size = 0
-    position = 0, -56
-    halign = center
-    valign = center
-    zindex = 1
+    position = 1036, -499
+    halign = left
+    valign = top
+    zindex = 3
 }}
 
 image {{
     monitor =
-    path = {cache}/lock-bottom-hud.png
-    size = 76
+    path = {cache}/lock-rpg-stances.png
+    size = 154
     rounding = 0
     border_size = 0
-    position = 0, 24
-    halign = center
-    valign = bottom
-    zindex = 1
-}}
-
-# ==========================================================
-# CHRONO.00 // TEMPORAL SYNC (Top-Center Visor)
-# ==========================================================
-label {{
-    monitor =
-    text = cmd[update:60000] date +"%A  //  %d %B %Y" | tr '[:lower:]' '[:upper:]'
-    color = rgba({acc}, 0.96)
-    font_size = 11
-    font_family = JetBrainsMono Nerd Font Bold
-    position = 0, 278
-    halign = center
-    valign = center
-    zindex = 3
-}}
-
-label {{
-    monitor =
-    text = cmd[update:1000] date +"%H:%M"
-    color = rgba({txt}, 0.98)
-    font_size = 76
-    font_family = JetBrainsMono Nerd Font ExtraBold
-    position = -40, 216
-    halign = center
-    valign = center
-    zindex = 3
-}}
-
-label {{
-    monitor =
-    text = cmd[update:1000] date +":%S"
-    color = rgba({acc}, 0.95)
-    font_size = 22
-    font_family = JetBrainsMono Nerd Font Bold
-    position = 166, 228
-    halign = center
-    valign = center
-    zindex = 3
-}}
-
-label {{
-    monitor =
-    text = cmd[update:60000] date +"%Z · SYNC"
-    color = rgba({sub}, 0.85)
-    font_size = 9
-    font_family = JetBrainsMono Nerd Font Bold
-    position = 166, 198
-    halign = center
-    valign = center
+    position = 1166, -786
+    halign = left
+    valign = top
     zindex = 3
 }}
 
 # ==========================================================
-# AUTH.01 // BIOMETRIC SECURITY GATE (Center Console)
+# LIVE PASSPHRASE INPUT PILL
 # ==========================================================
-image {{
-    monitor =
-    path = {cache}/avatar
-    size = 96
-    rounding = -1
-    border_size = 2
-    border_color = rgba({acc}, 0.95)
-    position = 0, 8
-    halign = center
-    valign = center
-    zindex = 3
-}}
-
-label {{
-    monitor =
-    text = OPERATOR // $USER
-    color = rgba({txt}, 0.96)
-    font_size = 14
-    font_family = JetBrainsMono Nerd Font Bold
-    position = 0, -72
-    halign = center
-    valign = center
-    zindex = 3
-}}
-
-label {{
-    monitor =
-    text = 󰌾  SESSION ENCRYPTED · AWAITING KEY
-    color = rgba({acc}, 0.84)
-    font_size = 10
-    font_family = JetBrainsMono Nerd Font
-    position = 0, -96
-    halign = center
-    valign = center
-    zindex = 3
-}}
-
 input-field {{
     monitor =
-    size = 336, 46
+    size = 432, 43
     outline_thickness = 2
-    dots_size = 0.26
-    dots_spacing = 0.32
+    dots_size = 0.24
+    dots_spacing = 0.30
     dots_center = true
     dots_rounding = 2
-    outer_color = rgba({acc}, 0.84)
-    inner_color = rgba({deep}, 0.88)
-    font_color = rgb({txt})
+    outer_color = rgba({outer_col}, 1.0)
+    inner_color = rgba({inner_col}, 0.94)
+    font_color = rgb({font_col})
     fade_on_empty = false
-    placeholder_text = <span foreground="##{sub_hex}">󰌋  ENTER PASSKEY...</span>
+    placeholder_text = <span foreground="##{placeholder_hex}">Speak passphrase to resume realm...</span>
     hide_input = false
-    rounding = 6
-    check_color = rgb({green})
-    fail_color = rgb({red})
-    fail_text = <b>⚠ ACCESS DENIED [$ATTEMPTS]</b>
-    capslock_color = rgb({sec})
-    position = 0, -152
-    halign = center
-    valign = center
-    zindex = 4
+    rounding = 21
+    check_color = rgb({check_col})
+    fail_color = rgb({crimson})
+    fail_text = <b>Wrong passphrase [$ATTEMPTS]</b>
+    capslock_color = rgb({capslock_col})
+    bothlock_color = rgb({capslock_col})
+    numlock_color = -1
+    position = 1036, -658
+    halign = left
+    valign = top
+    zindex = 5
 }}
 
 # ==========================================================
-# PWR.04 // TACTICAL POWER MATRIX (Bottom Hitboxes)
+# INTERACTIVE HITBOXES (Media, Power Chips, Guard Stance)
 # ==========================================================
+# Top-right media pill: play/pause
 shape {{
     monitor =
-    size = 122, 36
-    color = rgba({blue}, 0.12)
-    rounding = 5
-    border_size = 1
-    border_color = rgba({blue}, 0.45)
-    position = -198, 33
-    halign = center
-    valign = bottom
-    zindex = 2
-    onclick = systemctl suspend
-}}
-label {{
-    monitor =
-    text = 󰤄 SLEEP
-    text_align = center
-    color = rgba({blue}, 0.98)
-    font_size = 11
-    font_family = JetBrainsMono Nerd Font Bold
-    position = -198, 44
-    halign = center
-    valign = bottom
-    zindex = 3
+    size = 340, 34
+    color = rgba(0, 0, 0, 0.0)
+    border_size = 0
+    position = -388, -18
+    halign = right
+    valign = top
+    zindex = 6
+    onclick = playerctl play-pause; /usr/bin/python3 {scripts}/render-lock-hud.py --topbar
 }}
 
+# Left & right outer diamond buttons: Prev / Next track
 shape {{
     monitor =
-    size = 122, 36
-    color = rgba({acc}, 0.12)
-    rounding = 5
-    border_size = 1
-    border_color = rgba({acc}, 0.45)
-    position = -66, 33
-    halign = center
-    valign = bottom
-    zindex = 2
-    onclick = systemctl hibernate
+    size = 64, 64
+    color = rgba(0, 0, 0, 0.0)
+    border_size = 0
+    position = 175, -576
+    halign = left
+    valign = top
+    zindex = 6
+    onclick = playerctl previous; /usr/bin/python3 {scripts}/render-lock-hud.py --topbar
 }}
-label {{
+shape {{
     monitor =
-    text = 󰋊 HIBERNATE
-    text_align = center
-    color = rgba({acc}, 0.98)
-    font_size = 11
-    font_family = JetBrainsMono Nerd Font Bold
-    position = -66, 44
-    halign = center
-    valign = bottom
-    zindex = 3
+    size = 64, 64
+    color = rgba(0, 0, 0, 0.0)
+    border_size = 0
+    position = 1681, -576
+    halign = left
+    valign = top
+    zindex = 6
+    onclick = playerctl next; /usr/bin/python3 {scripts}/render-lock-hud.py --topbar
 }}
 
+# 4 Power Chips: QUIT REALM / RESPAWN / REST / STASIS
 shape {{
     monitor =
-    size = 122, 36
-    color = rgba({sec}, 0.12)
-    rounding = 5
-    border_size = 1
-    border_color = rgba({sec}, 0.45)
-    position = 66, 33
-    halign = center
-    valign = bottom
-    zindex = 2
-    onclick = systemctl reboot
-}}
-label {{
-    monitor =
-    text = 󰜉 REBOOT
-    text_align = center
-    color = rgba({sec}, 0.98)
-    font_size = 11
-    font_family = JetBrainsMono Nerd Font Bold
-    position = 66, 44
-    halign = center
-    valign = bottom
-    zindex = 3
-}}
-
-shape {{
-    monitor =
-    size = 122, 36
-    color = rgba({red}, 0.12)
-    rounding = 5
-    border_size = 1
-    border_color = rgba({red}, 0.45)
-    position = 198, 33
-    halign = center
-    valign = bottom
-    zindex = 2
+    size = 134, 32
+    color = rgba(0, 0, 0, 0.0)
+    border_size = 0
+    position = 1036, -711
+    halign = left
+    valign = top
+    zindex = 6
     onclick = systemctl poweroff
 }}
-label {{
+shape {{
     monitor =
-    text = 󰐥 POWEROFF
-    text_align = center
-    color = rgba({red}, 0.98)
-    font_size = 11
-    font_family = JetBrainsMono Nerd Font Bold
-    position = 198, 44
-    halign = center
-    valign = bottom
-    zindex = 3
+    size = 134, 32
+    color = rgba(0, 0, 0, 0.0)
+    border_size = 0
+    position = 1180, -711
+    halign = left
+    valign = top
+    zindex = 6
+    onclick = systemctl reboot
+}}
+shape {{
+    monitor =
+    size = 134, 32
+    color = rgba(0, 0, 0, 0.0)
+    border_size = 0
+    position = 1324, -711
+    halign = left
+    valign = top
+    zindex = 6
+    onclick = systemctl suspend
+}}
+shape {{
+    monitor =
+    size = 134, 32
+    color = rgba(0, 0, 0, 0.0)
+    border_size = 0
+    position = 1468, -711
+    halign = left
+    valign = top
+    zindex = 6
+    onclick = systemctl hibernate
+}}
+
+# 3 GUARD STANCE cards: ECO / PERF / BALANCED
+shape {{
+    monitor =
+    size = 116, 112
+    color = rgba(0, 0, 0, 0.0)
+    border_size = 0
+    position = 1190, -808
+    halign = left
+    valign = top
+    zindex = 6
+    onclick = powerprofilesctl set power-saver; /usr/bin/python3 {scripts}/render-lock-hud.py --dynamic
+}}
+shape {{
+    monitor =
+    size = 116, 112
+    color = rgba(0, 0, 0, 0.0)
+    border_size = 0
+    position = 1319, -808
+    halign = left
+    valign = top
+    zindex = 6
+    onclick = powerprofilesctl set performance; /usr/bin/python3 {scripts}/render-lock-hud.py --dynamic
+}}
+shape {{
+    monitor =
+    size = 116, 112
+    color = rgba(0, 0, 0, 0.0)
+    border_size = 0
+    position = 1448, -808
+    halign = left
+    valign = top
+    zindex = 6
+    onclick = powerprofilesctl set balanced; /usr/bin/python3 {scripts}/render-lock-hud.py --dynamic
 }}
 """
     _atomic_write(path, conf)

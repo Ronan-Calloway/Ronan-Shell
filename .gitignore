@@ -8,3 +8,5 @@ ronan-shell-rs/target/
 *.bak
 *.bak-*
 *.backup-*
+# Local Plasma Login greeter (moved into workspace for editing)
+plasmalogin/

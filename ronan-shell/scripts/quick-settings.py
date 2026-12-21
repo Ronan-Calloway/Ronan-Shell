@@ -777,9 +777,9 @@ class QuickSettings(Gtk.Window):
         prof.get_style_context().add_class("qs-profile-card")
 
         avatar_path = ronan_common.get_account_avatar()
-        pix = ronan_common.circular_pixbuf(avatar_path, 40) if avatar_path else None
-        if pix is not None:
-            prof.pack_start(Gtk.Image.new_from_pixbuf(pix), False, False, 0)
+        surf = ronan_common.circular_surface(avatar_path, 52, device_scale=2) if avatar_path else None
+        if surf is not None:
+            prof.pack_start(Gtk.Image.new_from_surface(surf), False, False, 0)
 
         info_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
         info_box.set_valign(Gtk.Align.CENTER)
@@ -1109,8 +1109,8 @@ class QuickSettings(Gtk.Window):
             fast["dark_scheme"] = ronan_common.run_output("gsettings", "get", "org.gnome.desktop.interface", "color-scheme")
             fast["notifs"] = load_mako_notifications()
             if shutil.which("playerctl"):
-                fast["media_raw"] = ronan_common.run_output("playerctl", "--all-players", "metadata", "--format", "{{artist}}\t{{title}}\t{{mpris:artUrl}}")
-                fast["media_status"] = ronan_common.run_output("playerctl", "--all-players", "status")
+                fast["media_raw"] = ronan_common.run_output("playerctl", "-p", "spotify", "metadata", "--format", "{{artist}}\t{{title}}\t{{mpris:artUrl}}")
+                fast["media_status"] = ronan_common.run_output("playerctl", "-p", "spotify", "status")
             GLib.idle_add(self._apply_state, fast)
 
             # Phase 2: slower D-Bus probes (nmcli, mmcli) in parallel; power profile via fast D-Bus
@@ -1445,7 +1445,7 @@ class QuickSettings(Gtk.Window):
             threading.Thread(target=dl, daemon=True).start()
 
     def _on_mini_media(self, _btn, action):
-        ronan_common.launch_detached(["playerctl", "--all-players", action])
+        ronan_common.launch_detached(["playerctl", "-p", "spotify", action])
         if action == "play-pause" and self._mini_play_btn is not None:
             cur = self._mini_play_btn.get_label()
             self._mini_play_btn.set_label("󰐊" if cur == "󰏤" else "󰏤")
@@ -1458,9 +1458,9 @@ class QuickSettings(Gtk.Window):
 
         def worker():
             raw = ronan_common.run_output(
-                "playerctl", "--all-players", "metadata", "--format", "{{artist}}\t{{title}}\t{{mpris:artUrl}}"
+                "playerctl", "-p", "spotify", "metadata", "--format", "{{artist}}\t{{title}}\t{{mpris:artUrl}}"
             )
-            status = ronan_common.run_output("playerctl", "--all-players", "status")
+            status = ronan_common.run_output("playerctl", "-p", "spotify", "status")
             GLib.idle_add(lambda: (self._render_media_mini_card(raw, status) if self._alive else None, False)[1])
 
         threading.Thread(target=worker, daemon=True).start()
