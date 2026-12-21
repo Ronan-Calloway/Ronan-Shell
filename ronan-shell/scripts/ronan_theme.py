@@ -2789,35 +2789,54 @@ def _render_cyber_hud_gtk_css(t):
   color: {t["secondary"]};
 }}
 
-/* Floating Cyber Deck Dock */
+/* Gilded RPG Dock Frame */
 .dock-container {{
-  background-color: rgba({deep}, 0.74);
-  border: 1px solid rgba({aqua}, 0.30);
-  border-top: 1.5px solid rgba({sec}, 0.45);
+  background-color: rgba(9, 8, 7, 0.98);
+  background-image:
+    linear-gradient(180deg, rgba({sec}, 0.12), transparent 18%, transparent 82%, rgba(190, 133, 48, 0.12));
+  border: 2px solid rgba({sec}, 0.78);
+  border-left: 3px solid rgba(190, 133, 48, 0.90);
+  border-right: 3px solid rgba(190, 133, 48, 0.90);
   border-radius: 6px;
-  box-shadow: inset 0 1px 0 rgba({aqua}, 0.24), inset 0 -1px 0 rgba({acc}, 0.18);
+  box-shadow:
+    inset 0 0 0 1px rgba({t["text"]}, 0.16),
+    inset 0 0 12px rgba(190, 133, 48, 0.14),
+    0 3px 12px rgba(8, 10, 14, 0.48);
+  padding: 2px 6px;
+}}
+.dock-sep {{
+  background-color: rgba({sec}, 0.48);
 }}
 .dock-item {{
-  border-radius: 4px;
+  background-color: rgba(14, 11, 8, 0.98);
+  background-image: linear-gradient(145deg, rgba({sec}, 0.08), rgba(9, 8, 7, 0.15) 58%, rgba(190, 133, 48, 0.08));
+  border: 1px solid rgba({sec}, 0.20);
+  border-radius: 5px;
 }}
 .dock-item:hover {{
-  background-color: rgba({acc}, 0.18);
-  border-color: rgba({aqua}, 0.60);
+  background-color: rgba(74, 49, 16, 0.98);
+  background-image: linear-gradient(145deg, rgba({sec}, 0.20), transparent 65%);
+  border-color: rgba({sec}, 0.90);
+  box-shadow: inset 0 0 8px rgba({sec}, 0.20);
 }}
 .dock-dot {{
-  min-width: 10px;
-  min-height: 2.5px;
+  min-width: 6px;
+  min-height: 3px;
   border-radius: 1px;
 }}
 .dock-dot.running {{
-  background-color: rgba({aqua}, 0.75);
+  background-color: {t["secondary"]};
 }}
 .dock-dot.focused {{
-  min-width: 22px;
+  min-width: 18px;
   background-color: {t["secondary"]};
 }}
 .android-nav-btn {{
-  border-radius: 4px;
+  color: {t["text"]};
+  background-color: rgba(14, 11, 8, 0.98);
+  background-image: none;
+  border: 1px solid rgba({sec}, 0.20);
+  border-radius: 5px;
 }}
 
 /* Tactical Popups, Quick Settings, Notifications, OSD & Edge Drawer */
