@@ -560,6 +560,19 @@ class CyberLauncher(Gtk.Window):
         self._populate_apps("")
         GLib.idle_add(lambda: (self.search.grab_focus(), False)[1])
 
+    def on_open(self):
+        if self._mode != "apps":
+            self._set_mode("apps")
+        if self.search.get_text():
+            self.search.set_text("")
+        self.search.grab_focus()
+
+    def on_close_hide(self):
+        self._pop_gen += 1
+        if self._pop_timer is not None:
+            GLib.source_remove(self._pop_timer)
+            self._pop_timer = None
+
     def _on_destroy(self, *_args):
         self._alive = False
         if self._pop_timer is not None:
@@ -810,6 +823,7 @@ class CyberLauncher(Gtk.Window):
         box.pack_start(col, True, True, 0)
         row.add(box)
         self.listbox.add(row)
+        row.show_all()
 
     def _populate_apps(self, query):
         self._pop_gen += 1
@@ -852,17 +866,16 @@ class CyberLauncher(Gtk.Window):
             if not self._alive or gen != self._pop_gen:
                 self._pop_timer = None
                 return False
-            end = min(state["i"] + 16, len(matches))
+            end = min(state["i"] + 8, len(matches))
             while state["i"] < end:
                 self._append_app_row(matches[state["i"]])
                 state["i"] += 1
-            self.listbox.show_all()
             if state["i"] >= len(matches):
                 self._pop_timer = None
                 return False
             return True
 
-        self._pop_timer = GLib.idle_add(_append_chunk)
+        self._pop_timer = GLib.timeout_add(35, _append_chunk)
 
     def _on_search_changed(self, entry):
         self._populate_apps(entry.get_text())
@@ -912,9 +925,6 @@ class CyberLauncher(Gtk.Window):
 
 
 def main():
-    if ronan_theme.get_theme().get("ui_style") != "cyber-hud":
-        os.execvp("wofi", ["wofi", "--show", "drun"])
-
     if "--standalone" not in sys.argv:
         import socket as _sock
 

@@ -923,28 +923,28 @@ def _render_rpg_hud_gtk_css(t):
     ter = hex_to_rgb_css(t["tertiary"])
     sub = hex_to_rgb_css(t["subtext"])
     red = hex_to_rgb_css(t["red"])
-    wop = max(0.86, min(0.95, _widget_opacity() + 0.46))
+    wop = max(0.40, min(0.62, _widget_opacity() + 0.08))
     return f"""
 /* === RONAN SHELL RAYIN RPG · GILDED TOME WIDGET THEME === */
 .w-clock-card {{
-  background-color: rgba({surf}, 0.93);
-  background-image: linear-gradient(180deg, rgba({card_alt}, 0.62) 0%, rgba({surf}, 0.28) 44%, rgba({deep}, 0.90) 100%);
+  background-color: rgba(18, 14, 11, {wop:.2f});
+  background-image: linear-gradient(180deg, rgba(110, 75, 29, 0.22) 0%, rgba(34, 25, 16, 0.12) 46%, rgba(8, 7, 6, 0.38) 100%);
   border: 1.5px solid rgba({acc}, 0.62);
   border-top: 2px solid rgba({ter}, 0.78);
   border-left: 4px solid rgba({acc}, 0.90);
   border-bottom: 2px solid rgba({sec}, 0.68);
   border-radius: 3px;
-  box-shadow: inset 0 0 0 1px rgba({deep}, 0.92), inset 0 1px 0 rgba({ter}, 0.18), inset 0 -1px 0 rgba({acc_dk}, 0.35);
+  box-shadow: inset 0 0 0 1px rgba(8, 7, 6, 0.55), inset 0 1px 0 rgba({ter}, 0.18), inset 0 -1px 0 rgba({acc_dk}, 0.35);
   padding: 14px 16px;
 }}
 .w-glass-card {{
-  background-color: rgba({surf}, {wop:.2f});
-  background-image: linear-gradient(180deg, rgba({card_alt}, 0.55) 0%, rgba({surf}, 0.20) 48%, rgba({deep}, 0.82) 100%);
+  background-color: rgba(18, 14, 11, {wop:.2f});
+  background-image: linear-gradient(180deg, rgba(110, 75, 29, 0.18) 0%, rgba(34, 25, 16, 0.10) 48%, rgba(8, 7, 6, 0.34) 100%);
   border: 1.5px solid rgba({acc}, 0.48);
   border-top: 2px solid rgba({acc}, 0.72);
   border-bottom: 2px solid rgba({sec}, 0.58);
   border-radius: 3px;
-  box-shadow: inset 0 0 0 1px rgba({deep}, 0.90), inset 0 1px 0 rgba({ter}, 0.13), inset 0 -1px 0 rgba({acc_dk}, 0.24);
+  box-shadow: inset 0 0 0 1px rgba(8, 7, 6, 0.48), inset 0 1px 0 rgba({ter}, 0.13), inset 0 -1px 0 rgba({acc_dk}, 0.24);
   padding: 12px 15px;
   transition: background-color 180ms ease, border-color 180ms ease;
 }}
@@ -952,7 +952,8 @@ def _render_rpg_hud_gtk_css(t):
   padding: 8px 10px;
 }}
 .w-media-card {{
-  background-image: linear-gradient(180deg, rgba({card_alt}, 0.64) 0%, rgba({card}, 0.28) 45%, rgba({deep}, 0.88) 100%);
+  background-color: rgba(18, 14, 11, {wop:.2f});
+  background-image: linear-gradient(180deg, rgba(110, 75, 29, 0.20) 0%, rgba(34, 25, 16, 0.12) 45%, rgba(8, 7, 6, 0.38) 100%);
   border-top: 2px solid rgba({ter}, 0.62);
   padding: 12px 14px;
 }}
@@ -3085,35 +3086,54 @@ def _render_cyber_hud_gtk_css(t):
   color: {t["secondary"]};
 }}
 
-/* Floating Cyber Deck Dock */
+/* Gilded RPG Dock Frame */
 .dock-container {{
-  background-color: rgba({deep}, 0.74);
-  border: 1px solid rgba({aqua}, 0.30);
-  border-top: 1.5px solid rgba({sec}, 0.45);
+  background-color: rgba(9, 8, 7, 0.98);
+  background-image:
+    linear-gradient(180deg, rgba({sec}, 0.12), transparent 18%, transparent 82%, rgba(190, 133, 48, 0.12));
+  border: 2px solid rgba({sec}, 0.78);
+  border-left: 3px solid rgba(190, 133, 48, 0.90);
+  border-right: 3px solid rgba(190, 133, 48, 0.90);
   border-radius: 6px;
-  box-shadow: inset 0 1px 0 rgba({aqua}, 0.24), inset 0 -1px 0 rgba({acc}, 0.18);
+  box-shadow:
+    inset 0 0 0 1px rgba({t["text"]}, 0.16),
+    inset 0 0 12px rgba(190, 133, 48, 0.14),
+    0 3px 12px rgba(8, 10, 14, 0.48);
+  padding: 2px 6px;
+}}
+.dock-sep {{
+  background-color: rgba({sec}, 0.48);
 }}
 .dock-item {{
-  border-radius: 4px;
+  background-color: rgba(14, 11, 8, 0.98);
+  background-image: linear-gradient(145deg, rgba({sec}, 0.08), rgba(9, 8, 7, 0.15) 58%, rgba(190, 133, 48, 0.08));
+  border: 1px solid rgba({sec}, 0.20);
+  border-radius: 5px;
 }}
 .dock-item:hover {{
-  background-color: rgba({acc}, 0.18);
-  border-color: rgba({aqua}, 0.60);
+  background-color: rgba(74, 49, 16, 0.98);
+  background-image: linear-gradient(145deg, rgba({sec}, 0.20), transparent 65%);
+  border-color: rgba({sec}, 0.90);
+  box-shadow: inset 0 0 8px rgba({sec}, 0.20);
 }}
 .dock-dot {{
-  min-width: 10px;
-  min-height: 2.5px;
+  min-width: 6px;
+  min-height: 3px;
   border-radius: 1px;
 }}
 .dock-dot.running {{
-  background-color: rgba({aqua}, 0.75);
+  background-color: {t["secondary"]};
 }}
 .dock-dot.focused {{
-  min-width: 22px;
+  min-width: 18px;
   background-color: {t["secondary"]};
 }}
 .android-nav-btn {{
-  border-radius: 4px;
+  color: {t["text"]};
+  background-color: rgba(14, 11, 8, 0.98);
+  background-image: none;
+  border: 1px solid rgba({sec}, 0.20);
+  border-radius: 5px;
 }}
 
 /* Tactical Popups, Quick Settings, Notifications, OSD & Edge Drawer */

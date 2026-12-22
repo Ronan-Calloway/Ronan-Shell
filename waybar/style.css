@@ -1,4 +1,4 @@
-/* === Rayin RPG · Compact Rectangular Rice Bar === */
+/* === Rayin RPG · Rounded Horizontal Bar === */
 * {
   font-family: "Adwaita Sans", "Noto Sans", "JetBrainsMono Nerd Font", sans-serif;
   font-size: 10px;
@@ -10,9 +10,12 @@
 window#waybar {
   background: rgba(18, 14, 11, 0.94);
   color: #f3efe2;
+  border: none;
   border-bottom: 1px solid rgba(182, 128, 100, 0.30);
+  border-radius: 0;
   padding: 0;
   margin: 0;
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.04);
 }
 
 .modules-left,
@@ -50,7 +53,7 @@ window#waybar {
   background: #f5bf56;
   color: #18120c;
   border: none;
-  border-radius: 3px;
+  border-radius: 99px;
   padding: 0 6px;
   margin: 3px 2px 3px 0;
   font-size: 10px;
@@ -64,7 +67,7 @@ window#waybar {
 #custom-kali-apps {
   background: rgba(39, 31, 23, 0.95);
   border: 1px solid rgba(182, 128, 100, 0.24);
-  border-radius: 3px;
+  border-radius: 99px;
   padding: 0 5px;
   margin: 3px 1px;
   font-size: 10px;
@@ -89,7 +92,7 @@ window#waybar {
 #workspaces {
   background: rgba(39, 31, 23, 0.95);
   border: 1px solid rgba(182, 128, 100, 0.24);
-  border-radius: 3px;
+  border-radius: 99px;
   padding: 0 4px;
   margin: 3px 2px;
 }
@@ -99,7 +102,7 @@ window#waybar {
   min-height: 4px;
   min-width: 12px;
   border: none;
-  border-radius: 2px;
+  border-radius: 99px;
   background: rgba(201, 189, 164, 0.34);
   color: transparent;
   font-size: 0;
@@ -120,7 +123,7 @@ window#waybar {
 #custom-media {
   background: rgba(39, 31, 23, 0.95);
   border: 1px solid rgba(245, 191, 86, 0.24);
-  border-radius: 3px;
+  border-radius: 99px;
   padding: 0 6px;
   margin: 3px 1px;
   color: #f3efe2;
@@ -142,9 +145,9 @@ window#waybar {
 /* --- Center: clock only --- */
 #clock {
   color: #f5e6c8;
-  background: transparent;
-  border: none;
-  border-radius: 3px;
+  background: rgba(39, 31, 23, 0.95);
+  border: 1px solid rgba(182, 128, 100, 0.24);
+  border-radius: 99px;
   padding: 0 8px;
   margin: 3px 0;
   font-size: 10px;
@@ -156,7 +159,7 @@ window#waybar {
 #custom-hermes {
   background: rgba(39, 31, 23, 0.95);
   border: 1px solid rgba(245, 191, 86, 0.26);
-  border-radius: 3px;
+  border-radius: 99px;
   padding: 0 5px;
   margin: 3px 1px;
   color: #f5bf56;
@@ -171,7 +174,7 @@ window#waybar {
 #custom-sysmon {
   background: rgba(39, 31, 23, 0.95);
   border: 1px solid rgba(141, 181, 128, 0.26);
-  border-radius: 3px;
+  border-radius: 99px;
   padding: 0 5px;
   margin: 3px 1px;
   color: #a9d19b;
@@ -187,7 +190,7 @@ window#waybar {
 #battery {
   background: rgba(39, 31, 23, 0.95);
   border: 1px solid rgba(182, 128, 100, 0.22);
-  border-radius: 3px;
+  border-radius: 99px;
   padding: 0 5px;
   margin: 3px 1px;
   font-size: 9.5px;
@@ -213,9 +216,9 @@ window#waybar {
 #bluetooth.disabled { opacity: 0.55; }
 
 #custom-profile {
-  min-width: 18px;
-  min-height: 18px;
-  margin: 3px 1px 3px 3px;
+  min-width: 24px;
+  min-height: 24px;
+  margin: 0 2px 0 3px;
   padding: 0;
   border-radius: 99px;
   border: none;
@@ -223,7 +226,7 @@ window#waybar {
   background-image: url("/home/ronancalloway/.cache/ronan-shell/avatar-circle.png");
   background-position: center;
   background-repeat: no-repeat;
-  background-size: 18px 18px;
+  background-size: 24px 24px;
 }
 
 #custom-quick-settings {
@@ -240,7 +243,7 @@ window#waybar {
 tooltip {
   background: rgba(22, 18, 14, 0.96);
   border: 1px solid rgba(245, 191, 86, 0.36);
-  border-radius: 4px;
+  border-radius: 99px;
   color: #f3efe2;
   font-size: 10px;
 }

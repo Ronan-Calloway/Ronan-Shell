@@ -18,13 +18,28 @@ for logf in waybar.log swaybg.log ronan-daemon.log ronan-shell-rs.log ronan-popu
     : > "$runtime/$logf"
 done
 
-# Sync circular avatar and read startup enable flags from shell-settings.json.
-/usr/bin/python3 -c 'import sys; sys.path.insert(0, "'"$scripts"'"); import ronan_common; ronan_common.sync_avatar_cache()' >>"$runtime/init.log" 2>&1 || true
-
+# Sync the avatar and read startup settings in one Python process; importing the
+# GTK-backed shell modules twice adds several seconds before the bar can launch.
+flags=$(/usr/bin/python3 -c '
+import sys
+sys.path.insert(0, "'"$scripts"'")
+import ronan_common
+import shell_config
+try:
+    ronan_common.sync_avatar_cache()
+except Exception:
+    pass
+cfg = shell_config.load_settings()
+try:
+    idle_started = shell_config.apply_idle_settings(cfg)
+    print("idle:", "started" if idle_started else "swayidle unavailable", file=sys.stderr)
+except Exception as exc:
+    print(f"idle setup failed: {exc}", file=sys.stderr)
+print(int(bool(cfg.get("bar", {}).get("enabled", True))), int(bool(cfg.get("dock", {}).get("enabled", True))), int(bool(cfg.get("widgets", {}).get("enabled", True))))
+' 2>>"$runtime/init.log" || printf '1 1 1')
 enable_bar=1
 enable_dock=1
 enable_widgets=1
-flags=$(/usr/bin/python3 -c 'import sys; sys.path.insert(0, "'"$scripts"'"); import shell_config; c = shell_config.load_settings(); print(int(bool(c.get("bar", {}).get("enabled", True))), int(bool(c.get("dock", {}).get("enabled", True))), int(bool(c.get("widgets", {}).get("enabled", True))))' 2>/dev/null || printf '1 1 1')
 set -- $flags
 enable_bar=${1:-1}
 enable_dock=${2:-1}
@@ -84,6 +99,3 @@ fi
 
 # Resident Fly-Pie daemon: pays GTK/Gdk startup once at login; Alt+Space toggles via SIGUSR1.
 start fly-pie /usr/bin/python3 "$scripts/fly-pie.py" --hidden
-
-# Idle lock/DPMS timers from shell-settings.json (same path as Settings -> Idle & DND).
-/usr/bin/python3 -c 'import sys; sys.path.insert(0, "'"$scripts"'"); import shell_config; ok = shell_config.apply_idle_settings(); print("idle:", "started" if ok else "swayidle unavailable")' >>"$runtime/init.log" 2>&1 || true

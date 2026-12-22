@@ -74,6 +74,8 @@ class RonanDaemon:
         self.live_bg = None
         self._srv_sock = None
         self._srv_watch = None
+        self._popup_occluded = False
+        self._wallpaper_occluded = False
 
         cfg = shell_config.load_settings()
         self._start_live_bg()
@@ -113,7 +115,11 @@ class RonanDaemon:
         return max(0.0, min(1.0, sum(head) / len(head)))
 
     def _on_desktop_pause_change(self, _paused, reason):
-        occluded = reason in ("window_occluded", "locked")
+        self._wallpaper_occluded = reason in ("window_occluded", "locked")
+        self._apply_desktop_occlusion()
+
+    def _apply_desktop_occlusion(self):
+        occluded = self._wallpaper_occluded or self._popup_occluded
         if self.left_widgets is not None:
             self.left_widgets.set_occluded(occluded)
         if self.right_widgets is not None:
@@ -240,6 +246,10 @@ class RonanDaemon:
         return True
 
     def _handle_cmd(self, cmd):
+        if cmd in ("popup-visible", "popup-hidden"):
+            self._popup_occluded = cmd == "popup-visible"
+            self._apply_desktop_occlusion()
+            return "ok"
         if cmd == "reload-theme":
             self._reload_css()
             if self.dock is not None:

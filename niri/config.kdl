@@ -360,7 +360,7 @@ binds {
     // Shell & Apps
     Mod+Space hotkey-overlay-title="App Launcher (Cyber / Wofi)" { spawn "/home/ronancalloway/.config/ronan-shell/scripts/ronan-ctl" "toggle" "cyber-launcher"; }
     Mod+D hotkey-overlay-title="Ronan App Menu" { spawn "/home/ronancalloway/.config/ronan-shell/scripts/ronan-ctl" "toggle" "launcher"; }
-    Mod+A hotkey-overlay-title="Full-Screen App Grid" { spawn "/usr/bin/python3" "/home/ronancalloway/.config/ronan-shell/scripts/app-grid.py"; }
+    Mod+A hotkey-overlay-title="Full-Screen App Grid" { spawn "/home/ronancalloway/.config/ronan-shell/scripts/ronan-ctl" "popups" "toggle" "app-grid"; }
     Mod+P hotkey-overlay-title="Radial Fly-Pie Wheel (or Alt+Space)" { spawn "/home/ronancalloway/.config/ronan-shell/scripts/fly-pie-toggle.sh"; }
     Alt+Space hotkey-overlay-title=null { spawn "/home/ronancalloway/.config/ronan-shell/scripts/fly-pie-toggle.sh"; }
     Mod+Shift+P hotkey-overlay-title="Fly-Pie Settings" { spawn "/usr/bin/python3" "/home/ronancalloway/.config/ronan-shell/scripts/fly-pie-settings.py"; }
