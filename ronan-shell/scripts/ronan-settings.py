@@ -363,10 +363,28 @@ entry.rs-entry:focus {
   border-radius: 12px;
   padding: 18px;
 }
+scrollbar {
+  background-color: transparent;
+  min-width: 6px;
+  min-height: 6px;
+}
+scrollbar trough {
+  background-color: rgba(32, 27, 22, 0.92);
+  border: 1px solid rgba(182, 128, 100, 0.16);
+  border-radius: 3px;
+  min-width: 6px;
+  min-height: 6px;
+}
 scrollbar slider {
-  background-color: rgba(255, 255, 255, 0.16);
-  border-radius: 99px;
-  min-width: 5px;
+  background-color: rgba(182, 128, 100, 0.72);
+  border: 1px solid rgba(245, 191, 86, 0.38);
+  border-radius: 3px;
+  min-width: 4px;
+  min-height: 24px;
+}
+scrollbar slider:hover {
+  background-color: rgba(245, 191, 86, 0.72);
+  border-color: #f5bf56;
 }
 .rs-theme-card {
   background-color: #282828;
@@ -659,11 +677,29 @@ window#ronan-settings .rs-dimmer {
   background-color: rgba(12, 9, 7, 0.78);
   border-radius: 10px;
 }
-window#ronan-settings scrollbar slider {
-  background-color: rgba(182, 128, 100, 0.48);
-  border: 1px solid rgba(245, 191, 86, 0.18);
+window#ronan-settings scrollbar {
+  background-color: transparent;
+  min-width: 6px;
+  min-height: 6px;
+}
+window#ronan-settings scrollbar trough {
+  background-color: rgba(32, 27, 22, 0.92);
+  border: 1px solid rgba(182, 128, 100, 0.18);
   border-radius: 3px;
-  min-width: 5px;
+  min-width: 6px;
+  min-height: 6px;
+}
+window#ronan-settings scrollbar slider {
+  background-image: linear-gradient(180deg, rgba(245, 191, 86, 0.72), rgba(182, 128, 100, 0.88));
+  background-color: rgba(182, 128, 100, 0.88);
+  border: 1px solid rgba(245, 191, 86, 0.52);
+  border-radius: 3px;
+  min-width: 4px;
+  min-height: 24px;
+}
+window#ronan-settings scrollbar slider:hover {
+  background-image: linear-gradient(180deg, #f5bf56, #b68064);
+  border-color: #f5bf56;
 }
 """
 
