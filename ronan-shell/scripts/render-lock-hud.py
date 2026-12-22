@@ -307,7 +307,7 @@ def _read_mem_disk_uptime():
     kver = "-".join(kparts[:2]) if len(kparts) >= 2 else kparts[0]
     kver_short = kver[:18]
     kmaj = ".".join(kparts[0].split(".")[:2]) if kparts else "7.0"
-    return f"{ram_gb:.1f}G", f"{free_gb}G", f"{used_gb} / {total_gb} GB", disk_ratio, up_short, f"KERNEL {kver_short}", f"lvl.{kmaj}"
+    return f"{ram_gb:.1f}G", f"{free_gb}G", f"{used_gb} / {total_gb} GB", disk_ratio, up_short, f"KERNEL {kver_short}", f"level {kmaj.replace('.', '')}"
 
 
 def _read_battery_media_power():
