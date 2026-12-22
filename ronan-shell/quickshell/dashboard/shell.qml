@@ -97,6 +97,15 @@ ShellRoot {
     property string mediaStatus: ""
     property real mediaPos: 0
     property real mediaLen: 0
+    property real mediaPosAnchor: 0
+    property double mediaPosAnchorMs: 0
+
+    // Real-time synced lyrics state (LRCLIB)
+    property string lyricsKey: ""
+    property string lyricsMode: "idle"   // idle | loading | synced | plain | empty | error
+    property bool lyricsCached: false
+    property var lyricsLines: []
+    property int activeLyricIdx: -1
 
     readonly property real mediaRatio: {
         if (mediaLen <= 0)
@@ -294,6 +303,8 @@ ShellRoot {
         const pos = parseFloat(data.media_pos || "0")
         const lenRaw = parseFloat(data.media_len || "0")
         mediaPos = isNaN(pos) ? 0 : pos
+        mediaPosAnchor = mediaPos
+        mediaPosAnchorMs = Date.now()
         mediaLen = isNaN(lenRaw) ? 0 : lenRaw / 1000000
         hasMedia = mediaTitle.length > 0 || mediaArtist.length > 0 || mediaStatus.length > 0
         if (!hasMedia) {
@@ -303,14 +314,86 @@ ShellRoot {
             mediaArt = ""
             mediaStatus = ""
             mediaPos = 0
+            mediaPosAnchor = 0
             mediaLen = 0
         }
+        const nextKey = mediaArtist + "\0" + mediaTitle
+        if (nextKey !== lyricsKey) {
+            lyricsKey = nextKey
+            fetchLyrics(false)
+        }
+        updateActiveLyric()
+    }
+
+    function fetchLyrics(force) {
+        if (!hasMedia || mediaTitle.length === 0) {
+            lyricsMode = "idle"
+            lyricsCached = false
+            lyricsLines = []
+            activeLyricIdx = -1
+            return
+        }
+        lyricsMode = "loading"
+        lyricsCached = false
+        lyricsLines = []
+        activeLyricIdx = -1
+        const cmd = ["python3", Quickshell.shellPath("lyrics.py"), mediaArtist, mediaTitle]
+        if (force)
+            cmd.push("--force")
+        lyricsProc.targetKey = mediaArtist + "\0" + mediaTitle
+        lyricsProc.command = cmd
+        lyricsProc.running = false
+        lyricsProc.running = true
+    }
+
+    function updateActiveLyric() {
+        if (lyricsMode !== "synced" || !lyricsLines || lyricsLines.length === 0) {
+            if (activeLyricIdx !== -1)
+                activeLyricIdx = -1
+            return
+        }
+        const pos = mediaPos
+        let idx = -1
+        for (let i = 0; i < lyricsLines.length; i++) {
+            if (pos + 0.15 >= lyricsLines[i].ts)
+                idx = i
+            else
+                break
+        }
+        if (idx !== activeLyricIdx)
+            activeLyricIdx = idx
     }
 
     function mediaCmd(cmd) {
         mediaCtl.command = ["playerctl", cmd]
         mediaCtl.running = true
         mediaPoll.restart()
+    }
+
+    function mediaSeek(sec) {
+        const clamped = mediaLen > 0 ? Math.max(0, Math.min(mediaLen, sec)) : Math.max(0, sec)
+        mediaPos = clamped
+        mediaPosAnchor = clamped
+        mediaPosAnchorMs = Date.now()
+        updateActiveLyric()
+        mediaCtl.command = ["playerctl", "position", clamped.toFixed(2)]
+        mediaCtl.running = true
+        mediaPoll.restart()
+    }
+
+    Timer {
+        interval: 100
+        running: root.opened && root.hasMedia && root.mediaStatus === "Playing"
+        repeat: true
+        onTriggered: {
+            if (root.mediaPosAnchorMs > 0) {
+                let p = root.mediaPosAnchor + Math.max(0, (Date.now() - root.mediaPosAnchorMs) / 1000.0)
+                if (root.mediaLen > 0)
+                    p = Math.min(p, root.mediaLen)
+                root.mediaPos = p
+                root.updateActiveLyric()
+            }
+        }
     }
 
     Timer {
@@ -356,6 +439,30 @@ ShellRoot {
     Process {
         id: mediaCtl
         command: ["playerctl", "status"]
+    }
+
+    Process {
+        id: lyricsProc
+        property string targetKey: ""
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (lyricsProc.targetKey !== root.lyricsKey)
+                    return
+                try {
+                    const obj = JSON.parse(text)
+                    root.lyricsMode = obj.mode || "empty"
+                    root.lyricsCached = !!obj.cached
+                    root.lyricsLines = obj.lines || []
+                    root.activeLyricIdx = -1
+                    root.updateActiveLyric()
+                } catch (e) {
+                    root.lyricsMode = "error"
+                    root.lyricsCached = false
+                    root.lyricsLines = []
+                    root.activeLyricIdx = -1
+                }
+            }
+        }
     }
 
     // ---- Reusable expressive Caelestia animations ----
@@ -1296,35 +1403,34 @@ ShellRoot {
     }
 
     // =========================================================================
-    // TAB 1: MEDIA PLAYER & VISUALISER (Caelestia Media.qml)
+    // TAB 1: MEDIA PLAYER, VISUALISER & REAL-TIME LYRICS
     // =========================================================================
     Component {
         id: tabMedia
         Item {
-            implicitWidth: 740
-            implicitHeight: 268
+            implicitWidth: 780
+            implicitHeight: 280
 
             RowLayout {
                 anchors.fill: parent
-                spacing: 16
+                spacing: 14
 
-                // Left: CoverVisualiser (radial animated bars + rotating/pulsing cover)
+                // Left: CoverVisualiser (radial animated bars + circular cover)
                 RpgCard {
-                    Layout.preferredWidth: 250
+                    Layout.preferredWidth: 204
                     Layout.fillHeight: true
-                    padding: 10
+                    padding: 8
 
                     Item {
                         anchors.fill: parent
 
-                        // Radial RPG visualiser bars around cover art
                         Repeater {
                             model: 24
                             delegate: Rectangle {
                                 id: visBar
                                 required property int index
                                 readonly property real angleDeg: index * 15
-                                readonly property real baseH: root.mediaStatus === "Playing" ? (8 + (index % 5) * 3) : 5
+                                readonly property real baseH: root.mediaStatus === "Playing" ? (7 + (index % 5) * 3) : 4
 
                                 width: 3
                                 height: baseH
@@ -1332,10 +1438,10 @@ ShellRoot {
                                 color: index % 2 === 0 ? root.cAccent : root.cBronze
                                 opacity: root.mediaStatus === "Playing" ? 0.9 : 0.3
                                 x: parent.width / 2 - width / 2
-                                y: parent.height / 2 - 78 - height
+                                y: parent.height / 2 - 68 - height
                                 transform: Rotation {
                                     origin.x: visBar.width / 2
-                                    origin.y: 78 + visBar.height
+                                    origin.y: 68 + visBar.height
                                     angle: visBar.angleDeg
                                 }
 
@@ -1343,14 +1449,14 @@ ShellRoot {
                                     running: root.mediaStatus === "Playing" && root.opened && root.currentTab === 1
                                     loops: Animation.Infinite
                                     NumberAnimation {
-                                        from: 5
-                                        to: 12 + (visBar.index % 4) * 5
+                                        from: 4
+                                        to: 11 + (visBar.index % 4) * 5
                                         duration: 240 + (visBar.index % 6) * 65
                                         easing.type: Easing.InOutSine
                                     }
                                     NumberAnimation {
-                                        from: 12 + (visBar.index % 4) * 5
-                                        to: 5
+                                        from: 11 + (visBar.index % 4) * 5
+                                        to: 4
                                         duration: 240 + (visBar.index % 6) * 65
                                         easing.type: Easing.InOutSine
                                     }
@@ -1360,16 +1466,16 @@ ShellRoot {
 
                         ClippingWrapperRectangle {
                             anchors.centerIn: parent
-                            width: 142
-                            height: 142
-                            radius: 71
+                            width: 122
+                            height: 122
+                            radius: 61
                             color: "#3316120e"
                             border.width: 2
                             border.color: root.mediaStatus === "Playing" ? root.cAccent : "#66b68064"
 
                             Item {
-                                implicitWidth: 142
-                                implicitHeight: 142
+                                implicitWidth: 122
+                                implicitHeight: 122
                                 Image {
                                     id: bigCover
                                     anchors.fill: parent
@@ -1384,7 +1490,7 @@ ShellRoot {
                                     text: "♪"
                                     color: root.cMuted
                                     font.family: root.fMono
-                                    font.pixelSize: 54
+                                    font.pixelSize: 46
                                     visible: bigCover.status !== Image.Ready
                                 }
                             }
@@ -1392,22 +1498,22 @@ ShellRoot {
                     }
                 }
 
-                // Right: Details + Progress + Controls
+                // Middle: Details + Seekable Progress + Controls
                 RpgCard {
-                    Layout.fillWidth: true
+                    Layout.preferredWidth: 266
                     Layout.fillHeight: true
                     title: "Now Playing"
                     glyph: "♪"
-                    padding: 20
+                    padding: 16
 
                     ColumnLayout {
                         anchors.fill: parent
-                        spacing: 12
+                        spacing: 10
 
                         Rectangle {
                             width: statusLbl.implicitWidth + 18
-                            height: 24
-                            radius: 12
+                            height: 22
+                            radius: 11
                             color: root.mediaStatus === "Playing" ? "#33f5bf56" : "#26b68064"
                             border.width: 1
                             border.color: root.mediaStatus === "Playing" ? root.cAccent : "#66b68064"
@@ -1427,8 +1533,10 @@ ShellRoot {
                             text: root.hasMedia ? (root.mediaTitle || "Tanpa Judul") : "Tidak ada media yang sedang diputar"
                             color: root.cTextBright
                             font.family: root.fTitle
-                            font.pixelSize: 18
+                            font.pixelSize: 16
                             font.bold: true
+                            maximumLineCount: 2
+                            wrapMode: Text.WordWrap
                             elide: Text.ElideRight
                         }
                         Text {
@@ -1436,18 +1544,19 @@ ShellRoot {
                             text: root.hasMedia ? ((root.mediaArtist || "Unknown Artist") + (root.mediaAlbum ? "  ·  " + root.mediaAlbum : "")) : "Buka Spotify / YouTube / player MPRIS lainnya"
                             color: root.cSub
                             font.family: root.fTitle
-                            font.pixelSize: 13
+                            font.pixelSize: 12
                             elide: Text.ElideRight
                         }
 
                         Item { Layout.fillHeight: true }
 
-                        // Progress bar
+                        // Seekable progress bar
                         ColumnLayout {
                             Layout.fillWidth: true
-                            spacing: 6
+                            spacing: 5
 
                             Rectangle {
+                                id: seekTrack
                                 Layout.fillWidth: true
                                 height: 7
                                 radius: 4
@@ -1459,7 +1568,18 @@ ShellRoot {
                                     height: parent.height
                                     radius: 4
                                     color: root.cAccent
-                                    Behavior on width { NumberAnimation { duration: 400 } }
+                                    Behavior on width { NumberAnimation { duration: 120 } }
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    anchors.topMargin: -5
+                                    anchors.bottomMargin: -5
+                                    enabled: root.hasMedia && root.mediaLen > 0
+                                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                    onClicked: function(mouse) {
+                                        const ratio = Math.max(0, Math.min(1, mouse.x / width))
+                                        root.mediaSeek(ratio * root.mediaLen)
+                                    }
                                 }
                             }
                             RowLayout {
@@ -1477,18 +1597,237 @@ ShellRoot {
                         // Controls
                         RowLayout {
                             Layout.alignment: Qt.AlignLeft
-                            spacing: 12
+                            spacing: 10
                             RpgRoundButton {
-                                glyph: "◀◀"; size: 36; enabled: root.hasMedia; opacity: root.hasMedia ? 1 : 0.4
+                                glyph: "◀◀"; size: 34; enabled: root.hasMedia; opacity: root.hasMedia ? 1 : 0.4
                                 onClicked: root.mediaCmd("previous")
                             }
                             RpgRoundButton {
-                                glyph: root.mediaStatus === "Playing" ? "❚❚" : "▶"; size: 46; enabled: root.hasMedia; opacity: root.hasMedia ? 1 : 0.4
+                                glyph: root.mediaStatus === "Playing" ? "❚❚" : "▶"; size: 42; enabled: root.hasMedia; opacity: root.hasMedia ? 1 : 0.4
                                 onClicked: root.mediaCmd("play-pause")
                             }
                             RpgRoundButton {
-                                glyph: "▶▶"; size: 36; enabled: root.hasMedia; opacity: root.hasMedia ? 1 : 0.4
+                                glyph: "▶▶"; size: 34; enabled: root.hasMedia; opacity: root.hasMedia ? 1 : 0.4
                                 onClicked: root.mediaCmd("next")
+                            }
+                        }
+                    }
+                }
+
+                // Right: Real-Time Synced Lyrics (LRCLIB)
+                RpgCard {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    padding: 14
+
+                    ColumnLayout {
+                        anchors.fill: parent
+                        spacing: 8
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 6
+
+                            Text {
+                                text: "♪"
+                                color: root.cAccent
+                                font.family: root.fMono
+                                font.pixelSize: 12
+                            }
+                            Text {
+                                text: "LYRICS"
+                                color: root.cAccent
+                                font.family: root.fMono
+                                font.pixelSize: 10
+                                font.bold: true
+                                font.letterSpacing: 1.5
+                            }
+                            Item { Layout.fillWidth: true }
+                            Rectangle {
+                                width: lrcBadge.implicitWidth + 14
+                                height: 20
+                                radius: 10
+                                color: root.lyricsMode === "synced" ? "#2ef5bf56" : "#22b68064"
+                                border.width: 1
+                                border.color: root.lyricsMode === "synced" ? "#88f5bf56" : "#44b68064"
+                                Text {
+                                    id: lrcBadge
+                                    anchors.centerIn: parent
+                                    text: {
+                                        if (root.lyricsMode === "synced")
+                                            return "SINKRON" + (root.lyricsCached ? " · CACHE" : "")
+                                        if (root.lyricsMode === "plain")
+                                            return "PLAIN" + (root.lyricsCached ? " · CACHE" : "")
+                                        if (root.lyricsMode === "loading")
+                                            return "MEMUAT..."
+                                        if (root.lyricsMode === "error")
+                                            return "GAGAL"
+                                        if (root.lyricsMode === "empty")
+                                            return "TIDAK ADA"
+                                        return "LRCLIB"
+                                    }
+                                    color: root.lyricsMode === "synced" ? root.cAccent : root.cSub
+                                    font.family: root.fMono
+                                    font.pixelSize: 9
+                                    font.bold: true
+                                }
+                            }
+                            Rectangle {
+                                width: 22
+                                height: 22
+                                radius: 11
+                                color: reloadHover.containsMouse ? "#3df5bf56" : "#22b68064"
+                                border.width: 1
+                                border.color: reloadHover.containsMouse ? root.cAccent : "#44b68064"
+                                visible: root.hasMedia
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "↻"
+                                    color: root.cText
+                                    font.family: root.fMono
+                                    font.pixelSize: 12
+                                }
+                                MouseArea {
+                                    id: reloadHover
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: root.fetchLyrics(true)
+                                }
+                            }
+                        }
+
+                        // Synced / Plain scrollable lyrics list
+                        Item {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            clip: true
+
+                            ListView {
+                                id: lyricsView
+                                anchors.fill: parent
+                                spacing: 6
+                                model: root.lyricsLines
+                                visible: root.lyricsLines && root.lyricsLines.length > 0
+                                boundsBehavior: Flickable.StopAtBounds
+                                highlightMoveDuration: 260
+
+                                Connections {
+                                    target: root
+                                    function onActiveLyricIdxChanged() {
+                                        if (root.activeLyricIdx >= 0 && root.lyricsMode === "synced") {
+                                            lyricsView.positionViewAtIndex(root.activeLyricIdx, ListView.Center)
+                                        }
+                                    }
+                                    function onLyricsLinesChanged() {
+                                        lyricsView.contentY = 0
+                                        if (root.activeLyricIdx >= 0 && root.lyricsMode === "synced") {
+                                            lyricsView.positionViewAtIndex(root.activeLyricIdx, ListView.Center)
+                                        }
+                                    }
+                                }
+
+                                Behavior on contentY {
+                                    NumberAnimation {
+                                        duration: 320
+                                        easing.type: Easing.BezierSpline
+                                        easing.bezierCurve: root.curveEffects
+                                    }
+                                }
+
+                                delegate: Item {
+                                    id: lrcRow
+                                    required property int index
+                                    required property var modelData
+                                    readonly property bool isActive: root.lyricsMode === "synced" && index === root.activeLyricIdx
+                                    readonly property bool isPast: root.lyricsMode === "synced" && root.activeLyricIdx >= 0 && index < root.activeLyricIdx
+
+                                    width: lyricsView.width
+                                    height: lrcTxt.implicitHeight + 6
+
+                                    Rectangle {
+                                        anchors.left: parent.left
+                                        anchors.top: parent.top
+                                        anchors.bottom: parent.bottom
+                                        anchors.topMargin: 2
+                                        anchors.bottomMargin: 2
+                                        width: 3
+                                        radius: 2
+                                        color: root.cAccent
+                                        visible: lrcRow.isActive
+                                    }
+
+                                    Text {
+                                        id: lrcTxt
+                                        anchors.left: parent.left
+                                        anchors.right: parent.right
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        anchors.leftMargin: lrcRow.isActive ? 10 : 2
+                                        anchors.rightMargin: 4
+                                        text: lrcRow.modelData.text || "♪"
+                                        wrapMode: Text.WordWrap
+                                        font.family: root.fTitle
+                                        font.pixelSize: lrcRow.isActive ? 13 : 11
+                                        font.bold: lrcRow.isActive
+                                        color: lrcRow.isActive ? root.cAccent : (lrcRow.isPast ? root.cMuted : root.cSub)
+                                        opacity: lrcRow.isActive ? 1.0 : (lrcRow.isPast ? 0.45 : 0.68)
+
+                                        Behavior on color { ColorAnimation { duration: 180 } }
+                                        Behavior on opacity { NumberAnimation { duration: 180 } }
+                                        Behavior on anchors.leftMargin { NumberAnimation { duration: 180 } }
+                                    }
+
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        enabled: root.lyricsMode === "synced" && lrcRow.modelData.ts >= 0
+                                        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                        onClicked: root.mediaSeek(lrcRow.modelData.ts)
+                                    }
+                                }
+                            }
+
+                            // Empty / Loading / Idle placeholder
+                            ColumnLayout {
+                                anchors.centerIn: parent
+                                width: parent.width - 16
+                                spacing: 6
+                                visible: !root.lyricsLines || root.lyricsLines.length === 0
+
+                                Text {
+                                    Layout.alignment: Qt.AlignHCenter
+                                    text: root.lyricsMode === "error" ? "!" : "♪"
+                                    color: root.cAccent
+                                    font.family: root.fMono
+                                    font.pixelSize: 24
+                                    opacity: 0.8
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    horizontalAlignment: Text.AlignHCenter
+                                    wrapMode: Text.WordWrap
+                                    text: {
+                                        if (root.lyricsMode === "loading")
+                                            return "Mencari lirik sinkron..."
+                                        if (root.lyricsMode === "error")
+                                            return "Gagal memuat lirik dari LRCLIB"
+                                        if (root.lyricsMode === "empty")
+                                            return "Lirik belum tersedia di LRCLIB"
+                                        return "Putar lagu untuk memuat lirik real-time"
+                                    }
+                                    color: root.cText
+                                    font.family: root.fTitle
+                                    font.pixelSize: 12
+                                    font.bold: true
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    horizontalAlignment: Text.AlignHCenter
+                                    wrapMode: Text.WordWrap
+                                    text: root.hasMedia ? (root.mediaArtist + " — " + root.mediaTitle) : "Sumber: LRCLIB"
+                                    color: root.cMuted
+                                    font.family: root.fMono
+                                    font.pixelSize: 10
+                                }
                             }
                         }
                     }
