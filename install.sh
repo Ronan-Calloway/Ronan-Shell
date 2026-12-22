@@ -86,6 +86,7 @@ install_dir() {
   local name="$1"
   local src="$REPO_DIR/$name"
   local dst="$CONFIG_DIR/$name"
+  local bak=""
 
   if [[ ! -e "$src" ]]; then
     return 0
@@ -95,12 +96,30 @@ install_dir() {
     return 0
   fi
   if [[ -e "$dst" || -L "$dst" ]]; then
-    local bak="${dst}.bak-${BACKUP_STAMP}"
+    bak="${dst}.bak-${BACKUP_STAMP}"
     echo "[backup] Moving existing $dst -> $bak"
     mv "$dst" "$bak"
   fi
   mkdir -p "$(dirname "$dst")"
   cp -a "$src" "$dst"
+  # Never reset the user's saved shell state (theme, settings, wallpaper) on reinstall.
+  if [[ "$name" == "ronan-shell" && -n "$bak" && -d "$bak" ]]; then
+    for state_file in shell-settings.json current-wallpaper dock-pins.json fly-pie.json wallpaper-dirs.json plugins-state.json backend; do
+      if [[ -f "$bak/$state_file" ]]; then
+        cp -a "$bak/$state_file" "$dst/$state_file"
+      fi
+    done
+    if [[ -d "$bak/themes" ]]; then
+      mkdir -p "$dst/themes"
+      for theme_file in "$bak"/themes/*.json; do
+        [[ -f "$theme_file" ]] || continue
+        base_name="$(basename "$theme_file")"
+        if [[ ! -f "$dst/themes/$base_name" ]]; then
+          cp -a "$theme_file" "$dst/themes/$base_name"
+        fi
+      done
+    fi
+  fi
   echo "[installed] $dst"
 }
 
@@ -218,12 +237,24 @@ if command -v python3 >/dev/null 2>&1 && [[ -f "$cursor_sheet" && -f "$cursor_bu
 fi
 
 if command -v python3 >/dev/null 2>&1 && [[ -f "$CONFIG_DIR/ronan-shell/scripts/ronan_theme.py" ]]; then
-  echo "[theme] Applying default theme: moonlit-pack"
   python3 - "$CONFIG_DIR/ronan-shell/scripts" <<'PY' || true
-import sys
+import json, os, sys
 sys.path.insert(0, sys.argv[1])
 import ronan_theme
-ronan_theme.apply_theme("moonlit-pack", notify=False)
+cfg_path = os.path.expanduser("~/.config/ronan-shell/shell-settings.json")
+current = ""
+try:
+    with open(cfg_path, "r", encoding="utf-8") as fh:
+        current = (json.load(fh).get("appearance") or {}).get("theme", "")
+except (OSError, ValueError):
+    pass
+themes = {t["id"] for t in ronan_theme.list_themes()}
+if current in themes:
+    print(f"[theme] Keeping existing theme: {current}")
+else:
+    target = ronan_theme.DEFAULT_THEME_ID
+    print(f"[theme] Applying default theme: {target}")
+    ronan_theme.apply_theme(target, notify=False)
 PY
 fi
 

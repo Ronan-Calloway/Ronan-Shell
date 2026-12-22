@@ -109,13 +109,13 @@ PY_CARD = 26
 PW_CARD = 492
 
 _FALLBACK_THEME = {
-    "id": "skybound-duo",
-    "name": "Skybound Duo",
-    "bg_deep": "#080d18",
-    "bg_surface": "#0d1524",
-    "bg_card": "#121d30",
-    "accent": "#f2c85c",
-    "secondary": "#d6c08a",
+    "id": "rayin-rpg",
+    "name": "Rayin RPG",
+    "bg_deep": "#181826",
+    "bg_surface": "#212238",
+    "bg_card": "#292a44",
+    "accent": "#f5bf56",
+    "secondary": "#b68064",
 }
 
 

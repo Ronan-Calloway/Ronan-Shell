@@ -347,7 +347,7 @@ def _refresh_widget_theme_cache():
         wstyle = "default"
     _CACHED_SKY_GLASS = wstyle == "cloud-glass"
     _CACHED_CYBER = t.get("ui_style") == "cyber-hud" and not _CACHED_SKY_GLASS
-    _CACHED_RPG = t.get("ui_style") == "rpg" and not _CACHED_SKY_GLASS
+    _CACHED_RPG = t.get("ui_style", "rpg") != "cyber-hud" and not _CACHED_SKY_GLASS
     pal = dict(t)
     if t.get("id") == "skybound-duo" and isinstance(t.get("widget_palette"), dict):
         pal.update(t["widget_palette"])

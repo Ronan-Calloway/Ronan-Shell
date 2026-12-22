@@ -16,7 +16,10 @@ THEMES_DIR = os.path.join(ronan_common.CONFIG_DIR, "themes")
 SETTINGS_FILE = os.path.join(ronan_common.CONFIG_DIR, "shell-settings.json")
 ACTIVE_THEME_CACHE = os.path.join(ronan_common.CACHE_DIR, "active-theme.json")
 
+DEFAULT_THEME_ID = "rayin-rpg"
+
 THEME_ORDER = [
+    "rayin-rpg",
     "moonlit-pack",
     "rune-dragon",
     "gruvbox-bar",
@@ -25,7 +28,6 @@ THEME_ORDER = [
     "sunlit-glade",
     "amber-studio",
     "skybound-duo",
-    "rayin-rpg",
     "catppuccin-mocha",
 ]
 
@@ -33,7 +35,7 @@ BUILTIN_THEMES = {
     "moonlit-pack": {
         "id": "moonlit-pack",
         "name": "Moonlit Pack",
-        "ui_style": "cyber-hud",
+        "ui_style": "rpg",
         "description": "Lunar Tactical Cyber-HUD · cobalt & moonlight glow (4K)",
         "wallpaper": os.path.expanduser("~/Pictures/moonlit-pack-4k.png"),
         "bg_deep": "#090e1a",
@@ -98,7 +100,7 @@ BUILTIN_THEMES = {
     "rune-dragon": {
         "id": "rune-dragon",
         "name": "Rune Dragon",
-        "ui_style": "cyber-hud",
+        "ui_style": "rpg",
         "description": "Eclipse Tactical Cyber-HUD · obsidian slate & flame rune",
         "wallpaper": os.path.expanduser("~/Pictures/Wallpapers/08-rune-dragon.png"),
         "bg_deep": "#0a0f18",
@@ -547,7 +549,7 @@ BUILTIN_THEMES = {
     "skybound-duo": {
         "id": "skybound-duo",
         "name": "Skybound Duo",
-        "ui_style": "cyber-hud",
+        "ui_style": "rpg",
         "description": "Cerulean sky wings, canyon flame & crimson cloak",
         "wallpaper": os.path.expanduser("~/Pictures/Wallpapers/07-skybound-duo-8K.png"),
         "bg_deep": "#111520",
@@ -707,6 +709,9 @@ def _merge_theme(base, override):
 
 def _load_all_themes_map():
     themes = {k: copy.deepcopy(v) for k, v in BUILTIN_THEMES.items()}
+    for _theme in themes.values():
+        if not _theme.get("ui_style"):
+            _theme["ui_style"] = "rpg"
     if os.path.isdir(THEMES_DIR):
         for path in sorted(glob.glob(os.path.join(THEMES_DIR, "*.json"))):
             try:
@@ -720,6 +725,8 @@ def _load_all_themes_map():
                 base = themes.get(tid, BUILTIN_THEMES["gruvbox-bar"])
                 merged = _merge_theme(base, raw)
                 merged["id"] = tid
+                if not merged.get("ui_style"):
+                    merged["ui_style"] = "rpg"
                 if not merged.get("name"):
                     merged["name"] = tid.replace("-", " ").title()
                 themes[tid] = merged
@@ -744,9 +751,11 @@ def list_themes():
 
 def get_active_theme_id():
     app = _read_settings_raw().get("appearance", {})
-    tid = app.get("theme", "gruvbox-bar")
+    tid = app.get("theme", DEFAULT_THEME_ID)
     themes_map = _load_all_themes_map()
-    return tid if tid in themes_map else "gruvbox-bar"
+    if tid in themes_map:
+        return tid
+    return DEFAULT_THEME_ID if DEFAULT_THEME_ID in themes_map else "gruvbox-bar"
 
 
 def _load_active_theme_cached():
@@ -767,7 +776,7 @@ def _load_active_theme_cached():
         return cached_theme
 
     app = _read_settings_raw().get("appearance", {})
-    target_id = app.get("theme", "gruvbox-bar")
+    target_id = app.get("theme", DEFAULT_THEME_ID)
     theme = None
     if a_mtime is not None:
         try:
@@ -785,7 +794,9 @@ def _load_active_theme_cached():
             pass
     if theme is None:
         themes_map = _load_all_themes_map()
-        theme = copy.deepcopy(themes_map.get(target_id, themes_map["gruvbox-bar"]))
+        theme = copy.deepcopy(
+            themes_map.get(target_id, themes_map.get(DEFAULT_THEME_ID, themes_map["gruvbox-bar"]))
+        )
     custom_accent = app.get("accent", "")
     if isinstance(custom_accent, str) and _HEX_RE.match(custom_accent):
         theme = dict(theme)
@@ -806,7 +817,9 @@ def get_theme(theme_id=None):
         return dict(_load_active_theme_cached())
 
     themes_map = _load_all_themes_map()
-    return copy.deepcopy(themes_map.get(theme_id, themes_map["gruvbox-bar"]))
+    return copy.deepcopy(
+        themes_map.get(theme_id, themes_map.get(DEFAULT_THEME_ID, themes_map["gruvbox-bar"]))
+    )
 
 
 def get_accent_presets(theme_id=None):
@@ -898,10 +911,10 @@ def apply_css_theme(css, theme=None):
     out = _CSS_TOKEN_RE.sub(_replace, text)
     if t.get("ui_style") == "cyber-hud":
         out = out + "\n" + _render_cyber_hud_gtk_css(t)
-    elif t.get("ui_style") == "rpg":
+    else:
         out = out + "\n" + _render_rpg_hud_gtk_css(t)
         out = out + "\n" + _render_rpg_launcher_search_css(t)
-    if t.get("bar_style") == "golden-glass" and t.get("ui_style") == "rpg":
+    if t.get("bar_style") == "golden-glass" and t.get("ui_style") != "cyber-hud":
         out = out + "\n" + _render_golden_glass_popup_css(t)
     if t.get("id") == "skybound-duo" and t.get("widget_palette"):
         out = out + "\n" + _render_skybound_widget_palette_css(t)

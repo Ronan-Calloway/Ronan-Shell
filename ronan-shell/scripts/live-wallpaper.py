@@ -396,7 +396,7 @@ class LiveWallpaperWindow:
         theme = ronan_theme.get_theme()
         cfg = shell_config.load_settings()
         live_pref = bool(cfg.get("appearance", {}).get("live_wallpaper", True))
-        self._theme_enabled = (theme.get("id") == "moonlit-pack") and live_pref
+        self._theme_enabled = (theme.get("id") != "moonlit-pack") and live_pref
         self._evaluate_pause_state()
 
     def status_dict(self):

@@ -1,18 +1,19 @@
 {
   "appearance": {
-    "theme": "skybound-duo",
+    "theme": "rayin-rpg",
     "theme_sync_wallpaper": true,
     "live_wallpaper": false,
-    "accent": "#4ca6ff",
-    "accent_name": "Skywing",
-    "bar_opacity": 0.78,
+    "accent": "#f5bf56",
+    "accent_name": "Amber Gold",
+    "bar_opacity": 0.77,
     "dock_opacity": 0.76,
-    "widget_opacity": 0.44
+    "widget_opacity": 0.44,
+    "plasmalogin_ronan_profile": "beast"
   },
   "bar": {
     "enabled": true,
     "position": "top",
-    "size": 30,
+    "size": 34,
     "show_db_apps": true,
     "show_nix_apps": true,
     "show_bsd_apps": true,
@@ -32,6 +33,7 @@
   },
   "widgets": {
     "enabled": true,
+    "style": "default",
     "show_clock": true,
     "show_calendar": true,
     "show_storage": true,
@@ -41,7 +43,22 @@
     "show_visualizer": true,
     "show_lyrics": true,
     "show_processes": true,
-    "show_actions": true
+    "show_actions": true,
+    "show_weather": true,
+    "show_notes": true,
+    "show_todo": true,
+    "show_holiday": true,
+    "layout": "full",
+    "actions": [
+      "terminal",
+      "screenshot",
+      "handheld",
+      "dnd",
+      "lock",
+      "suspend"
+    ],
+    "notes": "",
+    "todos": []
   },
   "tdp": {
     "enabled": true,
@@ -56,5 +73,10 @@
     "lock_timeout": 300,
     "dpms_timeout": 600,
     "lock_before_sleep": true
+  },
+  "avatar": {
+    "source_path": "/home/ronancalloway/Documents/rayin-beast-avatar.png",
+    "format": "square",
+    "anchor": "center"
   }
 }
