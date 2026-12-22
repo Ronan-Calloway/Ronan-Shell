@@ -216,9 +216,9 @@ window#waybar {
 #bluetooth.disabled { opacity: 0.55; }
 
 #custom-profile {
-  min-width: 18px;
-  min-height: 18px;
-  margin: 3px 1px 3px 3px;
+  min-width: 24px;
+  min-height: 24px;
+  margin: 0 2px 0 3px;
   padding: 0;
   border-radius: 99px;
   border: none;
@@ -226,7 +226,7 @@ window#waybar {
   background-image: url("/home/ronancalloway/.cache/ronan-shell/avatar-circle.png");
   background-position: center;
   background-repeat: no-repeat;
-  background-size: 18px 18px;
+  background-size: 24px 24px;
 }
 
 #custom-quick-settings {
