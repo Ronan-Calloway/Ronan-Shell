@@ -46,44 +46,50 @@ CSS = b"""
 window#ronan-wifi-popup {
   background-color: transparent;
 }
-.wifi-popup {
-  background-color: rgba(32, 35, 36, 0.92);
-  color: #ebdbb2;
-  border: 1px solid rgba(254, 128, 25, 0.34);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
-  border-radius: 24px;
-  padding: 16px 18px 18px 18px;
+window#ronan-wifi-popup .wifi-popup {
+  background-color: rgba(22, 18, 14, 0.96);
+  background-image: linear-gradient(180deg, rgba(245, 191, 86, 0.07) 0%, transparent 18%, rgba(0, 0, 0, 0.18) 100%);
+  color: #f3efe2;
+  border: 1.5px solid rgba(182, 128, 100, 0.46);
+  border-top: 2px solid rgba(245, 191, 86, 0.68);
+  border-left: 3px solid rgba(182, 128, 100, 0.42);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(243, 239, 226, 0.08);
+  border-radius: 10px;
+  padding: 14px 16px 16px 16px;
 }
 .wifi-title {
-  color: #ebdbb2;
-  font-family: "JetBrainsMono Nerd Font", sans-serif;
-  font-size: 14px;
-  font-weight: bold;
+  color: #f5bf56;
+  font-family: "Cinzel", "JetBrainsMono Nerd Font", serif;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.72);
 }
 .wifi-subtitle {
-  color: #bdae93;
-  font-size: 11px;
+  color: #c7b58a;
+  font-size: 10.5px;
 }
 .wifi-section {
-  color: #fabd2f;
-  font-family: "JetBrainsMono Nerd Font", sans-serif;
-  font-size: 10.5px;
-  font-weight: bold;
-  letter-spacing: 0.8px;
+  color: #d7b56d;
+  font-family: "Cinzel", "JetBrainsMono Nerd Font", serif;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.7px;
 }
 .wifi-count-badge {
-  background-color: rgba(254, 128, 25, 0.22);
-  color: #fe8019;
-  border-radius: 99px;
+  background-color: rgba(245, 191, 86, 0.12);
+  color: #f5bf56;
+  border: 1px solid rgba(245, 191, 86, 0.28);
+  border-radius: 5px;
   padding: 1px 7px;
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: bold;
 }
 .circle-btn {
-  color: #ebdbb2;
-  background-color: rgba(60, 56, 54, 0.82);
-  border: 1px solid rgba(235, 219, 178, 0.14);
-  border-radius: 99px;
+  color: #d7c8a5;
+  background-image: linear-gradient(180deg, rgba(78, 61, 43, 0.92), rgba(43, 35, 27, 0.92));
+  border: 1px solid rgba(182, 128, 100, 0.42);
+  border-radius: 7px;
   min-width: 30px;
   min-height: 30px;
   padding: 0;
@@ -92,41 +98,43 @@ window#ronan-wifi-popup {
   transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
 }
 .circle-btn:hover {
-  background-color: rgba(254, 128, 25, 0.28);
-  border-color: #fe8019;
-  color: #fabd2f;
+  background-image: linear-gradient(180deg, rgba(245, 191, 86, 0.20), rgba(78, 61, 43, 0.92));
+  border-color: rgba(245, 191, 86, 0.72);
+  color: #f5bf56;
 }
 .circle-btn:disabled {
   opacity: 0.45;
 }
 switch.wifi-switch {
-  background-color: rgba(60, 56, 54, 0.90);
-  border: 1px solid rgba(235, 219, 178, 0.16);
-  border-radius: 99px;
+  background-image: linear-gradient(180deg, rgba(49, 40, 31, 0.96), rgba(32, 27, 22, 0.96));
+  border: 1px solid rgba(182, 128, 100, 0.42);
+  border-radius: 6px;
   min-width: 44px;
   min-height: 24px;
 }
 switch.wifi-switch:checked {
-  background-color: #fe8019;
-  border-color: #fe8019;
+  background-image: linear-gradient(180deg, rgba(245, 191, 86, 0.76), rgba(182, 128, 100, 0.82));
+  border-color: #f5bf56;
 }
 switch.wifi-switch slider {
-  background-color: #ebdbb2;
-  border-radius: 99px;
+  background-image: linear-gradient(180deg, #d7c8a5, #9d8660);
+  border: 1px solid rgba(243, 239, 226, 0.38);
+  border-radius: 5px;
   min-width: 18px;
   min-height: 18px;
   margin: 2px;
 }
 switch.wifi-switch:checked slider {
-  background-color: #282828;
+  background-image: linear-gradient(180deg, #fff1c2, #d7b56d);
 }
 .status-banner {
-  background-color: rgba(60, 56, 54, 0.85);
-  border: 1px solid rgba(131, 165, 152, 0.35);
-  border-radius: 12px;
-  padding: 6px 10px;
-  color: #83a598;
-  font-size: 11px;
+  background-color: rgba(49, 40, 31, 0.88);
+  border: 1px solid rgba(182, 128, 100, 0.38);
+  border-left: 2px solid rgba(215, 181, 109, 0.64);
+  border-radius: 7px;
+  padding: 6px 9px;
+  color: #c7b58a;
+  font-size: 10.5px;
   font-weight: 600;
 }
 .status-banner.status-ok {
@@ -138,22 +146,24 @@ switch.wifi-switch:checked slider {
   color: #fb4934;
 }
 .hero-card {
-  background-color: rgba(60, 56, 54, 0.72);
-  border: 1px solid rgba(254, 128, 25, 0.32);
-  border-radius: 18px;
-  padding: 12px 13px;
+  background-image: linear-gradient(135deg, rgba(245, 191, 86, 0.08), rgba(43, 35, 27, 0.82) 52%, rgba(22, 18, 14, 0.88));
+  border: 1px solid rgba(182, 128, 100, 0.48);
+  border-top: 2px solid rgba(245, 191, 86, 0.52);
+  border-radius: 8px;
+  padding: 11px 12px;
 }
 .hero-card.warn {
-  border-color: rgba(250, 189, 47, 0.55);
+  border-top-color: rgba(250, 189, 47, 0.72);
+  border-color: rgba(250, 189, 47, 0.48);
 }
 .hero-ssid {
-  color: #ebdbb2;
-  font-family: "JetBrainsMono Nerd Font", sans-serif;
-  font-size: 13.5px;
-  font-weight: bold;
+  color: #f3efe2;
+  font-family: "Cinzel", "JetBrainsMono Nerd Font", serif;
+  font-size: 12.5px;
+  font-weight: 700;
 }
 .hero-icon {
-  color: #fe8019;
+  color: #f5bf56;
   font-family: "JetBrainsMono Nerd Font", sans-serif;
   font-size: 18px;
 }
@@ -161,12 +171,12 @@ switch.wifi-switch:checked slider {
   color: #fabd2f;
 }
 .connected-pill {
-  background-color: rgba(184, 187, 38, 0.18);
-  color: #b8bb26;
-  border: 1px solid rgba(184, 187, 38, 0.32);
-  border-radius: 99px;
-  padding: 1px 7px;
-  font-size: 9.5px;
+  background-color: rgba(184, 187, 38, 0.12);
+  color: #d3d66a;
+  border: 1px solid rgba(184, 187, 38, 0.36);
+  border-radius: 5px;
+  padding: 2px 7px;
+  font-size: 9px;
   font-weight: bold;
 }
 .connected-pill.warn {
@@ -193,25 +203,25 @@ switch.wifi-switch:checked slider {
   font-weight: bold;
 }
 .action-pill {
-  color: #ebdbb2;
-  background-color: rgba(40, 40, 40, 0.72);
-  border: 1px solid rgba(235, 219, 178, 0.12);
-  border-radius: 99px;
-  padding: 4px 10px;
+  color: #d7c8a5;
+  background-image: linear-gradient(180deg, rgba(78, 61, 43, 0.88), rgba(43, 35, 27, 0.88));
+  border: 1px solid rgba(182, 128, 100, 0.38);
+  border-radius: 7px;
+  padding: 4px 9px;
   font-family: "JetBrainsMono Nerd Font", sans-serif;
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 600;
   transition: background-color 120ms ease, border-color 120ms ease;
 }
 .action-pill:hover {
-  background-color: rgba(254, 128, 25, 0.22);
-  border-color: rgba(254, 128, 25, 0.45);
-  color: #fabd2f;
+  background-image: linear-gradient(180deg, rgba(245, 191, 86, 0.18), rgba(78, 61, 43, 0.88));
+  border-color: rgba(245, 191, 86, 0.58);
+  color: #f5bf56;
 }
 .action-pill:checked {
-  background-color: #fe8019;
-  color: #282828;
-  border-color: #fe8019;
+  background-image: linear-gradient(180deg, rgba(245, 191, 86, 0.34), rgba(182, 128, 100, 0.18));
+  color: #fff1c2;
+  border-color: #f5bf56;
 }
 .action-pill.danger:hover {
   background-color: rgba(251, 73, 52, 0.22);
@@ -219,20 +229,20 @@ switch.wifi-switch:checked slider {
   color: #fb4934;
 }
 .info-grid {
-  background-color: rgba(40, 40, 40, 0.56);
-  border: 1px solid rgba(235, 219, 178, 0.08);
-  border-radius: 12px;
-  padding: 8px 10px;
+  background-color: rgba(32, 27, 22, 0.72);
+  border: 1px solid rgba(182, 128, 100, 0.22);
+  border-radius: 7px;
+  padding: 7px 9px;
 }
 .info-key {
-  color: #a89984;
-  font-size: 10px;
+  color: #a99570;
+  font-size: 9.5px;
   font-weight: 600;
 }
 .info-val {
-  color: #ebdbb2;
+  color: #f3efe2;
   font-family: "JetBrainsMono Nerd Font", sans-serif;
-  font-size: 10.5px;
+  font-size: 10px;
 }
 .qr-drawer {
   background-color: rgba(40, 40, 40, 0.70);
@@ -258,50 +268,53 @@ switch.wifi-switch:checked slider {
   font-weight: 600;
 }
 .net-row {
-  background-color: rgba(60, 56, 54, 0.54);
-  border: 1px solid rgba(235, 219, 178, 0.09);
-  border-radius: 14px;
-  padding: 8px 10px;
+  background-image: linear-gradient(180deg, rgba(49, 40, 31, 0.88), rgba(32, 27, 22, 0.88));
+  border: 1px solid rgba(182, 128, 100, 0.24);
+  border-left: 2px solid rgba(182, 128, 100, 0.30);
+  border-radius: 7px;
+  padding: 7px 9px;
   transition: background-color 120ms ease, border-color 120ms ease;
 }
 .net-row:hover {
-  background-color: rgba(80, 73, 69, 0.68);
-  border-color: rgba(254, 128, 25, 0.24);
+  background-image: linear-gradient(180deg, rgba(78, 61, 43, 0.92), rgba(43, 35, 27, 0.92));
+  border-color: rgba(245, 191, 86, 0.48);
+  border-left-color: #f5bf56;
 }
 .net-ssid {
-  color: #ebdbb2;
-  font-family: "JetBrainsMono Nerd Font", sans-serif;
-  font-size: 12px;
-  font-weight: bold;
+  color: #f3efe2;
+  font-family: "Cinzel", "JetBrainsMono Nerd Font", serif;
+  font-size: 11.5px;
+  font-weight: 700;
 }
 .net-meta {
-  color: #bdae93;
-  font-size: 10px;
+  color: #c7b58a;
+  font-size: 9.5px;
 }
 .net-sig-icon {
-  color: #83a598;
+  color: #d7b56d;
   font-family: "JetBrainsMono Nerd Font", sans-serif;
   font-size: 15px;
 }
 .net-connect-btn {
-  background-color: rgba(254, 128, 25, 0.20);
-  color: #fe8019;
-  border: 1px solid rgba(254, 128, 25, 0.32);
-  border-radius: 99px;
-  padding: 3px 10px;
+  background-image: linear-gradient(180deg, rgba(245, 191, 86, 0.18), rgba(182, 128, 100, 0.10));
+  color: #f5bf56;
+  border: 1px solid rgba(245, 191, 86, 0.42);
+  border-radius: 6px;
+  padding: 3px 9px;
   font-family: "JetBrainsMono Nerd Font", sans-serif;
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: bold;
 }
 .net-connect-btn:hover {
-  background-color: #fe8019;
-  color: #282828;
+  background-image: linear-gradient(180deg, #f5bf56, #b68064);
+  color: #17100a;
+  border-color: #f5bf56;
 }
 .mini-icon-btn {
-  color: #bdae93;
-  background-color: rgba(40, 40, 40, 0.55);
-  border: 1px solid rgba(235, 219, 178, 0.10);
-  border-radius: 99px;
+  color: #c7b58a;
+  background-image: linear-gradient(180deg, rgba(78, 61, 43, 0.88), rgba(43, 35, 27, 0.88));
+  border: 1px solid rgba(182, 128, 100, 0.34);
+  border-radius: 6px;
   min-width: 26px;
   min-height: 26px;
   padding: 0;
@@ -310,9 +323,9 @@ switch.wifi-switch:checked slider {
 }
 .mini-icon-btn:hover,
 .mini-icon-btn:checked {
-  background-color: rgba(254, 128, 25, 0.24);
-  border-color: rgba(254, 128, 25, 0.45);
-  color: #fe8019;
+  background-image: linear-gradient(180deg, rgba(245, 191, 86, 0.22), rgba(78, 61, 43, 0.88));
+  border-color: rgba(245, 191, 86, 0.58);
+  color: #f5bf56;
 }
 entry.wifi-entry {
   background-color: rgba(32, 35, 36, 0.90);
@@ -326,9 +339,58 @@ entry.wifi-entry:focus {
   border-color: #fe8019;
 }
 scrollbar slider {
-  background-color: rgba(189, 174, 147, 0.28);
-  border-radius: 99px;
+  background-color: rgba(182, 128, 100, 0.48);
+  border: 1px solid rgba(245, 191, 86, 0.18);
+  border-radius: 3px;
   min-width: 5px;
+}
+
+/* Final RPG specificity layer: these rules deliberately beat generic theme button styles. */
+window#ronan-wifi-popup .net-row {
+  background-color: rgba(49, 40, 31, 0.94);
+  border: 1px solid rgba(182, 128, 100, 0.34);
+  border-left: 2px solid rgba(215, 181, 109, 0.48);
+  border-radius: 7px;
+}
+window#ronan-wifi-popup .net-row:hover {
+  background-color: rgba(78, 61, 43, 0.96);
+  border-color: rgba(245, 191, 86, 0.58);
+}
+window#ronan-wifi-popup .net-connect-btn {
+  background-color: rgba(245, 191, 86, 0.14);
+  background-image: none;
+  color: #f5bf56;
+  border: 1px solid rgba(245, 191, 86, 0.58);
+  border-radius: 6px;
+}
+window#ronan-wifi-popup .net-connect-btn:hover {
+  background-color: #f5bf56;
+  background-image: none;
+  color: #17100a;
+  border-color: #f5bf56;
+}
+window#ronan-wifi-popup .action-pill,
+window#ronan-wifi-popup .circle-btn,
+window#ronan-wifi-popup .mini-icon-btn {
+  background-color: rgba(49, 40, 31, 0.96);
+  background-image: none;
+  color: #d7c8a5;
+  border: 1px solid rgba(182, 128, 100, 0.46);
+  border-radius: 6px;
+}
+window#ronan-wifi-popup .action-pill:hover,
+window#ronan-wifi-popup .circle-btn:hover,
+window#ronan-wifi-popup .mini-icon-btn:hover,
+window#ronan-wifi-popup .mini-icon-btn:checked {
+  background-color: rgba(245, 191, 86, 0.18);
+  background-image: none;
+  color: #f5bf56;
+  border-color: rgba(245, 191, 86, 0.68);
+}
+window#ronan-wifi-popup .action-pill:checked {
+  background-color: rgba(245, 191, 86, 0.28);
+  color: #fff1c2;
+  border-color: #f5bf56;
 }
 """
 
