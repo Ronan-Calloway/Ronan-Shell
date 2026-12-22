@@ -14,7 +14,7 @@ fi
 
 mkdir -p "$runtime"
 : > "$runtime/pids"
-for logf in waybar.log swaybg.log ronan-daemon.log ronan-shell-rs.log ronan-popups.log ronan-dock.log ronan-notify.log osd.log desktop-widgets.log right-edge-drawer.log fly-pie.log swayidle.log plugins.log init.log; do
+for logf in waybar.log swaybg.log ronan-daemon.log ronan-shell-rs.log ronan-popups.log ronan-dock.log ronan-notify.log osd.log desktop-widgets.log right-edge-drawer.log fly-pie.log swayidle.log plugins.log init.log qs-dashboard.log; do
     : > "$runtime/$logf"
 done
 
@@ -95,6 +95,19 @@ else
     start ronan-daemon /usr/bin/python3 "$scripts/ronan-daemon.py"
     start ronan-popups /usr/bin/python3 "$scripts/ronan-popups.py"
     /usr/bin/python3 "$scripts/plugin_manager.py" --start-enabled >>"$runtime/plugins.log" 2>&1 || true
+fi
+
+# Quickshell dashboard (Caelestia layout, Rayin RPG Golden Glass theme).
+# Override: write "gtk" to ~/.config/ronan-shell/dashboard-backend to fall back to GTK.
+dashboard_backend="${RONAN_DASHBOARD_BACKEND:-quickshell}"
+if [ -f "$HOME/.config/ronan-shell/dashboard-backend" ]; then
+    dashboard_backend=$(tr -d '[:space:]' < "$HOME/.config/ronan-shell/dashboard-backend" 2>/dev/null || printf 'quickshell')
+fi
+if [ "$dashboard_backend" = "quickshell" ]; then
+    qs_dashboard="$HOME/.config/ronan-shell/quickshell/dashboard"
+    if [ -f "$qs_dashboard/shell.qml" ] && [ -x /usr/bin/qs ]; then
+        start qs-dashboard /usr/bin/qs -p "$qs_dashboard"
+    fi
 fi
 
 # Resident Fly-Pie daemon: pays GTK/Gdk startup once at login; Alt+Space toggles via SIGUSR1.
