@@ -26,7 +26,7 @@ What `./install.sh` sets up:
 - Installs the Satty region screenshot helper to `~/.local/bin/screenshot-region-satty` plus its desktop entry.
 - Builds the animated `Rune-Dragon-Pixel` XCursor theme from the bundled sprite sheet (needs Python `numpy` + `Pillow`).
 - Masks `mako.service` at the user level (Python backend) so the built-in `ronan-notify` daemon can own `org.freedesktop.Notifications`; the experimental Rust backend leaves Mako available.
-- Applies the default `moonlit-pack` theme and enables `ronan-shell.service`.
+- Applies the default `rayin-rpg` theme (keeps your existing theme on reinstall) and enables `ronan-shell.service`.
 
 Start or restart the shell service after installing:
 ```bash

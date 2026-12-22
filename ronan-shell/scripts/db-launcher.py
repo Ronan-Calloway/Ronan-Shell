@@ -55,101 +55,117 @@ window#ronan-db-launcher scrolledwindow {
   box-shadow: none;
 }
 .launcher-panel {
-  background-color: rgba(18, 22, 30, 0.90);
-  color: #ebdbb2;
-  border: 1px solid rgba(142, 192, 124, 0.34);
-  border-radius: 14px;
-  padding: 10px;
+  background-color: rgba(20, 24, 36, 0.92);
+  color: #d4af37;
+  border: 2px solid rgba(212, 175, 55, 0.3);
+  border-radius: 12px;
+  padding: 12px;
+  box-shadow: 0 0 20px rgba(212, 175, 55, 0.15), inset 0 0 10px rgba(0, 0, 0, 0.5);
 }
 .launcher-col {
   background-color: transparent;
-  border-right: 1px solid rgba(235, 219, 178, 0.14);
-  padding-right: 6px;
+  border-right: 1px solid rgba(212, 175, 55, 0.2);
+  padding-right: 8px;
 }
 .launcher-heading {
-  color: #8ec07c;
+  color: #f5d76e;
   font-family: "JetBrainsMono Nerd Font", sans-serif;
   font-size: 12px;
   font-weight: bold;
-  padding: 6px 8px;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+  padding: 8px;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8), 0 0 8px rgba(212, 175, 55, 0.2);
+  letter-spacing: 0.5px;
 }
 .launcher-row {
-  color: #ebdbb2;
+  color: #d4af37;
   background: transparent;
-  border: 0;
+  border: 1px solid transparent;
   box-shadow: none;
-  border-radius: 8px;
-  padding: 6px 8px;
+  border-radius: 6px;
+  padding: 8px 10px;
   font-family: "JetBrainsMono Nerd Font", sans-serif;
   font-size: 12.5px;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+  transition: all 0.2s ease;
 }
 .launcher-row:hover,
 .launcher-row:focus,
 .launcher-row.selected {
-  background-color: rgba(142, 192, 124, 0.20);
-  color: #8ec07c;
+  background-color: rgba(212, 175, 55, 0.15);
+  color: #f5d76e;
+  border: 1px solid rgba(212, 175, 55, 0.3);
+  box-shadow: 0 0 8px rgba(212, 175, 55, 0.15);
 }
 .launcher-arrow {
-  color: #bdae93;
+  color: #c99f4a;
   font-weight: bold;
 }
 .launcher-search {
-  background-color: rgba(24, 30, 42, 0.86);
-  color: #ebdbb2;
-  border: 1px solid rgba(142, 192, 124, 0.30);
-  border-radius: 10px;
-  padding: 6px 12px;
+  background-color: rgba(32, 38, 56, 0.85);
+  color: #d4af37;
+  border: 1.5px solid rgba(212, 175, 55, 0.3);
+  border-radius: 8px;
+  padding: 8px 14px;
   font-family: "JetBrainsMono Nerd Font", sans-serif;
   font-size: 12.5px;
-  caret-color: #8ec07c;
+  caret-color: #f5d76e;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.6);
 }
 .launcher-search:focus {
-  border-color: #8ec07c;
-  background-color: rgba(24, 30, 42, 0.96);
+  border-color: #f5d76e;
+  background-color: rgba(32, 38, 56, 0.95);
+  box-shadow: 0 0 10px rgba(212, 175, 55, 0.2), inset 0 2px 4px rgba(0, 0, 0, 0.6);
 }
 .act-btn {
-  color: #ebdbb2;
-  background-color: rgba(24, 30, 42, 0.82);
-  border: 1px solid rgba(142, 192, 124, 0.25);
-  border-radius: 8px;
-  padding: 5px 9px;
+  color: #d4af37;
+  background-color: rgba(212, 175, 55, 0.12);
+  border: 1px solid rgba(212, 175, 55, 0.3);
+  border-radius: 6px;
+  padding: 6px 10px;
   font-family: "JetBrainsMono Nerd Font", sans-serif;
   font-size: 12px;
   font-weight: 600;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+  transition: all 0.2s ease;
 }
 .act-btn:hover {
-  background-color: rgba(142, 192, 124, 0.20);
-  color: #8ec07c;
+  background-color: rgba(212, 175, 55, 0.22);
+  color: #f5d76e;
+  box-shadow: 0 0 8px rgba(212, 175, 55, 0.15);
 }
 .launcher-cat-tag {
-  color: #bdae93;
+  color: #c99f4a;
   font-size: 10.5px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
 }
 .db-icon {
   font-family: "JetBrainsMono Nerd Font", sans-serif;
   font-size: 15px;
 }
 .db-status-up {
-  color: #b8bb26;
+  color: #a3d977;
   font-size: 10px;
 }
 .db-status-down {
-  color: #665c54;
+  color: #6b5d4f;
   font-size: 10px;
 }
 .term-btn {
-  color: #b8bb26;
-  background-color: rgba(184, 187, 38, 0.12);
-  border-radius: 8px;
-  padding: 6px 8px;
+  color: #d4af37;
+  background-color: rgba(212, 175, 55, 0.12);
+  border: 1px solid rgba(212, 175, 55, 0.25);
+  border-radius: 6px;
+  padding: 6px 10px;
   font-family: "JetBrainsMono Nerd Font", sans-serif;
   font-size: 12px;
   font-weight: bold;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+  transition: all 0.2s ease;
 }
 .term-btn:hover {
-  background-color: rgba(184, 187, 38, 0.24);
+  background-color: rgba(212, 175, 55, 0.20);
+  color: #f5d76e;
+  box-shadow: 0 0 8px rgba(212, 175, 55, 0.15);
 }
 """
 
@@ -398,6 +414,8 @@ class DistroboxLauncher(Gtk.Window):
         )
         self._container_apps = dict(preloaded_container_apps) if preloaded_container_apps else {}
         self._scanning = set()
+        self._listing_distroboxes = False
+        self._last_distrobox_refresh_at = 0.0
         self._columns = []
         self._first_search_entry = None
 
@@ -517,10 +535,21 @@ class DistroboxLauncher(Gtk.Window):
             self._columns.pop()[1].destroy()
 
     def _refresh_distroboxes_async(self, force_containers=False):
+        now = time.monotonic()
+        if self._listing_distroboxes:
+            return False
+        if not force_containers and now - self._last_distrobox_refresh_at < 30:
+            return False
+        self._listing_distroboxes = True
+        self._last_distrobox_refresh_at = now
+
         def worker():
-            fresh = ronan_common.list_distroboxes()
-            save_cached_distroboxes(fresh)
-            GLib.idle_add(self._apply_fresh_distroboxes, fresh, True, force_containers)
+            try:
+                fresh = ronan_common.list_distroboxes()
+                save_cached_distroboxes(fresh)
+                GLib.idle_add(self._apply_fresh_distroboxes, fresh, True, force_containers)
+            finally:
+                self._listing_distroboxes = False
 
         threading.Thread(target=worker, daemon=True).start()
         return False
@@ -606,8 +635,9 @@ class DistroboxLauncher(Gtk.Window):
                 btn.set_tooltip_text(f"{db['image']} · {db['status']}")
                 row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
 
+                icon, color = ronan_common.distro_badge(db["name"], db.get("image", ""))
                 ico = Gtk.Label()
-                ico.set_markup(f"<span foreground='{db['color']}'>{db['icon']}</span>")
+                ico.set_markup(f"<span foreground='{color}'>{icon}</span>")
                 ico.get_style_context().add_class("db-icon")
                 row.pack_start(ico, False, False, 0)
 
@@ -682,7 +712,8 @@ class DistroboxLauncher(Gtk.Window):
     def _add_distrobox_column(self, db):
         cname = db["name"]
         subdirs, direct_apps = self._build_combined_tree_for_db(db)
-        node = {"name": f"{db['icon']}  {cname}", "subdirs": subdirs, "apps": direct_apps}
+        icon, _color = ronan_common.distro_badge(cname, db.get("image", ""))
+        node = {"name": f"{icon}  {cname}", "subdirs": subdirs, "apps": direct_apps}
         self._add_node_column(node, depth=1, key=f"db:{cname}", db=db)
 
     def _add_node_column(self, node, depth, key, db=None):

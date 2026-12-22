@@ -363,10 +363,28 @@ entry.rs-entry:focus {
   border-radius: 12px;
   padding: 18px;
 }
+scrollbar {
+  background-color: transparent;
+  min-width: 6px;
+  min-height: 6px;
+}
+scrollbar trough {
+  background-color: rgba(32, 27, 22, 0.92);
+  border: 1px solid rgba(182, 128, 100, 0.16);
+  border-radius: 3px;
+  min-width: 6px;
+  min-height: 6px;
+}
 scrollbar slider {
-  background-color: rgba(255, 255, 255, 0.16);
-  border-radius: 99px;
-  min-width: 5px;
+  background-color: rgba(182, 128, 100, 0.72);
+  border: 1px solid rgba(245, 191, 86, 0.38);
+  border-radius: 3px;
+  min-width: 4px;
+  min-height: 24px;
+}
+scrollbar slider:hover {
+  background-color: rgba(245, 191, 86, 0.72);
+  border-color: #f5bf56;
 }
 .rs-theme-card {
   background-color: #282828;
@@ -478,6 +496,211 @@ entry.rs-search-entry:focus {
 .rs-diag-row {
   padding: 9px 0;
 }
+
+/* Final RPG skin: Gilded Tome / Golden Glass control panel */
+window#ronan-settings .rs-shell {
+  background-color: rgba(22, 18, 14, 0.97);
+  background-image: linear-gradient(135deg, rgba(245, 191, 86, 0.07), transparent 28%, rgba(182, 128, 100, 0.04));
+  color: #f3efe2;
+  border: 1.5px solid rgba(182, 128, 100, 0.48);
+  border-top: 2px solid rgba(245, 191, 86, 0.68);
+  border-left: 3px solid rgba(182, 128, 100, 0.42);
+  border-radius: 10px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(243, 239, 226, 0.08);
+}
+window#ronan-settings .rs-sidebar {
+  background-color: rgba(32, 27, 22, 0.96);
+  background-image: linear-gradient(180deg, rgba(245, 191, 86, 0.055), transparent 18%, rgba(0, 0, 0, 0.12));
+  border-right: 1px solid rgba(182, 128, 100, 0.32);
+  border-radius: 9px 0 0 9px;
+  padding: 18px 10px 14px 10px;
+}
+window#ronan-settings .rs-brand-title,
+window#ronan-settings .rs-page-title,
+window#ronan-settings .rs-theme-name {
+  color: #f5bf56;
+  font-family: "Cinzel", "JetBrainsMono Nerd Font", serif;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.72);
+}
+window#ronan-settings .rs-brand-sub,
+window#ronan-settings .rs-page-sub,
+window#ronan-settings .rs-row-desc,
+window#ronan-settings .rs-theme-desc,
+window#ronan-settings .rs-theme-wp {
+  color: #c7b58a;
+}
+window#ronan-settings .rs-content-wrap {
+  background-color: transparent;
+  padding: 18px 22px 18px 22px;
+}
+window#ronan-settings .rs-nav-cat {
+  color: #a99570;
+  font-family: "Cinzel", "JetBrainsMono Nerd Font", serif;
+  letter-spacing: 0.5px;
+}
+window#ronan-settings .rs-nav-btn {
+  color: #d7c8a5;
+  background-color: transparent;
+  border: 1px solid transparent;
+  border-left: 2px solid transparent;
+  border-radius: 7px;
+  padding: 7px 9px;
+}
+window#ronan-settings .rs-nav-btn:hover {
+  background-color: rgba(78, 61, 43, 0.62);
+  border-color: rgba(182, 128, 100, 0.30);
+  color: #f3efe2;
+}
+window#ronan-settings .rs-nav-btn.active {
+  background-image: linear-gradient(90deg, rgba(245, 191, 86, 0.20), rgba(78, 61, 43, 0.64));
+  border: 1px solid rgba(245, 191, 86, 0.48);
+  border-left: 2px solid #f5bf56;
+  color: #fff1c2;
+}
+window#ronan-settings .rs-nav-ico,
+window#ronan-settings .rs-nav-btn.active .rs-nav-ico {
+  color: #d7b56d;
+}
+window#ronan-settings .rs-group-title {
+  color: #d7b56d;
+  font-family: "Cinzel", "JetBrainsMono Nerd Font", serif;
+  letter-spacing: 0.35px;
+}
+window#ronan-settings .rs-group-card,
+window#ronan-settings .rs-plugin-card,
+window#ronan-settings .rs-modal,
+window#ronan-settings .rs-theme-card,
+window#ronan-settings .rs-cursor-card {
+  background-image: linear-gradient(180deg, rgba(49, 40, 31, 0.92), rgba(32, 27, 22, 0.92));
+  border: 1px solid rgba(182, 128, 100, 0.32);
+  border-radius: 8px;
+}
+window#ronan-settings .rs-row,
+window#ronan-settings .rs-row-last {
+  border-bottom-color: rgba(182, 128, 100, 0.16);
+}
+window#ronan-settings .rs-row-title,
+window#ronan-settings .rs-theme-name {
+  color: #f3efe2;
+}
+window#ronan-settings .rs-btn,
+window#ronan-settings .rs-close-btn,
+window#ronan-settings .rs-seg-btn {
+  background-image: linear-gradient(180deg, rgba(78, 61, 43, 0.92), rgba(43, 35, 27, 0.92));
+  color: #d7c8a5;
+  border: 1px solid rgba(182, 128, 100, 0.42);
+  border-radius: 7px;
+}
+window#ronan-settings .rs-btn:hover,
+window#ronan-settings .rs-close-btn:hover,
+window#ronan-settings .rs-seg-btn:hover {
+  background-image: linear-gradient(180deg, rgba(245, 191, 86, 0.20), rgba(78, 61, 43, 0.92));
+  color: #f5bf56;
+  border-color: rgba(245, 191, 86, 0.64);
+}
+window#ronan-settings .rs-btn.primary,
+window#ronan-settings .rs-theme-card.active .rs-theme-badge {
+  background-image: linear-gradient(180deg, #f5bf56, #b68064);
+  color: #17100a;
+  border-color: #f5bf56;
+}
+window#ronan-settings .rs-seg-wrap {
+  background-color: rgba(32, 27, 22, 0.96);
+  border: 1px solid rgba(182, 128, 100, 0.34);
+  border-radius: 7px;
+}
+window#ronan-settings .rs-seg-btn.active {
+  background-image: linear-gradient(180deg, rgba(245, 191, 86, 0.30), rgba(182, 128, 100, 0.16));
+  color: #fff1c2;
+  border: 1px solid rgba(245, 191, 86, 0.48);
+}
+window#ronan-settings switch.rs-switch {
+  background-image: linear-gradient(180deg, rgba(49, 40, 31, 0.96), rgba(32, 27, 22, 0.96));
+  border: 1px solid rgba(182, 128, 100, 0.46);
+  border-radius: 6px;
+}
+window#ronan-settings switch.rs-switch:checked {
+  background-image: linear-gradient(180deg, rgba(245, 191, 86, 0.76), rgba(182, 128, 100, 0.82));
+  border-color: #f5bf56;
+}
+window#ronan-settings switch.rs-switch slider {
+  background-image: linear-gradient(180deg, #d7c8a5, #9d8660);
+  border: 1px solid rgba(243, 239, 226, 0.38);
+  border-radius: 5px;
+}
+window#ronan-settings entry.rs-entry,
+window#ronan-settings entry.rs-search-entry {
+  background-color: rgba(32, 27, 22, 0.92);
+  color: #f3efe2;
+  border: 1px solid rgba(182, 128, 100, 0.38);
+  border-radius: 7px;
+}
+window#ronan-settings entry.rs-entry:focus,
+window#ronan-settings entry.rs-search-entry:focus {
+  border-color: #f5bf56;
+}
+window#ronan-settings .rs-wp-card,
+window#ronan-settings .rs-theme-thumb {
+  background-image: linear-gradient(135deg, rgba(49, 40, 31, 0.94), rgba(32, 27, 22, 0.94));
+  border: 1px solid rgba(182, 128, 100, 0.28);
+  border-radius: 7px;
+}
+window#ronan-settings .rs-wp-card:hover,
+window#ronan-settings .rs-theme-card:hover,
+window#ronan-settings .rs-cursor-card:hover {
+  background-image: linear-gradient(180deg, rgba(78, 61, 43, 0.92), rgba(43, 35, 27, 0.92));
+  border-color: rgba(245, 191, 86, 0.58);
+}
+window#ronan-settings .rs-wp-card.active,
+window#ronan-settings .rs-theme-card.active,
+window#ronan-settings .rs-cursor-card.active {
+  background-image: linear-gradient(135deg, rgba(245, 191, 86, 0.16), rgba(78, 61, 43, 0.68));
+  border: 2px solid #f5bf56;
+}
+window#ronan-settings .rs-wp-name {
+  color: #c7b58a;
+}
+window#ronan-settings .rs-tag {
+  background-color: rgba(49, 40, 31, 0.94);
+  color: #c7b58a;
+  border: 1px solid rgba(182, 128, 100, 0.30);
+  border-radius: 5px;
+}
+window#ronan-settings .rs-status-toast {
+  background-color: rgba(49, 40, 31, 0.96);
+  color: #f3efe2;
+  border: 1px solid rgba(245, 191, 86, 0.42);
+  border-left: 2px solid #f5bf56;
+  border-radius: 7px;
+}
+window#ronan-settings .rs-dimmer {
+  background-color: rgba(12, 9, 7, 0.78);
+  border-radius: 10px;
+}
+window#ronan-settings scrollbar {
+  background-color: transparent;
+  min-width: 6px;
+  min-height: 6px;
+}
+window#ronan-settings scrollbar trough {
+  background-color: rgba(32, 27, 22, 0.92);
+  border: 1px solid rgba(182, 128, 100, 0.18);
+  border-radius: 3px;
+  min-width: 6px;
+  min-height: 6px;
+}
+window#ronan-settings scrollbar slider {
+  background-image: linear-gradient(180deg, rgba(245, 191, 86, 0.72), rgba(182, 128, 100, 0.88));
+  background-color: rgba(182, 128, 100, 0.88);
+  border: 1px solid rgba(245, 191, 86, 0.52);
+  border-radius: 3px;
+  min-width: 4px;
+  min-height: 24px;
+}
+window#ronan-settings scrollbar slider:hover {
+  background-image: linear-gradient(180deg, #f5bf56, #b68064);
+  border-color: #f5bf56;
+}
 """
 
 
@@ -523,10 +746,11 @@ def _make_thumb_pixbuf(path, w=178, h=104):
 
 
 class RonanSettingsApp(Gtk.Window):
-    def __init__(self, on_close, initial_tab="wallpaper", css_provider=None, backdrop=None):
+    def __init__(self, on_close, initial_tab="wallpaper", css_provider=None, backdrop=None, css_source=None):
         super().__init__(type=Gtk.WindowType.TOPLEVEL)
         self._on_close = on_close
         self._css_provider = css_provider
+        self._css_source = css_source
         self._backdrop = backdrop
         self._alive = True
         self._updating = False

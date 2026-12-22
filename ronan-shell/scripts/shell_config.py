@@ -46,11 +46,11 @@ ACCENT_PRESETS = [
 
 DEFAULT_SETTINGS = {
     "appearance": {
-        "theme": "gruvbox-bar",
+        "theme": "rayin-rpg",
         "theme_sync_wallpaper": True,
-        "live_wallpaper": True,
-        "accent": "#fe8019",
-        "accent_name": "Orange",
+        "live_wallpaper": False,
+        "accent": "#f5bf56",
+        "accent_name": "Amber Gold",
         "bar_opacity": 0.78,
         "dock_opacity": 0.76,
         "widget_opacity": 0.44,

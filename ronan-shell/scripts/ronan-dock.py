@@ -27,49 +27,60 @@ window#ronan-dock-strut {
   background-color: transparent;
 }
 .dock-container {
-  background-color: rgba(32, 35, 36, 0.72);
-  border: 1px solid rgba(254, 128, 25, 0.28);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
-  border-radius: 17px;
-  padding: 4px 9px;
+    background-color: rgba(9, 8, 7, 0.98);
+  background-image:
+        linear-gradient(180deg, rgba(250, 189, 47, 0.12), transparent 18%, transparent 82%, rgba(190, 133, 48, 0.12));
+  border: 2px solid rgba(250, 189, 47, 0.72);
+    border-left: 3px solid rgba(190, 133, 48, 0.90);
+    border-right: 3px solid rgba(190, 133, 48, 0.90);
+  border-radius: 6px;
+  box-shadow:
+    inset 0 0 0 1px rgba(235, 219, 178, 0.22),
+    inset 0 0 12px rgba(190, 133, 48, 0.12),
+    0 3px 12px rgba(20, 12, 8, 0.42);
+  padding: 2px 6px;
   transition: background-color 320ms ease, border-color 320ms ease;
 }
 .dock-sep {
-  background-color: rgba(235, 219, 178, 0.18);
+  background-color: rgba(250, 189, 47, 0.42);
   min-width: 1px;
   min-height: 1px;
   margin: 5px 3px;
 }
 .dock-item {
-  background: transparent;
-  border: 1px solid transparent;
+    background-color: rgba(14, 11, 8, 0.98);
+    background-image: linear-gradient(145deg, rgba(250, 189, 47, 0.08), rgba(9, 8, 7, 0.15) 58%, rgba(190, 133, 48, 0.08));
+  border: 1px solid rgba(250, 189, 47, 0.16);
   box-shadow: none;
-  border-radius: 11px;
-  padding: 3px 4px 2px 4px;
+  border-radius: 5px;
+  padding: 2px 3px 1px 3px;
   transition: background-color 140ms ease, border-color 140ms ease;
 }
 .dock-item:hover {
-  background-color: rgba(254, 128, 25, 0.20);
-  border-color: rgba(254, 128, 25, 0.28);
+    background-color: rgba(74, 49, 16, 0.98);
+  background-image: linear-gradient(145deg, rgba(250, 189, 47, 0.18), transparent 65%);
+  border: 1px solid rgba(250, 189, 47, 0.88);
+  box-shadow: inset 0 0 8px rgba(250, 189, 47, 0.18);
 }
 .dock-item.dragging {
-  background-color: rgba(254, 128, 25, 0.36);
-  border-color: #fe8019;
+    background-color: rgba(92, 60, 16, 0.98);
+  border-color: #fabd2f;
+  box-shadow: inset 0 0 10px rgba(250, 189, 47, 0.28);
 }
 .dock-dot {
-  min-width: 5px;
-  min-height: 4px;
-  border-radius: 99px;
+  min-width: 6px;
+  min-height: 3px;
+  border-radius: 1px;
   background-color: transparent;
   margin-top: 2px;
   transition: background-color 320ms ease, min-width 200ms ease;
 }
 .dock-dot.running {
-  background-color: #bdae93;
+  background-color: #d8a657;
 }
 .dock-dot.focused {
-  min-width: 16px;
-  background-color: #fe8019;
+  min-width: 18px;
+    background-color: #fabd2f;
 }
 .android-nav-pill {
   background-color: transparent;
@@ -78,9 +89,10 @@ window#ronan-dock-strut {
   margin: 0;
 }
 .android-nav-btn {
-  color: #ebdbb2;
-  background: transparent;
-  border: 0;
+    color: #f2dfb0;
+    background-color: rgba(14, 11, 8, 0.98);
+    background-image: none;
+    border: 1px solid rgba(250, 189, 47, 0.24);
   box-shadow: none;
   border-radius: 10px;
   min-width: 28px;
@@ -91,8 +103,8 @@ window#ronan-dock-strut {
   transition: background-color 140ms ease, color 140ms ease;
 }
 .android-nav-btn:hover {
-  background-color: rgba(254, 128, 25, 0.24);
-  color: #fe8019;
+    background-color: rgba(74, 49, 16, 0.98);
+    color: #fabd2f;
 }
 menu {
   background-color: rgba(40, 40, 40, 0.96);

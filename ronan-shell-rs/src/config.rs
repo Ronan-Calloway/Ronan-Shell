@@ -35,30 +35,30 @@ pub struct Theme {
 impl Default for Theme {
     fn default() -> Self {
         Self {
-            id: "skybound-duo".into(),
-            name: "Skybound Duo".into(),
-            ui_style: Some("cyber-hud".into()),
-            wallpaper: home_dir().join("Pictures/Wallpapers/07-skybound-duo.png").to_string_lossy().into_owned(),
-            bg_deep: "#111520".into(),
-            bg_surface: "#171d2b".into(),
-            bg_card: "#1f2738".into(),
-            bg_card_alt: "#2a344a".into(),
-            bg_hover: "#384561".into(),
-            bg_muted: "#4f5f82".into(),
-            text: "#ebf1f8".into(),
-            text_bright: "#fff6ed".into(),
-            subtext_hi: "#cad6e8".into(),
-            subtext: "#9eb0cc".into(),
-            muted: "#7c8fab".into(),
-            dim: "#60718c".into(),
-            accent: "#4ca6ff".into(),
-            accent_dark: "#2680db".into(),
-            secondary: "#f2a649".into(),
-            tertiary: "#e85d63".into(),
-            aqua: "#5ad4c8".into(),
-            green: "#75d98e".into(),
-            blue: "#6fb8ff".into(),
-            red: "#f05a65".into(),
+            id: "rayin-rpg".into(),
+            name: "Rayin RPG".into(),
+            ui_style: Some("rpg".into()),
+            wallpaper: home_dir().join("Pictures/Wallpapers/09-rayin-amber.png").to_string_lossy().into_owned(),
+            bg_deep: "#181826".into(),
+            bg_surface: "#212238".into(),
+            bg_card: "#292a44".into(),
+            bg_card_alt: "#333554".into(),
+            bg_hover: "#3f4268".into(),
+            bg_muted: "#505480".into(),
+            text: "#f3efe2".into(),
+            text_bright: "#faf8f2".into(),
+            subtext_hi: "#dcd8c8".into(),
+            subtext: "#c2c7d6".into(),
+            muted: "#959cb3".into(),
+            dim: "#6f7690".into(),
+            accent: "#f5bf56".into(),
+            accent_dark: "#c9922c".into(),
+            secondary: "#b68064".into(),
+            tertiary: "#ffe084".into(),
+            aqua: "#c2c7d6".into(),
+            green: "#8db580".into(),
+            blue: "#7a89c2".into(),
+            red: "#d46a5f".into(),
         }
     }
 }
@@ -76,7 +76,7 @@ pub struct AppearanceSettings {
 }
 
 fn default_theme_id() -> String {
-    "skybound-duo".into()
+    "rayin-rpg".into()
 }
 fn default_bar_opacity() -> f32 {
     0.78

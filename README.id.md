@@ -26,7 +26,7 @@ Yang disiapkan oleh `./install.sh`:
 - Memasang helper screenshot wilayah Satty ke `~/.local/bin/screenshot-region-satty` beserta desktop entry-nya.
 - Membangun tema kursor XCursor animasi `Rune-Dragon-Pixel` dari sprite sheet bawaan (butuh Python `numpy` + `Pillow`).
 - Melakukan mask pada `mako.service` level user (backend Python) agar daemon bawaan `ronan-notify` dapat memiliki nama D-Bus `org.freedesktop.Notifications`; backend Rust eksperimental tetap memakai Mako.
-- Menerapkan tema bawaan `moonlit-pack` dan mengaktifkan `ronan-shell.service`.
+- Menerapkan tema bawaan `rayin-rpg` (tema yang sudah ada dipertahankan saat install ulang) dan mengaktifkan `ronan-shell.service`.
 
 Jalankan atau restart service shell setelah instalasi:
 ```bash
