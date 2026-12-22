@@ -3,6 +3,7 @@
 import os
 import sys
 import threading
+import time
 
 if __name__ == "__main__" and "--standalone" not in sys.argv:
     import socket as _sock
@@ -159,6 +160,7 @@ class BsdLauncher(Gtk.Window):
         self._on_close = on_close
         self._alive = True
         self._search_timer = None
+        self._last_refresh_at = 0.0
         self._instances = bsd_common.load_cached_instances()
         self._vm_apps = {vm["name"]: bsd_common.load_cached_apps(vm["name"]) for vm in self._instances}
         self._selected_vm = None
@@ -281,6 +283,10 @@ class BsdLauncher(Gtk.Window):
         self._cancel_search_timer()
 
     def _refresh_live_async(self, force=False):
+        now = time.monotonic()
+        if not force and now - self._last_refresh_at < 30:
+            return False
+        self._last_refresh_at = now
         if self._alive:
             self.sync_lbl.set_text("Scanning FreeBSD instances in real time...")
 

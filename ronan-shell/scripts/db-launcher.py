@@ -398,6 +398,8 @@ class DistroboxLauncher(Gtk.Window):
         )
         self._container_apps = dict(preloaded_container_apps) if preloaded_container_apps else {}
         self._scanning = set()
+        self._listing_distroboxes = False
+        self._last_distrobox_refresh_at = 0.0
         self._columns = []
         self._first_search_entry = None
 
@@ -517,10 +519,21 @@ class DistroboxLauncher(Gtk.Window):
             self._columns.pop()[1].destroy()
 
     def _refresh_distroboxes_async(self, force_containers=False):
+        now = time.monotonic()
+        if self._listing_distroboxes:
+            return False
+        if not force_containers and now - self._last_distrobox_refresh_at < 30:
+            return False
+        self._listing_distroboxes = True
+        self._last_distrobox_refresh_at = now
+
         def worker():
-            fresh = ronan_common.list_distroboxes()
-            save_cached_distroboxes(fresh)
-            GLib.idle_add(self._apply_fresh_distroboxes, fresh, True, force_containers)
+            try:
+                fresh = ronan_common.list_distroboxes()
+                save_cached_distroboxes(fresh)
+                GLib.idle_add(self._apply_fresh_distroboxes, fresh, True, force_containers)
+            finally:
+                self._listing_distroboxes = False
 
         threading.Thread(target=worker, daemon=True).start()
         return False

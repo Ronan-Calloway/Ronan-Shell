@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 
 if __name__ == "__main__" and "--standalone" not in sys.argv:
     import socket as _sock
@@ -248,6 +249,8 @@ class NixLauncher(Gtk.Window):
         self._on_close = on_close or Gtk.main_quit
         self._alive = True
         self._search_timer = None
+        self._status_refreshing = False
+        self._last_status_refresh_at = 0.0
         self.set_name("ronan-nix-launcher")
         self.set_title("Ronan Shell NixOS Apps")
         self.set_resizable(False)
@@ -368,6 +371,12 @@ class NixLauncher(Gtk.Window):
         panel.pack_start(self.footer_lbl, False, False, 0)
 
     def _refresh_status_async(self):
+        now = time.monotonic()
+        if self._status_refreshing or now - self._last_status_refresh_at < 10:
+            return
+        self._status_refreshing = True
+        self._last_status_refresh_at = now
+
         def worker():
             running, addrs = get_machine_info()
             GLib.idle_add(self._apply_status, running, addrs)
@@ -375,6 +384,7 @@ class NixLauncher(Gtk.Window):
         threading.Thread(target=worker, daemon=True).start()
 
     def _apply_status(self, running, addrs):
+        self._status_refreshing = False
         if not self._alive:
             return False
         self.running, self.addrs = running, addrs

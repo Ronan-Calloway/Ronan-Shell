@@ -6,6 +6,7 @@ import os
 import signal
 import socket
 import sys
+import threading
 import time
 
 import gi
@@ -40,6 +41,7 @@ class PopupDaemon:
     SUPPORTED = (
         "launcher",
         "cyber-launcher",
+        "app-grid",
         "kali-launcher",
         "db-launcher",
         "nix-launcher",
@@ -52,21 +54,18 @@ class PopupDaemon:
     )
     FRESH_POPUPS = frozenset(
         {
-            "launcher",
-            "cyber-launcher",
-            "kali-launcher",
-            "db-launcher",
-            "nix-launcher",
-            "bsd-launcher",
             "ronan-settings",
         }
     )
-    INSTANT_POPUPS = FRESH_POPUPS
+    INSTANT_POPUPS = FRESH_POPUPS | frozenset(
+        {"launcher", "cyber-launcher", "app-grid", "kali-launcher", "db-launcher", "nix-launcher", "bsd-launcher"}
+    )
     APPS_CACHE_META = os.path.join(ronan_common.CACHE_DIR, "apps-menu-cache.json")
 
     def __init__(self):
         self._launcher_mod = _load_module("ronan_launcher_mod", "launcher.py")
         self._cyber_launcher_mod = _load_module("ronan_cyber_launcher_mod", "cyber-launcher.py")
+        self._app_grid_mod = _load_module("ronan_app_grid_mod", "app-grid.py")
         self._kali_launcher_mod = _load_module("ronan_kali_launcher_mod", "kali-launcher.py")
         self._db_launcher_mod = _load_module("ronan_db_launcher_mod", "db-launcher.py")
         self._nix_launcher_mod = _load_module("ronan_nix_launcher_mod", "nix-launcher.py")
@@ -81,6 +80,7 @@ class PopupDaemon:
             (
                 ronan_common.scope_css(self._launcher_mod.CSS, "ronan-launcher"),
                 ronan_common.scope_css(self._cyber_launcher_mod.CSS, "ronan-cyber-launcher"),
+                ronan_common.scope_css(self._app_grid_mod.CSS, "ronan-app-grid"),
                 ronan_common.scope_css(self._kali_launcher_mod.CSS, "kali-launcher"),
                 ronan_common.scope_css(self._db_launcher_mod.CSS, "ronan-db-launcher"),
                 ronan_common.scope_css(self._nix_launcher_mod.CSS, "ronan-nix-launcher"),
@@ -97,11 +97,13 @@ class PopupDaemon:
         self._extreme_battery = False
 
         self._pool = {}
+        self._app_grid_index = None
         self._backdrop = None
         self._opened_at = 0.0
         self._active_popup = None
         self._close_seq = 0
         self._last_open_ms = None
+        self._last_open_by_kind = {}
 
         self._menu_tree = None
         self._menu_sig = None
@@ -256,10 +258,17 @@ class PopupDaemon:
         )
         return apps
 
+    def _get_app_grid_index(self):
+        if self._app_grid_index is None:
+            tree, _, _ = self._get_cached_menu()
+            self._app_grid_index = self._app_grid_mod.build_menu_index(tree)
+        return self._app_grid_index
+
     def _rebuild_menu_caches(self, force=False):
         sig = self._menu_mtime_sig()
         root_ok = self._menu_tree is not None and self._menu_tree.get_root_directory() is not None
         if force or not root_ok or sig != self._menu_sig:
+            self._app_grid_index = None
             tree = ronan_common.load_menu()
             root = tree.get_root_directory()
             self._launcher_apps = self._launcher_mod.collect_apps(root) if root is not None else []
@@ -284,7 +293,7 @@ class PopupDaemon:
             self._icon_prewarm_timer = None
         seen = set()
         queue = []
-        for entry_list in (self._launcher_apps, self._kali_apps):
+        for entry_list in (self._launcher_apps[:24], self._kali_apps[:16]):
             for app, _cat, _blob in entry_list:
                 icon = app.get_icon() if hasattr(app, "get_icon") else None
                 if icon is None:
@@ -298,7 +307,7 @@ class PopupDaemon:
                     queue.append(icon)
         self._icon_prewarm_queue = queue
         if queue:
-            self._icon_prewarm_timer = GLib.timeout_add(15, self._step_icon_prewarm)
+            self._icon_prewarm_timer = GLib.timeout_add(100, self._step_icon_prewarm)
 
     def _step_icon_prewarm(self):
         if self._shutting_down or not self._icon_prewarm_queue:
@@ -306,8 +315,8 @@ class PopupDaemon:
             return False
         if self._active_popup is not None:
             return True
-        batch = self._icon_prewarm_queue[:12]
-        self._icon_prewarm_queue = self._icon_prewarm_queue[12:]
+        batch = self._icon_prewarm_queue[:4]
+        self._icon_prewarm_queue = self._icon_prewarm_queue[4:]
         for icon in batch:
             try:
                 ronan_common.get_cached_gicon_pixbuf(icon, size=16)
@@ -411,6 +420,8 @@ class PopupDaemon:
             return self._cyber_launcher_mod.CyberLauncher(
                 on_close, precollected_apps=self._get_cyber_apps()
             )
+        if kind == "app-grid":
+            return self._app_grid_mod.AppGrid(on_close, menu_index=self._get_app_grid_index())
         if kind == "kali-launcher":
             tree, _, kali_apps = self._get_cached_menu()
             return self._kali_launcher_mod.KaliLauncher(on_close, tree=tree, precollected_apps=kali_apps)
@@ -424,7 +435,7 @@ class PopupDaemon:
                 preloaded_container_apps=dict(self._db_container_apps),
             )
         if kind == "nix-launcher":
-            return self._nix_launcher_mod.NixLauncher(on_close=on_close, load_css=False, auto_refresh=True)
+            return self._nix_launcher_mod.NixLauncher(on_close=on_close, load_css=False, auto_refresh=False)
         if kind == "bsd-launcher":
             return self._bsd_launcher_mod.BsdLauncher(on_close, auto_refresh=False)
         if kind == "quick-settings":
@@ -447,6 +458,7 @@ class PopupDaemon:
                 initial_tab=arg or "wallpaper",
                 css_provider=self.css_provider,
                 backdrop=self._backdrop,
+                css_source=self.merged_css,
             )
         if kind == "wifi-popup":
             return self._wifi_mod.WifiPopup(on_close, auto_refresh=False)
@@ -463,10 +475,22 @@ class PopupDaemon:
         self._pool[kind] = entry
         return entry
 
-    def _close_active(self, animate=True):
+    @staticmethod
+    def _signal_desktop_occlusion(visible):
+        command = "popup-visible" if visible else "popup-hidden"
+        threading.Thread(
+            target=ronan_common.send_daemon_cmd,
+            args=(command,),
+            kwargs={"timeout": 0.3},
+            daemon=True,
+        ).start()
+
+    def _close_active(self, animate=True, update_occlusion=True):
         popup = self._active_popup
         if popup is None:
             self._destroy_backdrop()
+            if update_occlusion:
+                self._signal_desktop_occlusion(False)
             return False
         fresh = bool(popup.get("fresh", False) or popup.get("kind") in self.FRESH_POPUPS)
         if fresh:
@@ -497,6 +521,8 @@ class PopupDaemon:
                 except Exception:
                     pass
             self._destroy_backdrop()
+            if update_occlusion:
+                self._signal_desktop_occlusion(False)
             return False
 
         if not animate or win is None:
@@ -523,19 +549,15 @@ class PopupDaemon:
                 and not popup.get("fresh", False)
                 and not self._is_instant(popup["kind"])
             )
-            self._close_active(animate=do_anim)
+            self._close_active(animate=do_anim, update_occlusion=same_kind and same_arg)
             if same_kind and same_arg and not was_closing:
                 return False
-
-        if kind == "cyber-launcher" and ronan_theme.get_theme().get("ui_style") != "cyber-hud":
-            ronan_common.close_other_popups(kind, notify_popups=False)
-            ronan_common.launch_detached(["wofi", "--show", "drun"])
-            return False
 
         t0 = time.monotonic()
         ronan_common.close_other_popups(kind, notify_popups=False)
         self._close_seq += 1
         self._show_fresh_backdrop()
+        self._signal_desktop_occlusion(True)
         self._opened_at = time.monotonic()
 
         if kind in self.FRESH_POPUPS:
@@ -600,6 +622,7 @@ class PopupDaemon:
                         pass
                 ronan_common.animate_popup_open(win, win.anim_widget, 130, show_all=first_show)
         self._last_open_ms = round((time.monotonic() - t0) * 1000.0, 2)
+        self._last_open_by_kind[kind] = self._last_open_ms
         return False
 
     def _setup_control_socket(self):
@@ -659,8 +682,16 @@ class PopupDaemon:
             self._reload_css()
             return "ok"
         if cmd == "reload-menus":
-            if self._active_popup and self._active_popup.get("kind") in self.FRESH_POPUPS:
+            menu_windows = {
+                "launcher", "cyber-launcher", "app-grid", "kali-launcher",
+                "db-launcher", "nix-launcher", "bsd-launcher",
+            }
+            if self._active_popup and self._active_popup.get("kind") in menu_windows:
                 self._close_active(animate=False)
+            for kind in menu_windows:
+                entry = self._pool.pop(kind, None)
+                if entry is not None:
+                    entry["win"].destroy()
             self._rebuild_menu_caches(force=True)
             self._prewarm_icons()
             self._queue_app_icon_prewarm()
@@ -671,6 +702,7 @@ class PopupDaemon:
                     "pid": os.getpid(),
                     "active": self._active_popup["kind"] if self._active_popup else None,
                     "last_open_ms": self._last_open_ms,
+                    "last_open_by_kind": dict(self._last_open_by_kind),
                     "pooled": sorted(self._pool.keys()),
                     "watchers": 0,
                     "menu_cached": (

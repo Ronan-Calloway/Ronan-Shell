@@ -218,9 +218,9 @@ menuitem:hover {
 CATEGORY_FOLDER_NAMES = {"Kali Linux", "BlackArch", "Blue Team", "Ubuntu", "Wine"}
 
 
-def build_menu_index():
+def build_menu_index(tree=None):
     """Build structured category tree and flat app lookup from XDG/Plasma menu."""
-    tree = ronan_common.load_menu()
+    tree = tree or ronan_common.load_menu()
     root = tree.get_root_directory()
     apps_by_id = {}
     all_apps = []
@@ -287,14 +287,16 @@ def collect_node_apps(node, limit=None):
 
 
 class AppGrid(Gtk.Window):
-    def __init__(self, on_close):
+    def __init__(self, on_close, menu_index=None):
         super().__init__(type=Gtk.WindowType.TOPLEVEL)
         if not GtkLayerShell.is_supported():
             raise RuntimeError("Wayland compositor does not support gtk-layer-shell")
         self._on_close = on_close
         self._context_menu = None
-        self._categories, self._apps_by_id, self._all_apps = build_menu_index()
+        index = menu_index if menu_index is not None else build_menu_index()
+        self._categories, self._apps_by_id, self._all_apps = index
         self._folders = ronan_common.load_grid_folders()
+        self._daily_home_apps = None
         self._active_category = "All"
         self._nav_stack = []  # drill-down path of category/subdir nodes
         self._open_folder_id = None
@@ -306,6 +308,8 @@ class AppGrid(Gtk.Window):
         self._alive = True
         self._render_gen = 0
         self._batch_timer = None
+        self._pending_builders = []
+        self._pending_idx = 0
         self._search_timer = None
 
         self.set_name("ronan-app-grid")
@@ -338,6 +342,32 @@ class AppGrid(Gtk.Window):
         if self._batch_timer is not None:
             GLib.source_remove(self._batch_timer)
             self._batch_timer = None
+        if self._search_timer is not None:
+            GLib.source_remove(self._search_timer)
+            self._search_timer = None
+
+    def on_open(self):
+        self._active_category = "All"
+        self._nav_stack = []
+        self._open_folder_id = None
+        self._query = ""
+        self._update_cat_pills()
+        if self.modal_dimmer.get_visible():
+            self._close_modal()
+        if self.search.get_text():
+            self.search.set_text("")
+        else:
+            self._render_grid()
+        if self._batch_timer is None and self._pending_idx < len(self._pending_builders):
+            self._batch_timer = GLib.timeout_add(40, self._append_tile_batch, self._render_gen)
+        GLib.idle_add(lambda: (self.search.grab_focus(), False)[1])
+
+    def on_close_hide(self):
+        if self._batch_timer is not None:
+            GLib.source_remove(self._batch_timer)
+            self._batch_timer = None
+        self._pending_builders = []
+        self._pending_idx = 0
         if self._search_timer is not None:
             GLib.source_remove(self._search_timer)
             self._search_timer = None
@@ -425,6 +455,7 @@ class AppGrid(Gtk.Window):
         grid_scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         grid_scroll.set_kinetic_scrolling(True)
         grid_scroll.set_overlay_scrolling(True)
+        self.grid_scroll = grid_scroll
         main_box.pack_start(grid_scroll, True, True, 0)
 
         self.flow = Gtk.FlowBox()
@@ -440,6 +471,7 @@ class AppGrid(Gtk.Window):
         self.flow.set_margin_bottom(24)
         self.flow.set_selection_mode(Gtk.SelectionMode.NONE)
         grid_scroll.add(self.flow)
+        grid_scroll.get_vadjustment().connect("value-changed", self._on_grid_scroll)
 
         # Modal overlay for opened App Folder or New/Rename Folder prompt
         self.modal_dimmer = Gtk.EventBox()
@@ -565,6 +597,7 @@ class AppGrid(Gtk.Window):
         child.set_can_focus(False)
         child.add(btn)
         self.flow.add(child)
+        child.show_all()
         if drop_kind is not None:
             self._drop_targets.append((drop_kind, drop_key, btn))
 
@@ -680,53 +713,61 @@ class AppGrid(Gtk.Window):
 
                     builders.append(_mk_cat)
 
-            seen_daily = set()
-            daily_apps = []
-            for cat_node in self._categories:
-                if cat_node["name"] in CATEGORY_FOLDER_NAMES:
-                    continue
-                for app in collect_node_apps(cat_node):
-                    did = app.get_id() or (app.get_display_name() or app.get_name())
-                    if not did or did in grouped_ids or did in seen_daily:
-                        continue
-                    seen_daily.add(did)
-                    daily_apps.append(app)
-            daily_apps.sort(key=lambda a: (a.get_display_name() or a.get_name() or "").lower())
-
-            for app in daily_apps:
+            for app in self._get_daily_home_apps(grouped_ids):
                 builders.append(lambda a=app: self._add_app_tile(a))
 
         self.count_lbl.set_text(f"{len(builders)} {unit}")
         self._schedule_tile_batches(builders, gen)
 
     def _schedule_tile_batches(self, builders, gen):
-        idx = 0
-        first_chunk = min(24, len(builders))
-        while idx < first_chunk:
-            builders[idx]()
-            idx += 1
+        self._pending_builders = builders
+        self._pending_idx = 0
+        first_chunk = min(8, len(builders))
+        while self._pending_idx < first_chunk:
+            builders[self._pending_idx]()
+            self._pending_idx += 1
         self.flow.show_all()
+        self._queue_visible_tile_batch(gen)
 
-        if idx >= len(builders):
+    def _get_daily_home_apps(self, grouped_ids):
+        if self._daily_home_apps is None:
+            seen = set()
+            apps = []
+            for cat_node in self._categories:
+                if cat_node["name"] in CATEGORY_FOLDER_NAMES:
+                    continue
+                for app in collect_node_apps(cat_node):
+                    did = app.get_id() or (app.get_display_name() or app.get_name())
+                    if not did or did in seen:
+                        continue
+                    seen.add(did)
+                    apps.append(app)
+            apps.sort(key=lambda a: (a.get_display_name() or a.get_name() or "").lower())
+            self._daily_home_apps = apps
+        return [app for app in self._daily_home_apps if (app.get_id() or app.get_display_name() or app.get_name()) not in grouped_ids]
+
+    def _queue_visible_tile_batch(self, gen):
+        if self._pending_idx >= len(self._pending_builders) or self._batch_timer is not None:
             return
+        adjustment = self.grid_scroll.get_vadjustment()
+        remaining = adjustment.get_upper() - adjustment.get_value() - adjustment.get_page_size()
+        if remaining <= max(500, adjustment.get_page_size() * 1.5):
+            self._batch_timer = GLib.timeout_add(40, self._append_tile_batch, gen)
 
-        state = {"i": idx}
+    def _on_grid_scroll(self, _adjustment):
+        self._queue_visible_tile_batch(self._render_gen)
 
-        def _append_chunk():
-            if not self._alive or gen != self._render_gen:
-                self._batch_timer = None
-                return False
-            end = min(state["i"] + 64, len(builders))
-            while state["i"] < end:
-                builders[state["i"]]()
-                state["i"] += 1
-            self.flow.show_all()
-            if state["i"] >= len(builders):
-                self._batch_timer = None
-                return False
-            return True
-
-        self._batch_timer = GLib.idle_add(_append_chunk)
+    def _append_tile_batch(self, gen):
+        if not self._alive or gen != self._render_gen or not self.get_visible():
+            self._batch_timer = None
+            return False
+        end = min(self._pending_idx + 4, len(self._pending_builders))
+        while self._pending_idx < end:
+            self._pending_builders[self._pending_idx]()
+            self._pending_idx += 1
+        self._batch_timer = None
+        self._queue_visible_tile_batch(gen)
+        return False
 
     def _add_app_tile(self, app, subtext=None):
         name = app.get_display_name() or app.get_name() or "App"
@@ -1079,6 +1120,9 @@ class AppGrid(Gtk.Window):
 
 
 def main():
+    if "--standalone" not in sys.argv and ronan_common.send_popup_cmd("toggle app-grid", timeout=0.2):
+        return 0
+
     lock = ronan_common.acquire_popup_lock("app-grid")
     if lock is None:
         return 0
