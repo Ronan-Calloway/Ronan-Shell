@@ -1187,6 +1187,8 @@ def distro_badge(name, image=""):
         return ("", "#fe8019")
     if "blueteam" in hay or "fedora" in hay:
         return ("", "#83a598")
+    if "alma" in hay:
+        return ("󰌾", "#d4af37")
     if "chimera" in hay:
         return ("", "#fabd2f")
     if "pentoo" in hay or "gentoo" in hay:
