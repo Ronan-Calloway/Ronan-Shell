@@ -5,6 +5,7 @@ import json
 import os
 import signal
 import socket
+import subprocess
 import sys
 import threading
 import time
@@ -533,8 +534,33 @@ class PopupDaemon:
         ronan_common.animate_popup_close(win, win.anim_widget, _hide_now, 110)
         return False
 
+    @staticmethod
+    def _use_quickshell_dashboard():
+        backend = os.environ.get("RONAN_DASHBOARD_BACKEND", "quickshell").strip()
+        cfg = os.path.expanduser("~/.config/ronan-shell/dashboard-backend")
+        if os.path.isfile(cfg):
+            try:
+                with open(cfg, "r", encoding="utf-8") as fh:
+                    backend = fh.read().strip() or "quickshell"
+            except OSError:
+                pass
+        return backend == "quickshell"
+
     def _toggle_popup(self, kind, arg=""):
         if kind not in self.SUPPORTED:
+            return False
+
+        if kind == "center" and self._use_quickshell_dashboard():
+            if self._active_popup is not None:
+                self._close_active(animate=False, update_occlusion=True)
+            toggle_sh = os.path.join(SCRIPTS_DIR, "quickshell-dashboard-toggle.sh")
+            if os.path.exists(toggle_sh):
+                subprocess.Popen(
+                    ["/bin/sh", toggle_sh],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    start_new_session=True,
+                )
             return False
 
         popup = self._active_popup
