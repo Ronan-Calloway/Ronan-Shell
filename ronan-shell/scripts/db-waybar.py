@@ -22,6 +22,8 @@ def distro_icon(name, image):
         return ""
     if "alpine" in hay:
         return ""
+    if "almalinux" in hay or "alma linux" in hay or "alma" in hay:
+        return ""
     if "arch" in hay:
         return "󰣇"
     if "suse" in hay:
