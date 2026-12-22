@@ -606,8 +606,9 @@ class DistroboxLauncher(Gtk.Window):
                 btn.set_tooltip_text(f"{db['image']} · {db['status']}")
                 row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
 
+                icon, color = ronan_common.distro_badge(db["name"], db.get("image", ""))
                 ico = Gtk.Label()
-                ico.set_markup(f"<span foreground='{db['color']}'>{db['icon']}</span>")
+                ico.set_markup(f"<span foreground='{color}'>{icon}</span>")
                 ico.get_style_context().add_class("db-icon")
                 row.pack_start(ico, False, False, 0)
 
@@ -682,7 +683,8 @@ class DistroboxLauncher(Gtk.Window):
     def _add_distrobox_column(self, db):
         cname = db["name"]
         subdirs, direct_apps = self._build_combined_tree_for_db(db)
-        node = {"name": f"{db['icon']}  {cname}", "subdirs": subdirs, "apps": direct_apps}
+        icon, _color = ronan_common.distro_badge(cname, db.get("image", ""))
+        node = {"name": f"{icon}  {cname}", "subdirs": subdirs, "apps": direct_apps}
         self._add_node_column(node, depth=1, key=f"db:{cname}", db=db)
 
     def _add_node_column(self, node, depth, key, db=None):

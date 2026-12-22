@@ -900,6 +900,7 @@ def apply_css_theme(css, theme=None):
         out = out + "\n" + _render_cyber_hud_gtk_css(t)
     elif t.get("ui_style") == "rpg":
         out = out + "\n" + _render_rpg_hud_gtk_css(t)
+        out = out + "\n" + _render_rpg_launcher_search_css(t)
     if t.get("bar_style") == "golden-glass" and t.get("ui_style") == "rpg":
         out = out + "\n" + _render_golden_glass_popup_css(t)
     if t.get("id") == "skybound-duo" and t.get("widget_palette"):
@@ -2679,6 +2680,301 @@ def _render_skybound_widget_palette_css(t):
 }}
 """
 
+
+def _render_rpg_launcher_search_css(t):
+    """Final RPG skin for all application launcher search bars and panels."""
+    acc = t["accent"]
+    acc_rgb = hex_to_rgb_css(t["accent"])
+    deep = hex_to_rgb_css(t["bg_deep"])
+    card = hex_to_rgb_css(t["bg_card"])
+    text = t["text"]
+    return r"""
+/* === Ronan RPG · Unified App Launcher Search === */
+window#ronan-nix-launcher .nix-panel,
+window#ronan-app-grid .launchpad-bg {
+  background-color: rgba(__DEEP__, 0.96);
+  background-image: linear-gradient(180deg, rgba(__ACC_RGB__, 0.07), transparent 24%, rgba(0, 0, 0, 0.16));
+  color: __TEXT__;
+  border: 1.5px solid rgba(182, 128, 100, 0.48);
+  border-top: 2px solid rgba(__ACC_RGB__, 0.68);
+  border-radius: 10px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(243, 239, 226, 0.08);
+}
+window#ronan-launcher .launcher-col,
+window#kali-launcher .launcher-col,
+window#ronan-db-launcher .launcher-col,
+window#ronan-bsd-launcher .launcher-col,
+window#ronan-nix-launcher .nix-row {
+  background-color: rgba(__CARD__, 0.72);
+  background-image: linear-gradient(180deg, rgba(__ACC_RGB__, 0.045), rgba(0, 0, 0, 0.08));
+  color: __TEXT__;
+  border: 1px solid rgba(182, 128, 100, 0.30);
+  border-left: 2px solid rgba(215, 181, 109, 0.34);
+  border-radius: 8px;
+}
+window#ronan-launcher entry.launcher-search,
+window#kali-launcher entry.launcher-search,
+window#ronan-db-launcher entry.launcher-search,
+window#ronan-bsd-launcher entry.launcher-search,
+window#ronan-nix-launcher entry.nix-search,
+window#ronan-app-grid entry.lp-search {
+  background-color: rgba(32, 27, 22, 0.96);
+  background-image: linear-gradient(180deg, rgba(78, 61, 43, 0.30), rgba(32, 27, 22, 0.96));
+  color: __TEXT__;
+  border: 1.5px solid rgba(182, 128, 100, 0.52);
+  border-top: 2px solid rgba(__ACC_RGB__, 0.58);
+  border-radius: 8px;
+  box-shadow: inset 0 1px 0 rgba(243, 239, 226, 0.05);
+  caret-color: __ACC__;
+}
+window#ronan-launcher entry.launcher-search:focus,
+window#kali-launcher entry.launcher-search:focus,
+window#ronan-db-launcher entry.launcher-search:focus,
+window#ronan-bsd-launcher entry.launcher-search:focus,
+window#ronan-nix-launcher entry.nix-search:focus,
+window#ronan-app-grid entry.lp-search:focus {
+  background-image: linear-gradient(180deg, rgba(__ACC_RGB__, 0.10), rgba(32, 27, 22, 0.96));
+  border-color: __ACC__;
+  border-top-color: __ACC__;
+  box-shadow: 0 0 0 1px rgba(__ACC_RGB__, 0.18), inset 0 1px 0 rgba(243, 239, 226, 0.08);
+}
+window#ronan-launcher .launcher-heading,
+window#kali-launcher .launcher-heading,
+window#ronan-db-launcher .launcher-heading,
+window#ronan-bsd-launcher .launcher-heading,
+window#ronan-nix-launcher .nix-title,
+window#ronan-app-grid .lp-title {
+  color: __ACC__;
+  font-family: "Cinzel", "JetBrainsMono Nerd Font", serif;
+  font-weight: 700;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.72);
+}
+window#ronan-launcher .launcher-row:hover,
+window#ronan-launcher .launcher-row.selected,
+window#kali-launcher .launcher-row:hover,
+window#kali-launcher .launcher-row.selected,
+window#ronan-db-launcher .launcher-row:hover,
+window#ronan-db-launcher .launcher-row.selected,
+window#ronan-bsd-launcher .launcher-row:hover,
+window#ronan-bsd-launcher .launcher-row.selected,
+window#ronan-nix-launcher .nix-row:hover,
+window#ronan-app-grid .grid-tile:hover {
+  background-color: rgba(__ACC_RGB__, 0.16);
+  background-image: linear-gradient(90deg, rgba(__ACC_RGB__, 0.18), rgba(78, 61, 43, 0.52));
+  border: 1px solid rgba(__ACC_RGB__, 0.48);
+  color: __ACC__;
+}
+window#ronan-db-launcher .launcher-panel {
+  background-color: rgba(22, 18, 14, 0.96);
+  background-image: linear-gradient(180deg, rgba(__ACC_RGB__, 0.07), transparent 20%, rgba(0, 0, 0, 0.18));
+  border: 1.5px solid rgba(182, 128, 100, 0.48);
+  border-top: 2px solid rgba(__ACC_RGB__, 0.68);
+  border-radius: 10px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(243, 239, 226, 0.08);
+}
+window#ronan-db-launcher .launcher-col {
+  background-color: rgba(32, 27, 22, 0.86);
+  background-image: linear-gradient(180deg, rgba(78, 61, 43, 0.18), rgba(32, 27, 22, 0.92));
+  border: 1px solid rgba(182, 128, 100, 0.28);
+  border-right: 1px solid rgba(182, 128, 100, 0.30);
+  border-radius: 8px;
+  padding: 7px 7px 8px 7px;
+}
+window#ronan-db-launcher .launcher-heading {
+  color: __ACC__;
+  font-family: "Cinzel", "JetBrainsMono Nerd Font", serif;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  border-bottom: 1px solid rgba(182, 128, 100, 0.20);
+}
+window#ronan-db-launcher .launcher-row {
+  background-color: rgba(49, 40, 31, 0.88);
+  background-image: linear-gradient(180deg, rgba(78, 61, 43, 0.38), rgba(43, 35, 27, 0.92));
+  color: __TEXT__;
+  border: 1px solid rgba(182, 128, 100, 0.30);
+  border-left: 2px solid rgba(215, 181, 109, 0.38);
+  border-radius: 7px;
+  box-shadow: none;
+  padding: 6px 8px;
+  margin: 1px 0;
+}
+window#ronan-db-launcher .launcher-row:hover,
+window#ronan-db-launcher .launcher-row:focus,
+window#ronan-db-launcher .launcher-row.selected {
+  background-color: rgba(__ACC_RGB__, 0.16);
+  background-image: linear-gradient(90deg, rgba(__ACC_RGB__, 0.20), rgba(78, 61, 43, 0.72));
+  color: __ACC__;
+  border: 1px solid rgba(__ACC_RGB__, 0.58);
+  border-left: 2px solid __ACC__;
+}
+window#ronan-db-launcher .launcher-cat-tag,
+window#ronan-db-launcher .launcher-arrow {
+  color: #c7b58a;
+}
+window#ronan-db-launcher .db-icon {
+  color: __ACC__;
+}
+window#ronan-db-launcher .db-status-up {
+  color: #d7b56d;
+}
+window#ronan-db-launcher .db-status-down {
+  color: #a99570;
+}
+window#ronan-db-launcher .act-btn,
+window#ronan-db-launcher .term-btn {
+  background-color: rgba(49, 40, 31, 0.94);
+  background-image: linear-gradient(180deg, rgba(78, 61, 43, 0.88), rgba(43, 35, 27, 0.92));
+  color: #d7c8a5;
+  border: 1px solid rgba(182, 128, 100, 0.42);
+  border-radius: 7px;
+}
+window#ronan-db-launcher .act-btn:hover,
+window#ronan-db-launcher .term-btn:hover {
+  background-color: rgba(__ACC_RGB__, 0.18);
+  background-image: linear-gradient(180deg, rgba(__ACC_RGB__, 0.20), rgba(78, 61, 43, 0.92));
+  color: __ACC__;
+  border-color: rgba(__ACC_RGB__, 0.68);
+}
+window#ronan-db-launcher entry.launcher-search,
+window#ronan-db-launcher .launcher-panel entry {
+  background-color: rgba(32, 27, 22, 0.96);
+  color: __TEXT__;
+  border: 1.5px solid rgba(182, 128, 100, 0.52);
+  border-top: 2px solid rgba(__ACC_RGB__, 0.58);
+  border-radius: 8px;
+  caret-color: __ACC__;
+}
+window#ronan-db-launcher scrollbar slider {
+  background-color: rgba(182, 128, 100, 0.68);
+  background-image: linear-gradient(180deg, rgba(__ACC_RGB__, 0.64), rgba(182, 128, 100, 0.88));
+  border: 1px solid rgba(__ACC_RGB__, 0.42);
+  border-radius: 3px;
+  min-width: 4px;
+}
+
+/* === GLOBAL RPG LAUNCHER CASCADE · ALL APPS BAR MENUS === */
+window#ronan-nix-launcher .nix-panel,
+window#ronan-app-grid .launchpad-bg {
+  background-color: rgba(22, 18, 14, 0.96);
+  background-image: linear-gradient(180deg, rgba(__ACC_RGB__, 0.075), transparent 22%, rgba(0, 0, 0, 0.18));
+  color: __TEXT__;
+  border: 1.5px solid rgba(182, 128, 100, 0.48);
+  border-top: 2px solid rgba(__ACC_RGB__, 0.68);
+  border-radius: 10px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(243, 239, 226, 0.08);
+}
+window#ronan-launcher .launcher-col,
+window#kali-launcher .launcher-col,
+window#ronan-db-launcher .launcher-col,
+window#ronan-bsd-launcher .launcher-col {
+  background-color: rgba(32, 27, 22, 0.92);
+  background-image: linear-gradient(180deg, rgba(78, 61, 43, 0.30), rgba(32, 27, 22, 0.94));
+  color: __TEXT__;
+  border: 1px solid rgba(182, 128, 100, 0.30);
+  border-left: 2px solid rgba(215, 181, 109, 0.38);
+  border-right: 1px solid rgba(182, 128, 100, 0.30);
+  border-radius: 8px;
+}
+window#ronan-launcher .launcher-heading,
+window#kali-launcher .launcher-heading,
+window#ronan-db-launcher .launcher-heading,
+window#ronan-bsd-launcher .launcher-heading,
+window#ronan-nix-launcher .nix-title {
+  color: __ACC__;
+  font-family: "Cinzel", "JetBrainsMono Nerd Font", serif;
+  font-weight: 700;
+  letter-spacing: 0.35px;
+  border-bottom: 1px solid rgba(182, 128, 100, 0.20);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.72);
+}
+window#ronan-launcher .launcher-row,
+window#kali-launcher .launcher-row,
+window#ronan-db-launcher .launcher-row,
+window#ronan-bsd-launcher .launcher-row,
+window#ronan-nix-launcher .nix-row {
+  background-color: rgba(49, 40, 31, 0.88);
+  background-image: linear-gradient(180deg, rgba(78, 61, 43, 0.34), rgba(43, 35, 27, 0.92));
+  color: __TEXT__;
+  border: 1px solid rgba(182, 128, 100, 0.30);
+  border-left: 2px solid rgba(215, 181, 109, 0.38);
+  border-radius: 7px;
+  box-shadow: none;
+  margin: 1px 0;
+}
+window#ronan-launcher .launcher-row:hover,
+window#ronan-launcher .launcher-row:focus,
+window#ronan-launcher .launcher-row.selected,
+window#kali-launcher .launcher-row:hover,
+window#kali-launcher .launcher-row:focus,
+window#kali-launcher .launcher-row.selected,
+window#ronan-db-launcher .launcher-row:hover,
+window#ronan-db-launcher .launcher-row:focus,
+window#ronan-db-launcher .launcher-row.selected,
+window#ronan-bsd-launcher .launcher-row:hover,
+window#ronan-bsd-launcher .launcher-row:focus,
+window#ronan-bsd-launcher .launcher-row.selected,
+window#ronan-nix-launcher .nix-row:hover,
+window#ronan-nix-launcher .nix-row:focus,
+window#ronan-app-grid .grid-tile:hover {
+  background-color: rgba(__ACC_RGB__, 0.16);
+  background-image: linear-gradient(90deg, rgba(__ACC_RGB__, 0.20), rgba(78, 61, 43, 0.72));
+  color: __ACC__;
+  border: 1px solid rgba(__ACC_RGB__, 0.58);
+  border-left: 2px solid __ACC__;
+}
+window#ronan-launcher entry.launcher-search,
+window#kali-launcher entry.launcher-search,
+window#ronan-db-launcher entry.launcher-search,
+window#ronan-bsd-launcher entry.launcher-search,
+window#ronan-nix-launcher entry.nix-search,
+window#ronan-app-grid entry.lp-search {
+  background-color: rgba(32, 27, 22, 0.96);
+  background-image: linear-gradient(180deg, rgba(78, 61, 43, 0.32), rgba(32, 27, 22, 0.96));
+  color: __TEXT__;
+  border: 1.5px solid rgba(182, 128, 100, 0.52);
+  border-top: 2px solid rgba(__ACC_RGB__, 0.58);
+  border-radius: 8px;
+  box-shadow: inset 0 1px 0 rgba(243, 239, 226, 0.05);
+  caret-color: __ACC__;
+}
+window#ronan-launcher entry.launcher-search:focus,
+window#kali-launcher entry.launcher-search:focus,
+window#ronan-db-launcher entry.launcher-search:focus,
+window#ronan-bsd-launcher entry.launcher-search:focus,
+window#ronan-nix-launcher entry.nix-search:focus,
+window#ronan-app-grid entry.lp-search:focus {
+  background-image: linear-gradient(180deg, rgba(__ACC_RGB__, 0.10), rgba(32, 27, 22, 0.96));
+  border-color: __ACC__;
+  border-top-color: __ACC__;
+  box-shadow: 0 0 0 1px rgba(__ACC_RGB__, 0.18), inset 0 1px 0 rgba(243, 239, 226, 0.08);
+}
+window#ronan-launcher scrollbar slider,
+window#kali-launcher scrollbar slider,
+window#ronan-db-launcher scrollbar slider,
+window#ronan-bsd-launcher scrollbar slider,
+window#ronan-nix-launcher scrollbar slider,
+window#ronan-app-grid scrollbar slider {
+  background-color: rgba(182, 128, 100, 0.68);
+  background-image: linear-gradient(180deg, rgba(__ACC_RGB__, 0.64), rgba(182, 128, 100, 0.88));
+  border: 1px solid rgba(__ACC_RGB__, 0.42);
+  border-radius: 3px;
+  min-width: 4px;
+}
+
+/* Wrapper panels stay invisible so only the visible menu columns draw a box. */
+window#ronan-launcher .launcher-panel,
+window#kali-launcher .kali-panel,
+window#ronan-db-launcher .launcher-panel,
+window#ronan-bsd-launcher .launcher-panel {
+  background-color: transparent;
+  background-image: none;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0;
+}
+""".replace("__DEEP__", deep).replace("__ACC_RGB__", acc_rgb).replace("__ACC__", acc).replace("__CARD__", card).replace("__TEXT__", text)
 
 def _render_cyber_hud_gtk_css(t):
     """Bespoke Lunar Tactical Cyber-HUD overrides applied strictly to cyber-hud themes."""
