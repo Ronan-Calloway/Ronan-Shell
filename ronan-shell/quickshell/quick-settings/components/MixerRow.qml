@@ -2,7 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 
-// Audio mixer row: app name + media subtitle above a pill slider.
+// Audio mixer row: title/subtitle above the runic line slider.
 ColumnLayout {
     id: row
 
@@ -24,11 +24,20 @@ ColumnLayout {
     signal committed(real v)
     signal muteToggled()
 
-    spacing: 4
+    spacing: 2
 
     RowLayout {
         Layout.fillWidth: true
         spacing: 6
+
+        Rectangle {
+            Layout.preferredWidth: 5
+            Layout.preferredHeight: 5
+            rotation: 45
+            Layout.alignment: Qt.AlignVCenter
+            color: row.muted ? row.cDanger : row.cAccent
+            opacity: 0.9
+        }
         Text {
             Layout.fillWidth: true
             text: row.title
@@ -54,6 +63,7 @@ ColumnLayout {
 
     PillSlider {
         Layout.fillWidth: true
+        Layout.preferredHeight: 46
         icon: row.icon
         from: row.from
         to: row.to
@@ -61,6 +71,7 @@ ColumnLayout {
         muted: row.muted
         boosted: row.value > 100
         interactiveIcon: true
+        showTicks: true
         cAccent: row.cAccent
         cAccentHi: row.cAccentHi
         cDanger: row.cDanger
