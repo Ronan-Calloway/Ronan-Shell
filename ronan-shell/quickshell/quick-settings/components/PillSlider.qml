@@ -1,7 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 
-// Arcane Glass line slider: recessed rail, gilded rune ticks and diamond focus.
+// Golden Glass line slider: recessed rail, gilded rune ticks and diamond focus.
 Item {
     id: slider
 
@@ -22,11 +22,11 @@ Item {
 
     property color cAccent: "#e9c170"
     property color cAccentHi: "#ffe5a3"
-    property color cArcane: "#66d9c8"
+    property color cArcane: "#c8955a"
     property color cDanger: "#ef7480"
-    property color cText: "#e8eef5"
-    property color cSub: "#aab8cb"
-    property color cTrack: "#0b1320"
+    property color cText: "#f3efe2"
+    property color cSub: "#cbbd9f"
+    property color cTrack: "#16120c"
     property string fontFamily: "JetBrainsMono Nerd Font Mono"
 
     signal moved(real v)
@@ -66,9 +66,9 @@ Item {
             width: 22
             height: 22
             radius: 7
-            color: iconMouse.containsMouse && slider.interactiveIcon ? "#2466d9c8" : "#1a142033"
+            color: iconMouse.containsMouse && slider.interactiveIcon ? "#24c8955a" : "#1a241d12"
             border.width: 1
-            border.color: iconMouse.containsMouse && slider.interactiveIcon ? "#99e9c170" : "#33476382"
+            border.color: iconMouse.containsMouse && slider.interactiveIcon ? "#99e9c170" : "#334f3e28"
             scale: iconMouse.pressed ? 0.9 : 1.0
             Behavior on color { ColorAnimation { duration: 140 } }
             Behavior on border.color { ColorAnimation { duration: 140 } }
@@ -116,9 +116,9 @@ Item {
         radius: 7
         anchors.verticalCenter: parent.verticalCenter
         anchors.right: parent.right
-        color: expandMouse.containsMouse ? "#2466d9c8" : "#1a142033"
+        color: expandMouse.containsMouse ? "#24c8955a" : "#1a241d12"
         border.width: 1
-        border.color: expandMouse.containsMouse ? "#99e9c170" : "#33476382"
+        border.color: expandMouse.containsMouse ? "#99e9c170" : "#334f3e28"
         scale: expandMouse.pressed ? 0.88 : 1.0
         Behavior on color { ColorAnimation { duration: 140 } }
         Behavior on border.color { ColorAnimation { duration: 140 } }
@@ -177,7 +177,7 @@ Item {
             radius: 2
             color: slider.cTrack
             border.width: 1
-            border.color: "#2b4158"
+            border.color: "#4a3a26"
         }
 
         Rectangle {
@@ -203,19 +203,19 @@ Item {
                 y: 13
                 width: 1
                 height: index % 5 === 0 ? 4 : 2
-                color: (index / 10.0) <= slider.ratio ? slider.cAccent : "#334a63"
+                color: (index / 10.0) <= slider.ratio ? slider.cAccent : "#6b5838"
                 opacity: index % 5 === 0 ? 0.85 : 0.62
             }
         }
 
-        // Arcane glow dot under the thumb
+        // Golden glow dot under the thumb
         Rectangle {
             width: 18
             height: 18
             radius: 9
             anchors.verticalCenter: thumb.verticalCenter
             x: thumb.x + thumb.width / 2 - width / 2
-            color: slider.boosted ? "#26ef7480" : "#2266d9c8"
+            color: slider.boosted ? "#26ef7480" : "#22c8955a"
             opacity: slider.dragging ? 0.95 : (trackMouse.containsMouse ? 0.65 : 0.35)
             Behavior on opacity { NumberAnimation { duration: 160 } }
         }

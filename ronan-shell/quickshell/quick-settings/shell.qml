@@ -1,5 +1,5 @@
 // Ronan Shell Quick Settings — native Quickshell / QtQuick reimplementation.
-// Arcane Glass theme: modern deep-navy glass + gilded fantasy runes + arcane teal gems.
+// Golden Glass theme: modern deep-espresso glass + gilded fantasy runes + warm bronze filigree.
 //
 // Toggle via:
 //   ~/.config/ronan-shell/scripts/quickshell-quick-settings-toggle.sh [mixer]
@@ -18,20 +18,20 @@ import Quickshell.Widgets
 ShellRoot {
     id: root
 
-    // ---- Arcane Glass palette: deep navy glass, gilded gold, arcane teal ----
-    readonly property color cBgDeep: "#080d15"
-    readonly property color cBgCard: "#111a28"
-    readonly property color cBgCardSoft: "#182436"
-    readonly property color cText: "#e8eef5"
-    readonly property color cTextBright: "#f8fbff"
-    readonly property color cSub: "#aab8cb"
-    readonly property color cMuted: "#708299"
+    // ---- Golden Glass palette: deep espresso glass, gilded gold, warm bronze ----
+    readonly property color cBgDeep: "#14110b"
+    readonly property color cBgCard: "#241d14"
+    readonly property color cBgCardSoft: "#292116"
+    readonly property color cText: "#f3efe2"
+    readonly property color cTextBright: "#fbf6ea"
+    readonly property color cSub: "#cbbd9f"
+    readonly property color cMuted: "#94835f"
     readonly property color cAccent: "#e9c170"
     readonly property color cAccentHi: "#ffe5a3"
     readonly property color cBronze: "#a98658"
-    readonly property color cGreen: "#7ed9a0"
+    readonly property color cGreen: "#a8b87e"
     readonly property color cRed: "#ef7480"
-    readonly property color cBlue: "#7aa2f7"
+    readonly property color cBlue: "#d3a45c"
     readonly property string fTitle: "Cinzel"
     readonly property string fMono: "JetBrainsMono Nerd Font Mono"
     readonly property string homeDir: Quickshell.env("HOME") || ""
@@ -157,20 +157,20 @@ ShellRoot {
     component GlassCard: Rectangle {
         id: card
         radius: 14
-        color: "#f2121c2b"
+        color: "#f2211b12"
         border.width: 1
         border.color: "#669c7b4f"
 
-        // Deep-glass wash: gilded crown with a cool arcane undertone
+        // Deep-glass wash: gilded crown with a cool warm amber undertone
         Rectangle {
             anchors.fill: parent
             radius: card.radius
             gradient: Gradient {
                 orientation: Gradient.Vertical
                 GradientStop { position: 0.0; color: "#1ce9c170" }
-                GradientStop { position: 0.18; color: "#0f66d9c8" }
+                GradientStop { position: 0.18; color: "#0fc8955a" }
                 GradientStop { position: 0.58; color: "#00000000" }
-                GradientStop { position: 1.0; color: "#0c66d9c8" }
+                GradientStop { position: 1.0; color: "#0cc8955a" }
             }
         }
 
@@ -344,12 +344,12 @@ ShellRoot {
         height: size
         radius: width / 2
         color: mouse.pressed
-            ? (dangerous ? "#40ef7480" : "#4066d9c8")
-            : (mouse.containsMouse ? (dangerous ? "#24ef7480" : "#2466d9c8") : "#1a101b2b")
+            ? (dangerous ? "#40ef7480" : "#40c8955a")
+            : (mouse.containsMouse ? (dangerous ? "#24ef7480" : "#24c8955a") : "#1a261f14")
         border.width: 1
         border.color: mouse.containsMouse
             ? (dangerous ? "#99ef7480" : "#99e9c170")
-            : "#33476382"
+            : "#334f3e28"
         scale: mouse.pressed ? 0.88 : 1.0
 
         Behavior on color { ColorAnimation { duration: 130 } }
@@ -388,11 +388,11 @@ ShellRoot {
         opacity: active ? 1 : 0.42
         color: primary
             ? (danger ? (mouse.containsMouse ? "#ff8b96" : root.cRed) : (mouse.containsMouse ? root.cAccentHi : root.cAccent))
-            : (mouse.containsMouse ? (danger ? "#26ef7480" : "#2266d9c8") : "#2e152235")
+            : (mouse.containsMouse ? (danger ? "#26ef7480" : "#22c8955a") : "#2e33281a")
         border.width: primary ? 0 : 1
         border.color: mouse.containsMouse
             ? (danger ? "#99ef7480" : "#99e9c170")
-            : "#3d3f5a78"
+            : "#3d5a482e"
         scale: mouse.pressed ? 0.94 : 1.0
 
         Behavior on color { ColorAnimation { duration: 130 } }
@@ -403,7 +403,7 @@ ShellRoot {
             id: pbText
             anchors.centerIn: parent
             text: pb.label
-            color: pb.primary ? "#07101d" : (mouse.containsMouse ? (pb.danger ? root.cRed : root.cAccentHi) : root.cText)
+            color: pb.primary ? "#100d08" : (mouse.containsMouse ? (pb.danger ? root.cRed : root.cAccentHi) : root.cText)
             font.family: root.fMono
             font.pixelSize: pb.compact ? 9 : 10
             font.bold: true
@@ -1409,11 +1409,11 @@ ShellRoot {
                 gradient: Gradient {
                     orientation: Gradient.Vertical
                     GradientStop { position: 0.0; color: "#00000000" }
-                    GradientStop { position: 1.0; color: "#66050912" }
+                    GradientStop { position: 1.0; color: "#66080604" }
                 }
             }
 
-            // ---- Compact arcane-glass panel (top-right) ----
+            // ---- Compact golden-glass panel (top-right) ----
             Rectangle {
                 id: panel
                 width: win.panelW
@@ -1425,9 +1425,9 @@ ShellRoot {
                 radius: 16
                 gradient: Gradient {
                     orientation: Gradient.Vertical
-                    GradientStop { position: 0.0; color: "#fb101927" }
-                    GradientStop { position: 0.42; color: "#fb0b111b" }
-                    GradientStop { position: 1.0; color: "#fb070b12" }
+                    GradientStop { position: 0.0; color: "#fb211a11" }
+                    GradientStop { position: 0.42; color: "#fb16120c" }
+                    GradientStop { position: 1.0; color: "#fb0e0b07" }
                 }
                 border.width: 1
                 border.color: "#99a98658"
@@ -1525,7 +1525,7 @@ ShellRoot {
                     GlassCard {
                         id: headerCard
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 64
+                        Layout.preferredHeight: 62
                         opacity: root.opened ? 1 : 0
                         transform: Translate {
                             y: root.opened ? 0 : -8
@@ -1543,7 +1543,7 @@ ShellRoot {
                             anchors.rightMargin: 7
                             anchors.topMargin: 8
                             anchors.bottomMargin: 8
-                            spacing: 7
+                            spacing: 6
 
                             // Profile avatar
                             Item {
@@ -1559,14 +1559,14 @@ ShellRoot {
                                     rotation: 45
                                     color: "transparent"
                                     border.width: 1
-                                    border.color: "#4066d9c8"
+                                    border.color: "#40c8955a"
                                 }
                                 ClippingWrapperRectangle {
                                     anchors.centerIn: parent
                                     width: 38
                                     height: 38
                                     radius: 19
-                                    color: "#1a283b"
+                                    color: "#2d2518"
                                     border.width: 1
                                     border.color: "#ccd9b26f"
                                     Item {
@@ -1606,9 +1606,9 @@ ShellRoot {
                                     maximumLineCount: 1
                                     color: root.cTextBright
                                     font.family: root.fTitle
-                                    font.pixelSize: 16
+                                    font.pixelSize: 13
                                     font.bold: true
-                                    font.letterSpacing: 0.5
+                                    font.letterSpacing: 0.4
                                 }
                                 Text {
                                     Layout.fillWidth: true
@@ -1636,9 +1636,9 @@ ShellRoot {
                                         Layout.preferredHeight: 5
                                         Layout.alignment: Qt.AlignVCenter
                                         radius: 2
-                                        color: "#080e18"
+                                        color: "#110e09"
                                         border.width: 1
-                                        border.color: "#59334c68"
+                                        border.color: "#59543f28"
                                         Rectangle {
                                             anchors.left: parent.left
                                             anchors.leftMargin: 1
@@ -1668,30 +1668,30 @@ ShellRoot {
                             // Session actions
                             RowLayout {
                                 Layout.alignment: Qt.AlignVCenter
-                                spacing: 4
+                                spacing: 3
 
                                 RoundIconButton {
-                                    size: 32
+                                    size: 30
                                     glyph: "󰒓"
                                     onClicked: root.openSettings()
                                 }
                                 RoundIconButton {
-                                    size: 32
+                                    size: 30
                                     glyph: "󰌾"
                                     onClicked: root.lockScreen()
                                 }
                                 RoundIconButton {
-                                    size: 32
+                                    size: 30
                                     glyph: "󰍃"
                                     onClicked: root.askPower("logout")
                                 }
                                 RoundIconButton {
-                                    size: 32
+                                    size: 30
                                     glyph: "󰜉"
                                     onClicked: root.askPower("restart")
                                 }
                                 RoundIconButton {
-                                    size: 32
+                                    size: 30
                                     glyph: "󰐥"
                                     dangerous: true
                                     onClicked: root.askPower("shutdown")
@@ -1772,9 +1772,9 @@ ShellRoot {
                                                 Layout.preferredHeight: 20
                                                 radius: 6
                                                 opacity: root.tilePage > 0 ? 1 : 0.32
-                                                color: prevMouse.containsMouse && root.tilePage > 0 ? "#3866d9c8" : "#cc111a28"
+                                                color: prevMouse.containsMouse && root.tilePage > 0 ? "#38c8955a" : "#cc241d14"
                                                 border.width: 1
-                                                border.color: prevMouse.containsMouse && root.tilePage > 0 ? "#b3e9c170" : "#59334c68"
+                                                border.color: prevMouse.containsMouse && root.tilePage > 0 ? "#b3e9c170" : "#59543f28"
                                                 scale: prevMouse.pressed && root.tilePage > 0 ? 0.9 : 1.0
                                                 Behavior on color { ColorAnimation { duration: 120 } }
                                                 Behavior on border.color { ColorAnimation { duration: 120 } }
@@ -1811,7 +1811,7 @@ ShellRoot {
                                                             width: root.tilePage === dotItem.index ? 7 : 4
                                                             height: width
                                                             rotation: 45
-                                                            color: root.tilePage === dotItem.index ? root.cAccentHi : "#40526a"
+                                                            color: root.tilePage === dotItem.index ? root.cAccentHi : "#75623f"
                                                             Behavior on width { FastSpatialAnim { duration: 220 } }
                                                             Behavior on height { FastSpatialAnim { duration: 220 } }
                                                             Behavior on color { ColorAnimation { duration: 160 } }
@@ -1830,9 +1830,9 @@ ShellRoot {
                                                 Layout.preferredHeight: 20
                                                 radius: 6
                                                 opacity: root.tilePage < 2 ? 1 : 0.32
-                                                color: nextMouse.containsMouse && root.tilePage < 2 ? "#3866d9c8" : "#cc111a28"
+                                                color: nextMouse.containsMouse && root.tilePage < 2 ? "#38c8955a" : "#cc241d14"
                                                 border.width: 1
-                                                border.color: nextMouse.containsMouse && root.tilePage < 2 ? "#b3e9c170" : "#59334c68"
+                                                border.color: nextMouse.containsMouse && root.tilePage < 2 ? "#b3e9c170" : "#59543f28"
                                                 scale: nextMouse.pressed && root.tilePage < 2 ? 0.9 : 1.0
                                                 Behavior on color { ColorAnimation { duration: 120 } }
                                                 Behavior on border.color { ColorAnimation { duration: 120 } }
@@ -1894,13 +1894,13 @@ ShellRoot {
                                                         unavailable: !root.wifiAvailable
                                                         cAccent: root.cAccent
                                                         cAccentHi: root.cAccentHi
-                                                        cInk: "#09111e"
+                                                        cInk: "#15110b"
                                                         cText: root.cText
                                                         cSub: root.cSub
                                                         cMuted: root.cMuted
-                                                        cCard: "#101927"
-                                                        cCardHover: "#1b2a3e"
-                                                        cBorder: "#26384e"
+                                                        cCard: "#221c12"
+                                                        cCardHover: "#2e2518"
+                                                        cBorder: "#443622"
                                                         fontFamily: root.fMono
                                                         onClicked: root.onWifiClicked()
                                                         onDoubleClicked: root.onWifiDouble()
@@ -1918,13 +1918,13 @@ ShellRoot {
                                                         unavailable: !root.btAvailable
                                                         cAccent: root.cAccent
                                                         cAccentHi: root.cAccentHi
-                                                        cInk: "#09111e"
+                                                        cInk: "#15110b"
                                                         cText: root.cText
                                                         cSub: root.cSub
                                                         cMuted: root.cMuted
-                                                        cCard: "#101927"
-                                                        cCardHover: "#1b2a3e"
-                                                        cBorder: "#26384e"
+                                                        cCard: "#221c12"
+                                                        cCardHover: "#2e2518"
+                                                        cBorder: "#443622"
                                                         fontFamily: root.fMono
                                                         onClicked: root.onBtClicked()
                                                         onDoubleClicked: root.onBtDouble()
@@ -1941,13 +1941,13 @@ ShellRoot {
                                                         active: root.dndOn
                                                         cAccent: root.cAccent
                                                         cAccentHi: root.cAccentHi
-                                                        cInk: "#09111e"
+                                                        cInk: "#15110b"
                                                         cText: root.cText
                                                         cSub: root.cSub
                                                         cMuted: root.cMuted
-                                                        cCard: "#101927"
-                                                        cCardHover: "#1b2a3e"
-                                                        cBorder: "#26384e"
+                                                        cCard: "#221c12"
+                                                        cCardHover: "#2e2518"
+                                                        cBorder: "#443622"
                                                         fontFamily: root.fMono
                                                         onClicked: root.toggleDnd()
                                                     }
@@ -1963,13 +1963,13 @@ ShellRoot {
                                                         unavailable: !root.micAvailable
                                                         cAccent: root.cAccent
                                                         cAccentHi: root.cAccentHi
-                                                        cInk: "#09111e"
+                                                        cInk: "#15110b"
                                                         cText: root.cText
                                                         cSub: root.cSub
                                                         cMuted: root.cMuted
-                                                        cCard: "#101927"
-                                                        cCardHover: "#1b2a3e"
-                                                        cBorder: "#26384e"
+                                                        cCard: "#221c12"
+                                                        cCardHover: "#2e2518"
+                                                        cBorder: "#443622"
                                                         fontFamily: root.fMono
                                                         onClicked: root.toggleMic()
                                                     }
@@ -1984,13 +1984,13 @@ ShellRoot {
                                                         active: root.powerMode === "performance"
                                                         cAccent: root.cAccent
                                                         cAccentHi: root.cAccentHi
-                                                        cInk: "#09111e"
+                                                        cInk: "#15110b"
                                                         cText: root.cText
                                                         cSub: root.cSub
                                                         cMuted: root.cMuted
-                                                        cCard: "#101927"
-                                                        cCardHover: "#1b2a3e"
-                                                        cBorder: "#26384e"
+                                                        cCard: "#221c12"
+                                                        cCardHover: "#2e2518"
+                                                        cBorder: "#443622"
                                                         fontFamily: root.fMono
                                                         onClicked: root.cyclePowerMode()
                                                     }
@@ -2005,13 +2005,13 @@ ShellRoot {
                                                         active: false
                                                         cAccent: root.cAccent
                                                         cAccentHi: root.cAccentHi
-                                                        cInk: "#09111e"
+                                                        cInk: "#15110b"
                                                         cText: root.cText
                                                         cSub: root.cSub
                                                         cMuted: root.cMuted
-                                                        cCard: "#101927"
-                                                        cCardHover: "#1b2a3e"
-                                                        cBorder: "#26384e"
+                                                        cCard: "#221c12"
+                                                        cCardHover: "#2e2518"
+                                                        cBorder: "#443622"
                                                         fontFamily: root.fMono
                                                         onClicked: root.takeScreenshot()
                                                     }
@@ -2048,13 +2048,13 @@ ShellRoot {
                                                         unavailable: !root.wifiAvailable && !root.btAvailable
                                                         cAccent: root.cAccent
                                                         cAccentHi: root.cAccentHi
-                                                        cInk: "#09111e"
+                                                        cInk: "#15110b"
                                                         cText: root.cText
                                                         cSub: root.cSub
                                                         cMuted: root.cMuted
-                                                        cCard: "#101927"
-                                                        cCardHover: "#1b2a3e"
-                                                        cBorder: "#26384e"
+                                                        cCard: "#221c12"
+                                                        cCardHover: "#2e2518"
+                                                        cBorder: "#443622"
                                                         fontFamily: root.fMono
                                                         onClicked: root.toggleAirplane()
                                                     }
@@ -2070,13 +2070,13 @@ ShellRoot {
                                                         unavailable: !root.wifiHasDevice
                                                         cAccent: root.cAccent
                                                         cAccentHi: root.cAccentHi
-                                                        cInk: "#09111e"
+                                                        cInk: "#15110b"
                                                         cText: root.cText
                                                         cSub: root.cSub
                                                         cMuted: root.cMuted
-                                                        cCard: "#101927"
-                                                        cCardHover: "#1b2a3e"
-                                                        cBorder: "#26384e"
+                                                        cCard: "#221c12"
+                                                        cCardHover: "#2e2518"
+                                                        cBorder: "#443622"
                                                         fontFamily: root.fMono
                                                         onClicked: root.toggleHotspot()
                                                     }
@@ -2091,13 +2091,13 @@ ShellRoot {
                                                         active: root.awakeOn
                                                         cAccent: root.cAccent
                                                         cAccentHi: root.cAccentHi
-                                                        cInk: "#09111e"
+                                                        cInk: "#15110b"
                                                         cText: root.cText
                                                         cSub: root.cSub
                                                         cMuted: root.cMuted
-                                                        cCard: "#101927"
-                                                        cCardHover: "#1b2a3e"
-                                                        cBorder: "#26384e"
+                                                        cCard: "#221c12"
+                                                        cCardHover: "#2e2518"
+                                                        cBorder: "#443622"
                                                         fontFamily: root.fMono
                                                         onClicked: root.toggleAwake()
                                                     }
@@ -2113,13 +2113,13 @@ ShellRoot {
                                                         unavailable: !root.darkAvailable
                                                         cAccent: root.cAccent
                                                         cAccentHi: root.cAccentHi
-                                                        cInk: "#09111e"
+                                                        cInk: "#15110b"
                                                         cText: root.cText
                                                         cSub: root.cSub
                                                         cMuted: root.cMuted
-                                                        cCard: "#101927"
-                                                        cCardHover: "#1b2a3e"
-                                                        cBorder: "#26384e"
+                                                        cCard: "#221c12"
+                                                        cCardHover: "#2e2518"
+                                                        cBorder: "#443622"
                                                         fontFamily: root.fMono
                                                         onClicked: root.toggleDark()
                                                     }
@@ -2135,13 +2135,13 @@ ShellRoot {
                                                         unavailable: !root.nlAvailable
                                                         cAccent: root.cAccent
                                                         cAccentHi: root.cAccentHi
-                                                        cInk: "#09111e"
+                                                        cInk: "#15110b"
                                                         cText: root.cText
                                                         cSub: root.cSub
                                                         cMuted: root.cMuted
-                                                        cCard: "#101927"
-                                                        cCardHover: "#1b2a3e"
-                                                        cBorder: "#26384e"
+                                                        cCard: "#221c12"
+                                                        cCardHover: "#2e2518"
+                                                        cBorder: "#443622"
                                                         fontFamily: root.fMono
                                                         onClicked: root.toggleNightLight()
                                                     }
@@ -2157,13 +2157,13 @@ ShellRoot {
                                                         unavailable: !root.recAvailable
                                                         cAccent: root.cAccent
                                                         cAccentHi: root.cAccentHi
-                                                        cInk: "#09111e"
+                                                        cInk: "#15110b"
                                                         cText: root.cText
                                                         cSub: root.cSub
                                                         cMuted: root.cMuted
-                                                        cCard: "#101927"
-                                                        cCardHover: "#1b2a3e"
-                                                        cBorder: "#26384e"
+                                                        cCard: "#221c12"
+                                                        cCardHover: "#2e2518"
+                                                        cBorder: "#443622"
                                                         fontFamily: root.fMono
                                                         onClicked: root.toggleRec()
                                                     }
@@ -2200,13 +2200,13 @@ ShellRoot {
                                                         unavailable: !root.vpnAvailable
                                                         cAccent: root.cAccent
                                                         cAccentHi: root.cAccentHi
-                                                        cInk: "#09111e"
+                                                        cInk: "#15110b"
                                                         cText: root.cText
                                                         cSub: root.cSub
                                                         cMuted: root.cMuted
-                                                        cCard: "#101927"
-                                                        cCardHover: "#1b2a3e"
-                                                        cBorder: "#26384e"
+                                                        cCard: "#221c12"
+                                                        cCardHover: "#2e2518"
+                                                        cBorder: "#443622"
                                                         fontFamily: root.fMono
                                                         onClicked: root.toggleVpn()
                                                     }
@@ -2222,13 +2222,13 @@ ShellRoot {
                                                         unavailable: true
                                                         cAccent: root.cAccent
                                                         cAccentHi: root.cAccentHi
-                                                        cInk: "#09111e"
+                                                        cInk: "#15110b"
                                                         cText: root.cText
                                                         cSub: root.cSub
                                                         cMuted: root.cMuted
-                                                        cCard: "#101927"
-                                                        cCardHover: "#1b2a3e"
-                                                        cBorder: "#26384e"
+                                                        cCard: "#221c12"
+                                                        cCardHover: "#2e2518"
+                                                        cBorder: "#443622"
                                                         fontFamily: root.fMono
                                                     }
                                                     Tile {
@@ -2243,13 +2243,13 @@ ShellRoot {
                                                         unavailable: true
                                                         cAccent: root.cAccent
                                                         cAccentHi: root.cAccentHi
-                                                        cInk: "#09111e"
+                                                        cInk: "#15110b"
                                                         cText: root.cText
                                                         cSub: root.cSub
                                                         cMuted: root.cMuted
-                                                        cCard: "#101927"
-                                                        cCardHover: "#1b2a3e"
-                                                        cBorder: "#26384e"
+                                                        cCard: "#221c12"
+                                                        cCardHover: "#2e2518"
+                                                        cBorder: "#443622"
                                                         fontFamily: root.fMono
                                                     }
                                                     Tile {
@@ -2264,13 +2264,13 @@ ShellRoot {
                                                         unavailable: true
                                                         cAccent: root.cAccent
                                                         cAccentHi: root.cAccentHi
-                                                        cInk: "#09111e"
+                                                        cInk: "#15110b"
                                                         cText: root.cText
                                                         cSub: root.cSub
                                                         cMuted: root.cMuted
-                                                        cCard: "#101927"
-                                                        cCardHover: "#1b2a3e"
-                                                        cBorder: "#26384e"
+                                                        cCard: "#221c12"
+                                                        cCardHover: "#2e2518"
+                                                        cBorder: "#443622"
                                                         fontFamily: root.fMono
                                                     }
                                                     Tile {
@@ -2285,13 +2285,13 @@ ShellRoot {
                                                         unavailable: true
                                                         cAccent: root.cAccent
                                                         cAccentHi: root.cAccentHi
-                                                        cInk: "#09111e"
+                                                        cInk: "#15110b"
                                                         cText: root.cText
                                                         cSub: root.cSub
                                                         cMuted: root.cMuted
-                                                        cCard: "#101927"
-                                                        cCardHover: "#1b2a3e"
-                                                        cBorder: "#26384e"
+                                                        cCard: "#221c12"
+                                                        cCardHover: "#2e2518"
+                                                        cBorder: "#443622"
                                                         fontFamily: root.fMono
                                                     }
                                                     Tile {
@@ -2306,13 +2306,13 @@ ShellRoot {
                                                         unavailable: true
                                                         cAccent: root.cAccent
                                                         cAccentHi: root.cAccentHi
-                                                        cInk: "#09111e"
+                                                        cInk: "#15110b"
                                                         cText: root.cText
                                                         cSub: root.cSub
                                                         cMuted: root.cMuted
-                                                        cCard: "#101927"
-                                                        cCardHover: "#1b2a3e"
-                                                        cBorder: "#26384e"
+                                                        cCard: "#221c12"
+                                                        cCardHover: "#2e2518"
+                                                        cBorder: "#443622"
                                                         fontFamily: root.fMono
                                                     }
                                                 }
@@ -2345,7 +2345,7 @@ ShellRoot {
                                                 cDanger: root.cRed
                                                 cText: root.cText
                                                 cSub: root.cSub
-                                                cTrack: "#111b2a"
+                                                cTrack: "#261f15"
                                                 fontFamily: root.fMono
                                                 onMoved: (v) => root.onVolumeMoved(v)
                                                 onCommitted: (v) => root.onVolumeCommitted(v)
@@ -2374,7 +2374,7 @@ ShellRoot {
                                                 cDanger: root.cRed
                                                 cText: root.cText
                                                 cSub: root.cSub
-                                                cTrack: "#111b2a"
+                                                cTrack: "#261f15"
                                                 fontFamily: root.fMono
                                                 onMoved: (v) => {
                                                     if (root.briAvailable)
@@ -2419,9 +2419,9 @@ ShellRoot {
                                             ClippingWrapperRectangle {
                                                 anchors.fill: parent
                                                 radius: 7
-                                                color: "#111b2a"
+                                                color: "#261f15"
                                                 border.width: 1
-                                                border.color: root.hasMedia ? "#6666d9c8" : "#26384e"
+                                                border.color: root.hasMedia ? "#66c8955a" : "#443622"
                                                 Item {
                                                     implicitWidth: 40
                                                     implicitHeight: 40
@@ -2559,9 +2559,9 @@ ShellRoot {
                                                 Layout.preferredWidth: notifBadgeText.implicitWidth + 9
                                                 Layout.preferredHeight: 15
                                                 radius: 4
-                                                color: "#0d1521"
+                                                color: "#1b160e"
                                                 border.width: 1
-                                                border.color: "#59334c68"
+                                                border.color: "#59543f28"
                                                 Layout.alignment: Qt.AlignVCenter
                                                 Text {
                                                     id: notifBadgeText
@@ -2587,7 +2587,7 @@ ShellRoot {
                                             Layout.preferredHeight: 1
                                             Layout.topMargin: 5
                                             Layout.bottomMargin: 1
-                                            color: "#2e26384e"
+                                            color: "#2e4a3a25"
                                         }
 
                                         ListView {
@@ -2643,7 +2643,7 @@ ShellRoot {
                                                     rotation: 45
                                                     color: "transparent"
                                                     border.width: 1
-                                                    border.color: "#66405a72"
+                                                    border.color: "#66806a44"
                                                     Layout.alignment: Qt.AlignVCenter
                                                 }
                                                 Text {
@@ -2780,7 +2780,7 @@ ShellRoot {
                                         Rectangle {
                                             Layout.fillWidth: true
                                             Layout.preferredHeight: 1
-                                            color: "#2e26384e"
+                                            color: "#2e4a3a25"
                                         }
 
                                         MixerRow {
@@ -2806,7 +2806,7 @@ ShellRoot {
                                         Rectangle {
                                             Layout.fillWidth: true
                                             Layout.preferredHeight: 1
-                                            color: "#2426384e"
+                                            color: "#244a3a25"
                                         }
 
                                         MixerRow {
@@ -2878,7 +2878,7 @@ ShellRoot {
                                         Rectangle {
                                             Layout.fillWidth: true
                                             Layout.preferredHeight: 1
-                                            color: "#2e26384e"
+                                            color: "#2e4a3a25"
                                         }
 
                                         ListView {
@@ -2958,7 +2958,7 @@ ShellRoot {
                                                     anchors.leftMargin: 2
                                                     anchors.rightMargin: 2
                                                     height: 1
-                                                    color: "#2426384e"
+                                                    color: "#244a3a25"
                                                 }
                                             }
                                         }
@@ -3003,7 +3003,7 @@ ShellRoot {
                     id: modalLayer
                     anchors.fill: parent
                     radius: panel.radius
-                    color: "#d4080e18"
+                    color: "#d40d0a06"
                     opacity: root.modalOpen ? 1 : 0
                     visible: opacity > 0.001
                     Behavior on opacity { EffectsAnim { duration: 180 } }
@@ -3019,7 +3019,7 @@ ShellRoot {
                         height: modalCol.implicitHeight + 30
                         anchors.centerIn: parent
                         radius: 14
-                        color: "#fb101929"
+                        color: "#fb211a11"
                         border.width: 1
                         border.color: root.modalKind === "shutdown" ? "#99ef7480" : "#b3e9c170"
                         scale: root.modalOpen ? 1.0 : 0.9
@@ -3103,7 +3103,7 @@ ShellRoot {
                             Rectangle {
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: 1
-                                color: "#2e26384e"
+                                color: "#2e4a3a25"
                             }
 
                             Text {

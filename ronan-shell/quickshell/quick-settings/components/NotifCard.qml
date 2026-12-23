@@ -2,7 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 
-// Arcane Glass notification row: gilded-to-arcane spine, clean modern type hierarchy.
+// Golden Glass notification row: gilded-to-bronze spine, clean modern type hierarchy.
 Rectangle {
     id: card
 
@@ -12,9 +12,9 @@ Rectangle {
     property string body: ""
     property string fontFamily: "JetBrainsMono Nerd Font Mono"
     property color cAccent: "#e9c170"
-    property color cArcane: "#66d9c8"
-    property color cText: "#e8eef5"
-    property color cSub: "#aab8cb"
+    property color cArcane: "#c8955a"
+    property color cText: "#f3efe2"
+    property color cSub: "#cbbd9f"
     property color cDanger: "#ef7480"
     property bool dismissible: notifId >= 0
 
@@ -23,12 +23,12 @@ Rectangle {
     width: ListView.view ? ListView.view.width : implicitWidth
     implicitHeight: col.implicitHeight + 14
     radius: 8
-    color: rowHover.hovered ? "#18314966" : "transparent"
+    color: rowHover.hovered ? "#1ce9c170" : "transparent"
     Behavior on color { ColorAnimation { duration: 140 } }
 
     HoverHandler { id: rowHover }
 
-    // Gilded-to-arcane rune spine
+    // Gilded-to-bronze rune spine
     Rectangle {
         anchors.left: parent.left
         anchors.leftMargin: 2
@@ -43,7 +43,7 @@ Rectangle {
             orientation: Gradient.Vertical
             GradientStop { position: 0.0; color: card.cAccent }
             GradientStop { position: 0.55; color: card.cArcane }
-            GradientStop { position: 1.0; color: "#0066d9c8" }
+            GradientStop { position: 1.0; color: "#00c8955a" }
         }
         Behavior on opacity { NumberAnimation { duration: 140 } }
     }
@@ -56,7 +56,7 @@ Rectangle {
         anchors.leftMargin: 8
         anchors.rightMargin: 4
         height: 1
-        color: "#2426384e"
+        color: "#244a3a25"
     }
 
     ColumnLayout {

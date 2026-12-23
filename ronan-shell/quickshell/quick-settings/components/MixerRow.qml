@@ -2,7 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 
-// Compact audio mixer row: title/subtitle above the Arcane Glass line slider.
+// Compact audio mixer row: title/subtitle above the Golden Glass line slider.
 ColumnLayout {
     id: row
 
@@ -16,10 +16,10 @@ ColumnLayout {
     property string fontFamily: "JetBrainsMono Nerd Font Mono"
     property color cAccent: "#e9c170"
     property color cAccentHi: "#ffe5a3"
-    property color cArcane: "#66d9c8"
+    property color cArcane: "#c8955a"
     property color cDanger: "#ef7480"
-    property color cText: "#e8eef5"
-    property color cSub: "#aab8cb"
+    property color cText: "#f3efe2"
+    property color cSub: "#cbbd9f"
 
     signal moved(real v)
     signal committed(real v)
