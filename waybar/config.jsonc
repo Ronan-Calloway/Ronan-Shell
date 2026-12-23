@@ -51,7 +51,7 @@
     "on-click": "~/.config/ronan-shell/scripts/ronan-ctl toggle bsd-launcher"
   },
   "niri/workspaces": {
-    "format": "",
+    "format": "{index}",
     "disable-scroll": false,
     "all-outputs": false
   },
@@ -130,7 +130,7 @@
     "on-click": "~/.config/ronan-shell/scripts/ronan-ctl toggle quick-settings",
     "tooltip-format": "Quick Settings"
   },
-  "height": 24,
+  "height": 28,
   "custom/kali-apps": {
     "exec": "/usr/bin/python3 ~/.config/ronan-shell/scripts/kali-waybar.py",
     "exec-if": "ls \"$HOME/.local/share/applications\"/kali-db-*.desktop >/dev/null 2>&1",

@@ -1,4 +1,4 @@
-/* === Rayin RPG · Rounded Horizontal Bar === */
+/* === Modern Notch Bar: top-attached islands === */
 * {
   font-family: "Adwaita Sans", "Noto Sans", "JetBrainsMono Nerd Font", sans-serif;
   font-size: 10px;
@@ -8,26 +8,25 @@
 }
 
 window#waybar {
-  background: rgba(18, 14, 11, 0.94);
+  background: transparent;
   color: #f3efe2;
   border: none;
-  border-bottom: 1px solid rgba(182, 128, 100, 0.30);
-  border-radius: 0;
-  padding: 0;
-  margin: 0;
-  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.04);
 }
 
+/* Islands hang from the top edge with rounded lower corners */
 .modules-left,
 .modules-center,
 .modules-right {
-  background: transparent;
-  border: none;
+  background: rgba(24, 20, 16, 0.96);
+  border: 1px solid rgba(182, 128, 100, 0.26);
+  border-top: none;
+  padding: 0 10px;
   margin: 0;
-  padding: 0 3px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
 }
-.modules-left { margin-left: 4px; }
-.modules-right { margin-right: 4px; }
+.modules-left { border-radius: 0 0 22px 0; margin-right: 0; padding-left: 8px; padding-right: 14px; border-left: none; }
+.modules-center { border-radius: 0 0 22px 22px; padding: 0 16px; }
+.modules-right { border-radius: 0 0 0 22px; padding-left: 14px; padding-right: 8px; border-right: none; }
 
 #custom-launcher,
 #custom-db-apps,
@@ -53,9 +52,9 @@ window#waybar {
   background: #f5bf56;
   color: #18120c;
   border: none;
-  border-radius: 99px;
+  border-radius: 10px;
   padding: 0 6px;
-  margin: 3px 2px 3px 0;
+  margin: 4px 2px 3px 0;
   font-size: 10px;
   font-weight: 800;
 }
@@ -65,11 +64,11 @@ window#waybar {
 #custom-nix-apps,
 #custom-bsd-apps,
 #custom-kali-apps {
-  background: rgba(39, 31, 23, 0.95);
+  background: transparent;
   border: 1px solid rgba(182, 128, 100, 0.24);
-  border-radius: 99px;
+  border-radius: 10px;
   padding: 0 5px;
-  margin: 3px 1px;
+  margin: 4px 1px;
   font-size: 10px;
   font-weight: 600;
 }
@@ -90,42 +89,35 @@ window#waybar {
 #custom-kali-apps.stopped { opacity: 0.70; }
 
 #workspaces {
-  background: rgba(39, 31, 23, 0.95);
+  background: transparent;
   border: 1px solid rgba(182, 128, 100, 0.24);
-  border-radius: 99px;
+  border-radius: 10px;
   padding: 0 4px;
-  margin: 3px 2px;
+  margin: 4px 2px;
 }
 #workspaces button {
-  padding: 0;
-  margin: 6px 2px;
-  min-height: 4px;
-  min-width: 12px;
+  padding: 0 7px;
+  margin: 4px 1px;
   border: none;
-  border-radius: 99px;
-  background: rgba(201, 189, 164, 0.34);
-  color: transparent;
-  font-size: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #96876f;
+  font-size: 10px;
+  font-weight: 700;
   box-shadow: none;
-  transition: min-width 150ms ease, background-color 150ms ease;
+  transition: background-color 150ms ease, color 150ms ease;
 }
-#workspaces button:hover { background: rgba(245, 191, 86, 0.55); }
+#workspaces button:hover { background: rgba(245, 191, 86, 0.16); color: #f3efe2; }
 #workspaces button.active,
-#workspaces button.focused {
-  min-width: 24px;
-  background: #f5bf56;
-}
-#workspaces button.urgent {
-  min-width: 12px;
-  background: #d46a5f;
-}
+#workspaces button.focused { background: #f5bf56; color: #18120c; }
+#workspaces button.urgent { background: #d46a5f; color: #18120c; }
 
 #custom-media {
-  background: rgba(39, 31, 23, 0.95);
+  background: transparent;
   border: 1px solid rgba(245, 191, 86, 0.24);
-  border-radius: 99px;
+  border-radius: 10px;
   padding: 0 6px;
-  margin: 3px 1px;
+  margin: 4px 1px;
   color: #f3efe2;
   font-size: 9.5px;
   font-weight: 600;
@@ -145,11 +137,11 @@ window#waybar {
 /* --- Center: clock only --- */
 #clock {
   color: #f5e6c8;
-  background: rgba(39, 31, 23, 0.95);
+  background: transparent;
   border: 1px solid rgba(182, 128, 100, 0.24);
-  border-radius: 99px;
+  border-radius: 10px;
   padding: 0 8px;
-  margin: 3px 0;
+  margin: 4px 0;
   font-size: 10px;
   font-weight: 700;
 }
@@ -157,11 +149,11 @@ window#waybar {
 
 /* --- Right --- */
 #custom-hermes {
-  background: rgba(39, 31, 23, 0.95);
+  background: transparent;
   border: 1px solid rgba(245, 191, 86, 0.26);
-  border-radius: 99px;
+  border-radius: 10px;
   padding: 0 5px;
-  margin: 3px 1px;
+  margin: 4px 1px;
   color: #f5bf56;
   font-size: 9.5px;
 }
@@ -172,11 +164,11 @@ window#waybar {
 }
 
 #custom-sysmon {
-  background: rgba(39, 31, 23, 0.95);
+  background: transparent;
   border: 1px solid rgba(141, 181, 128, 0.26);
-  border-radius: 99px;
+  border-radius: 10px;
   padding: 0 5px;
-  margin: 3px 1px;
+  margin: 4px 1px;
   color: #a9d19b;
   font-size: 9.5px;
 }
@@ -188,11 +180,11 @@ window#waybar {
 #bluetooth,
 #pulseaudio,
 #battery {
-  background: rgba(39, 31, 23, 0.95);
+  background: transparent;
   border: 1px solid rgba(182, 128, 100, 0.22);
-  border-radius: 99px;
+  border-radius: 10px;
   padding: 0 5px;
-  margin: 3px 1px;
+  margin: 4px 1px;
   font-size: 9.5px;
 }
 #custom-network, #network { color: #a9d19b; }
@@ -235,7 +227,7 @@ window#waybar {
   color: #f3efe2;
   min-width: 14px;
   padding: 0 3px 0 1px;
-  margin: 3px 0;
+  margin: 4px 0;
   font-size: 11px;
 }
 #custom-quick-settings:hover { color: #f5bf56; }
@@ -243,7 +235,7 @@ window#waybar {
 tooltip {
   background: rgba(22, 18, 14, 0.96);
   border: 1px solid rgba(245, 191, 86, 0.36);
-  border-radius: 99px;
+  border-radius: 12px;
   color: #f3efe2;
   font-size: 10px;
 }

@@ -1,7 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 
-// Golden Glass line slider: recessed rail, gilded rune ticks and diamond focus.
+// Minimalist slider: thick soft track, round thumb, flat accent fill.
 Item {
     id: slider
 
@@ -16,18 +16,19 @@ Item {
     property bool available: true
     property bool interactiveIcon: true
     property bool showExpand: false
-    property bool showTicks: true
+    property bool showTicks: false
     property bool dragging: false
     property real localValue: value
 
-    property color cAccent: "#e9c170"
-    property color cAccentHi: "#ffe5a3"
-    property color cArcane: "#c8955a"
+    property color cAccent: "#f5bf56"
+    property color cAccentHi: "#ffe084"
+    property color cArcane: "#b68064"
     property color cDanger: "#ef7480"
     property color cText: "#f3efe2"
-    property color cSub: "#cbbd9f"
-    property color cTrack: "#16120c"
+    property color cSub: "#c9bda4"
+    property color cTrack: "#2b231b"
     property string fontFamily: "JetBrainsMono Nerd Font Mono"
+    property string labelFont: "Adwaita Sans, Noto Sans"
 
     signal moved(real v)
     signal committed(real v)
@@ -37,7 +38,7 @@ Item {
     readonly property real shown: dragging ? localValue : value
     readonly property real ratio: Math.max(0, Math.min(1, (shown - from) / Math.max(1, to - from)))
 
-    implicitHeight: 34
+    implicitHeight: 38
     implicitWidth: 260
     opacity: available ? 1 : 0.42
 
@@ -47,7 +48,7 @@ Item {
     }
 
     function valueAt(mx, trackWidth) {
-        const pad = 5.5
+        const pad = 8
         const usable = Math.max(1, trackWidth - pad * 2)
         const r = Math.max(0, Math.min(1, (mx - pad) / usable))
         return clampValue(from + r * (to - from))
@@ -58,29 +59,26 @@ Item {
         id: lead
         anchors.left: parent.left
         anchors.verticalCenter: parent.verticalCenter
-        width: 22 + (slider.label.length > 0 ? 6 + labelTxt.implicitWidth : 0)
-        height: 22
+        width: 26 + (slider.label.length > 0 ? 6 + labelTxt.implicitWidth : 0)
+        height: 26
 
         Rectangle {
             id: iconBtn
-            width: 22
-            height: 22
-            radius: 7
-            color: iconMouse.containsMouse && slider.interactiveIcon ? "#24c8955a" : "#1a241d12"
-            border.width: 1
-            border.color: iconMouse.containsMouse && slider.interactiveIcon ? "#99e9c170" : "#334f3e28"
+            width: 26
+            height: 26
+            radius: 13
+            color: iconMouse.containsMouse && slider.interactiveIcon ? "#332b21" : "transparent"
             scale: iconMouse.pressed ? 0.9 : 1.0
             Behavior on color { ColorAnimation { duration: 140 } }
-            Behavior on border.color { ColorAnimation { duration: 140 } }
-            Behavior on scale { NumberAnimation { duration: 170; easing.type: Easing.OutBack; easing.overshoot: 2.0 } }
+            Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
 
             Text {
                 anchors.centerIn: parent
                 text: slider.icon
                 color: slider.muted ? slider.cDanger : (iconMouse.containsMouse && slider.interactiveIcon ? slider.cAccentHi : slider.cText)
                 font.family: slider.fontFamily
-                font.pixelSize: 13
-                Behavior on color { ColorAnimation { duration: 160 } }
+                font.pixelSize: 14
+                Behavior on color { ColorAnimation { duration: 150 } }
             }
             MouseArea {
                 id: iconMouse
@@ -96,14 +94,13 @@ Item {
             id: labelTxt
             visible: slider.label.length > 0
             anchors.left: iconBtn.right
-            anchors.leftMargin: 6
+            anchors.leftMargin: 4
             anchors.verticalCenter: parent.verticalCenter
             text: slider.label
             color: slider.cSub
-            font.family: slider.fontFamily
-            font.pixelSize: 8
+            font.family: slider.labelFont
+            font.pixelSize: 11
             font.bold: true
-            font.letterSpacing: 1.0
         }
     }
 
@@ -111,26 +108,23 @@ Item {
     Rectangle {
         id: expandBtn
         visible: slider.showExpand
-        width: 20
-        height: 20
-        radius: 7
+        width: 22
+        height: 22
+        radius: 11
         anchors.verticalCenter: parent.verticalCenter
         anchors.right: parent.right
-        color: expandMouse.containsMouse ? "#24c8955a" : "#1a241d12"
-        border.width: 1
-        border.color: expandMouse.containsMouse ? "#99e9c170" : "#334f3e28"
+        color: expandMouse.containsMouse ? "#332b21" : "transparent"
         scale: expandMouse.pressed ? 0.88 : 1.0
         Behavior on color { ColorAnimation { duration: 140 } }
-        Behavior on border.color { ColorAnimation { duration: 140 } }
-        Behavior on scale { NumberAnimation { duration: 170; easing.type: Easing.OutBack; easing.overshoot: 2.1 } }
+        Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
 
         Text {
             anchors.centerIn: parent
             anchors.verticalCenterOffset: -1
             text: "›"
             color: expandMouse.containsMouse ? slider.cAccentHi : slider.cSub
-            font.family: slider.fontFamily
-            font.pixelSize: 12
+            font.family: slider.labelFont
+            font.pixelSize: 14
             font.bold: true
         }
         MouseArea {
@@ -147,106 +141,74 @@ Item {
         id: pctLabel
         anchors.verticalCenter: parent.verticalCenter
         anchors.right: expandBtn.visible ? expandBtn.left : parent.right
-        anchors.rightMargin: 5
-        width: 34
+        anchors.rightMargin: 4
+        width: 38
         horizontalAlignment: Text.AlignRight
         text: Math.round(slider.shown) + "%"
         color: slider.boosted || slider.muted ? slider.cDanger : slider.cText
-        font.family: slider.fontFamily
-        font.pixelSize: 9
+        font.family: slider.labelFont
+        font.pixelSize: 11
         font.bold: slider.boosted || slider.muted
-        Behavior on color { ColorAnimation { duration: 160 } }
+        Behavior on color { ColorAnimation { duration: 150 } }
     }
 
-    // ---- Recessed rail + gilded ticks + diamond thumb ----
+    // ---- Thick track + round thumb ----
     Item {
         id: track
         anchors.left: lead.right
-        anchors.leftMargin: 7
+        anchors.leftMargin: 6
         anchors.right: pctLabel.left
         anchors.rightMargin: 6
         anchors.verticalCenter: parent.verticalCenter
-        height: 22
+        height: 26
 
         Rectangle {
             id: rail
             anchors.left: parent.left
             anchors.right: parent.right
-            y: 5
-            height: 4
-            radius: 2
+            anchors.verticalCenter: parent.verticalCenter
+            height: 6
+            radius: 3
             color: slider.cTrack
-            border.width: 1
-            border.color: "#4a3a26"
         }
 
         Rectangle {
             id: fill
             x: 0
-            y: rail.y
+            anchors.verticalCenter: parent.verticalCenter
             height: rail.height
-            radius: 2
-            width: Math.max(0, thumb.x + thumb.width / 2)
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0.0; color: slider.boosted ? slider.cDanger : "#8f6e45" }
-                GradientStop { position: 0.55; color: slider.boosted ? "#ff9d8e" : slider.cAccent }
-                GradientStop { position: 1.0; color: slider.boosted ? "#ffc1b8" : slider.cAccentHi }
-            }
-        }
-
-        Repeater {
-            model: slider.showTicks ? 11 : 0
-            delegate: Rectangle {
-                required property int index
-                x: index * (track.width - 1) / 10
-                y: 13
-                width: 1
-                height: index % 5 === 0 ? 4 : 2
-                color: (index / 10.0) <= slider.ratio ? slider.cAccent : "#6b5838"
-                opacity: index % 5 === 0 ? 0.85 : 0.62
-            }
-        }
-
-        // Golden glow dot under the thumb
-        Rectangle {
-            width: 18
-            height: 18
-            radius: 9
-            anchors.verticalCenter: thumb.verticalCenter
-            x: thumb.x + thumb.width / 2 - width / 2
-            color: slider.boosted ? "#26ef7480" : "#22c8955a"
-            opacity: slider.dragging ? 0.95 : (trackMouse.containsMouse ? 0.65 : 0.35)
-            Behavior on opacity { NumberAnimation { duration: 160 } }
+            radius: 3
+            width: Math.max(height, thumb.x + thumb.width / 2)
+            color: slider.boosted ? slider.cDanger : slider.cAccent
+            Behavior on color { ColorAnimation { duration: 160 } }
         }
 
         Rectangle {
             id: thumb
-            width: 11
-            height: 11
-            radius: 2
-            y: rail.y + rail.height / 2 - height / 2
+            width: 16
+            height: 16
+            radius: 8
+            anchors.verticalCenter: parent.verticalCenter
             x: (track.width - width) * slider.ratio
-            rotation: 45
-            color: slider.boosted ? "#ffe0d8" : "#fff6df"
+            color: slider.boosted ? "#ffe0d8" : "#f3efe2"
             border.width: 2
             border.color: slider.boosted ? slider.cDanger : slider.cAccent
-            scale: slider.dragging ? 1.16 : (trackMouse.containsMouse ? 1.07 : 1.0)
+            scale: slider.dragging ? 1.25 : (trackMouse.containsMouse ? 1.1 : 1.0)
             Behavior on x {
                 enabled: !slider.dragging
-                NumberAnimation { duration: 190; easing.type: Easing.OutCubic }
+                NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
             }
             Behavior on scale {
-                NumberAnimation { duration: 160; easing.type: Easing.OutBack; easing.overshoot: 2.1 }
+                NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
             }
-            Behavior on border.color { ColorAnimation { duration: 160 } }
+            Behavior on border.color { ColorAnimation { duration: 150 } }
         }
 
         MouseArea {
             id: trackMouse
             anchors.fill: parent
-            anchors.topMargin: -6
-            anchors.bottomMargin: -6
+            anchors.topMargin: -4
+            anchors.bottomMargin: -4
             enabled: slider.available
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
