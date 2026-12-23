@@ -1806,28 +1806,62 @@ ShellRoot {
 
                     Item { Layout.fillWidth: true }
 
-                    // Quick Action Buttons (Lock / Settings / Close)
+                    // Quick Action Buttons (Power / Settings / Close)
                     Row {
                         spacing: 6
 
                         Repeater {
                             model: [
                                 { icon: "", tip: "Lock", cmd: ["/bin/sh", root.lockscriptPath], danger: false },
+                                { icon: "󰤄", tip: "Suspend", cmd: ["systemctl", "suspend"], danger: false },
+                                { icon: "󰍃", tip: "Logout", cmd: ["niri", "msg", "action", "quit"], danger: false },
+                                { icon: "󰜉", tip: "Restart", cmd: ["systemctl", "reboot"], danger: true },
+                                { icon: "⏻", tip: "Shutdown", cmd: ["systemctl", "poweroff"], danger: true },
                                 { icon: "⚙", tip: "Settings", cmd: [root.homeDir + "/.config/ronan-shell/scripts/ronan-ctl", "toggle", "ronan-settings"], danger: false }
                             ]
                             delegate: Rectangle {
                                 required property var modelData
                                 width: 32; height: 32; radius: 16
-                                color: actMa.containsMouse ? root.withAlpha(root.cAccent, 0.2) : root.withAlpha(root.cBgSoft, 0.7)
+                                color: actMa.containsMouse
+                                    ? root.withAlpha(modelData.danger ? root.cRed : root.cAccent, 0.22)
+                                    : root.withAlpha(root.cBgSoft, 0.7)
                                 border.width: 1
-                                border.color: root.withAlpha(root.cOutline, 0.4)
+                                border.color: actMa.containsMouse
+                                    ? root.withAlpha(modelData.danger ? root.cRed : root.cAccent, 0.55)
+                                    : root.withAlpha(root.cOutline, 0.4)
+                                Behavior on color { ColorAnimation { duration: 120 } }
+
                                 Text {
                                     anchors.centerIn: parent
                                     text: modelData.icon
-                                    color: actMa.containsMouse ? root.cAccent : root.cSub
+                                    color: actMa.containsMouse ? (modelData.danger ? root.cRed : root.cAccent) : root.cSub
                                     font.family: root.fMono
                                     font.pixelSize: 13
                                 }
+
+                                Rectangle {
+                                    visible: actMa.containsMouse
+                                    z: 50
+                                    anchors.bottom: parent.top
+                                    anchors.bottomMargin: 6
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    width: tipLbl.implicitWidth + 14
+                                    height: 22
+                                    radius: 7
+                                    color: root.withAlpha(root.cBgDeep, 0.96)
+                                    border.width: 1
+                                    border.color: root.withAlpha(modelData.danger ? root.cRed : root.cAccent, 0.4)
+                                    Text {
+                                        id: tipLbl
+                                        anchors.centerIn: parent
+                                        text: modelData.tip
+                                        color: modelData.danger ? root.cRed : root.cText
+                                        font.family: root.fSans
+                                        font.pixelSize: 10
+                                        font.weight: Font.DemiBold
+                                    }
+                                }
+
                                 MouseArea {
                                     id: actMa
                                     anchors.fill: parent
