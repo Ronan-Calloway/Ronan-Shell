@@ -1,7 +1,8 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Layouts
 
-// Minimalist quick-settings tile: rounded surface, filled accent when active.
+// Modern horizontal quick-settings pill tile (ricing style, Warm Obsidian & Amber Glass).
 Rectangle {
     id: tile
 
@@ -11,6 +12,7 @@ Rectangle {
     property bool active: false
     property bool unavailable: false
     property bool warn: false
+    property bool hasChevron: false
     property int slotIndex: 0
     property string fontFamily: "JetBrainsMono Nerd Font Mono"
     property string labelFont: "Adwaita Sans, Noto Sans"
@@ -22,20 +24,21 @@ Rectangle {
     property color cText: "#f5f1e6"
     property color cSub: "#c4bba8"
     property color cMuted: "#968c7a"
-    property color cCard: "#2a251e"
-    property color cCardHover: "#342b21"
-    property color cBorder: "#3d3327"
+    property color cCard: "#242019"
+    property color cCardHover: "#2e2820"
+    property color cBorder: "#383024"
 
     signal clicked()
     signal secondaryClicked()
     signal doubleClicked()
+    signal chevronClicked()
 
     readonly property bool hovered: hover.containsMouse && !unavailable
 
-    implicitWidth: 120
-    implicitHeight: 66
-    opacity: unavailable ? 0.42 : 1.0
-    radius: 14
+    implicitWidth: 180
+    implicitHeight: 58
+    opacity: unavailable ? 0.45 : 1.0
+    radius: 16
     color: active
         ? (hovered ? Qt.lighter(cAccent, 1.06) : cAccent)
         : (hovered ? cCardHover : cCard)
@@ -44,68 +47,111 @@ Rectangle {
         if (active)
             return "transparent"
         if (unavailable)
-            return "#2e261d"
+            return "#2b241b"
         if (warn)
             return cAccentHi
-        return hovered ? "#5a4b38" : cBorder
+        return hovered ? "#524432" : cBorder
     }
-    scale: hover.pressed ? 0.96 : 1.0
+    scale: hover.pressed ? 0.97 : 1.0
 
     Behavior on color { ColorAnimation { duration: 160; easing.type: Easing.OutCubic } }
     Behavior on border.color { ColorAnimation { duration: 180; easing.type: Easing.OutCubic } }
-    Behavior on scale {
-        NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
-    }
+    Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
 
-    // Main glyph
-    Text {
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.top: parent.top
-        anchors.topMargin: 10
-        text: tile.icon
-        color: tile.active ? tile.cInk : (tile.warn ? tile.cAccentHi : (tile.unavailable ? tile.cMuted : tile.cText))
-        font.family: tile.fontFamily
-        font.pixelSize: 19
-        Behavior on color { ColorAnimation { duration: 160 } }
-    }
+    RowLayout {
+        anchors.fill: parent
+        anchors.leftMargin: 10
+        anchors.rightMargin: 10
+        spacing: 10
 
-    Column {
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: 8
-        width: parent.width - 8
-        spacing: 1
-
-        Text {
-            width: parent.width
-            horizontalAlignment: Text.AlignHCenter
-            text: tile.title
-            elide: Text.ElideRight
-            maximumLineCount: 1
-            color: tile.active ? tile.cInk : tile.cText
-            font.family: tile.labelFont
-            font.pixelSize: 11
-            font.bold: true
+        // Circular icon badge
+        Rectangle {
+            Layout.preferredWidth: 36
+            Layout.preferredHeight: 36
+            Layout.alignment: Qt.AlignVCenter
+            radius: 18
+            color: tile.active ? Qt.rgba(0.11, 0.08, 0.04, 0.18) : Qt.rgba(1, 1, 1, 0.06)
             Behavior on color { ColorAnimation { duration: 160 } }
+
+            Text {
+                anchors.centerIn: parent
+                text: tile.icon
+                color: tile.active ? tile.cInk : (tile.warn ? tile.cAccentHi : (tile.unavailable ? tile.cMuted : tile.cText))
+                font.family: tile.fontFamily
+                font.pixelSize: 16
+                Behavior on color { ColorAnimation { duration: 160 } }
+            }
         }
-        Text {
-            width: parent.width
-            horizontalAlignment: Text.AlignHCenter
-            visible: tile.subtitle.length > 0
-            text: tile.subtitle
-            elide: Text.ElideRight
-            maximumLineCount: 1
-            color: tile.active ? "#4a3810" : (tile.warn ? tile.cAccentHi : tile.cSub)
-            font.family: tile.labelFont
-            font.pixelSize: 9
-            opacity: 0.92
-            Behavior on color { ColorAnimation { duration: 160 } }
+
+        // Title + Subtitle
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.alignment: Qt.AlignVCenter
+            spacing: 1
+
+            Text {
+                Layout.fillWidth: true
+                text: tile.title
+                elide: Text.ElideRight
+                maximumLineCount: 1
+                color: tile.active ? tile.cInk : tile.cText
+                font.family: tile.labelFont
+                font.pixelSize: 12
+                font.bold: true
+                Behavior on color { ColorAnimation { duration: 160 } }
+            }
+            Text {
+                Layout.fillWidth: true
+                visible: tile.subtitle.length > 0
+                text: tile.subtitle
+                elide: Text.ElideRight
+                maximumLineCount: 1
+                color: tile.active ? "#3d2d0a" : (tile.warn ? tile.cAccentHi : tile.cSub)
+                font.family: tile.labelFont
+                font.pixelSize: 10
+                Behavior on color { ColorAnimation { duration: 160 } }
+            }
+        }
+
+        // Optional chevron button for submenu (Network / Bluetooth)
+        Rectangle {
+            visible: tile.hasChevron
+            Layout.preferredWidth: 24
+            Layout.preferredHeight: 28
+            Layout.alignment: Qt.AlignVCenter
+            radius: 12
+            color: chevMouse.containsMouse
+                ? (tile.active ? Qt.rgba(0, 0, 0, 0.14) : Qt.rgba(1, 1, 1, 0.08))
+                : "transparent"
+            z: 2
+
+            Text {
+                anchors.centerIn: parent
+                text: "›"
+                color: tile.active ? tile.cInk : tile.cSub
+                font.family: tile.labelFont
+                font.pixelSize: 16
+                font.bold: true
+            }
+
+            MouseArea {
+                id: chevMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                enabled: tile.hasChevron && !tile.unavailable
+                cursorShape: Qt.PointingHandCursor
+                onClicked: (mouse) => {
+                    mouse.accepted = true
+                    tile.chevronClicked()
+                }
+            }
         }
     }
 
     MouseArea {
         id: hover
         anchors.fill: parent
+        anchors.rightMargin: tile.hasChevron ? 30 : 0
         hoverEnabled: true
         enabled: !tile.unavailable
         acceptedButtons: Qt.LeftButton | Qt.RightButton

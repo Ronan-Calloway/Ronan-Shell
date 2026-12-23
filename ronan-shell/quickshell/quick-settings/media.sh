@@ -1,19 +1,34 @@
 #!/bin/sh
 # Media probe for the Quickshell quick settings panel.
-# Prints: status<TAB>artist<TAB>title<TAB>localArtPath
+# Prints: status<TAB>artist<TAB>title<TAB>localArtPath<TAB>positionSec<TAB>lengthSec
 command -v playerctl >/dev/null 2>&1 || exit 0
-raw="$(playerctl -p spotify metadata --format '{{artist}}	{{title}}	{{mpris:artUrl}}' 2>/dev/null)"
-[ -n "$raw" ] || exit 0
+raw="$(playerctl -p spotify metadata --format '{{artist}}	{{title}}	{{mpris:artUrl}}	{{position}}	{{mpris:length}}' 2>/dev/null)"
 st="$(playerctl -p spotify status 2>/dev/null)"
+if [ -z "$raw" ]; then
+    raw="$(playerctl metadata --format '{{artist}}	{{title}}	{{mpris:artUrl}}	{{position}}	{{mpris:length}}' 2>/dev/null)"
+    st="$(playerctl status 2>/dev/null)"
+fi
+[ -n "$raw" ] || exit 0
 printf '%s\t%s\n' "$raw" "$st" | /usr/bin/python3 -c '
-import hashlib, json, os, sys, urllib.parse, urllib.request
+import hashlib, os, sys, urllib.parse, urllib.request
 
 line = sys.stdin.readline().rstrip("\n")
 parts = line.split("\t")
 artist = parts[0] if len(parts) > 0 else ""
 title = parts[1] if len(parts) > 1 else ""
 art = parts[2] if len(parts) > 2 else ""
-status = parts[3] if len(parts) > 3 else ""
+pos_us = parts[3] if len(parts) > 3 else "0"
+len_us = parts[4] if len(parts) > 4 else "0"
+status = parts[5] if len(parts) > 5 else ""
+
+try:
+    pos_s = max(0.0, float(pos_us) / 1_000_000.0)
+except Exception:
+    pos_s = 0.0
+try:
+    len_s = max(0.0, float(len_us) / 1_000_000.0)
+except Exception:
+    len_s = 0.0
 
 resolved = ""
 if art.startswith("file://"):
@@ -39,5 +54,5 @@ elif art.startswith(("http://", "https://")):
     if os.path.isfile(cache_file):
         resolved = cache_file
 
-print("\t".join((status, artist, title, resolved)))
+print("\t".join((status, artist, title, resolved, f"{pos_s:.1f}", f"{len_s:.1f}")))
 '
