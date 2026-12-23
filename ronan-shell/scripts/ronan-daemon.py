@@ -27,7 +27,6 @@ LEGACY_PID_FILES = (
     "widgets.pid",
     "notify.pid",
     "osd.pid",
-    "edge-drawer.pid",
 )
 
 
@@ -42,11 +41,10 @@ def _load_module(name, filename):
 
 
 class RonanDaemon:
-    """Host notification daemon, edge drawer, OSD, desktop widgets, and dock in one GTK loop."""
+    """Host notification daemon, OSD, desktop widgets, and dock in one GTK loop."""
 
     def __init__(self):
         self._notify_mod = _load_module("ronan_notify_mod", "ronan-notify.py")
-        self._drawer_mod = _load_module("ronan_drawer_mod", "right-edge-drawer.py")
         self._osd_mod = _load_module("ronan_osd_mod", "osd.py")
         self._widgets_mod = _load_module("ronan_widgets_mod", "desktop-widgets.py")
         self._dock_mod = _load_module("ronan_dock_mod", "ronan-dock.py")
@@ -55,7 +53,6 @@ class RonanDaemon:
         self.merged_css = b"\n".join(
             (
                 self._notify_mod.CSS,
-                self._drawer_mod.CSS,
                 self._osd_mod.CSS,
                 self._widgets_mod.CSS,
                 self._dock_mod.CSS,
@@ -65,8 +62,6 @@ class RonanDaemon:
         self.catalog = ronan_common.AppCatalog()
 
         self.notify = self._notify_mod.NotificationDaemon(register_signals=False)
-        self.edge_handle = self._drawer_mod.EdgeHandleWindow()
-        self.edge_handle.show_all()
         self.osd = self._osd_mod.OsdWindow(quit_on_destroy=False)
 
         self.left_widgets = None
@@ -103,8 +98,7 @@ class RonanDaemon:
         except OSError:
             pass
         stop_flag = os.path.join(ronan_common.RUNTIME_DIR, "dock.stop")
-        hh_flag = os.path.join(ronan_common.RUNTIME_DIR, "handheld.active")
-        return not os.path.exists(stop_flag) and not os.path.exists(hh_flag)
+        return not os.path.exists(stop_flag)
 
     def _reload_css(self):
         ronan_theme.invalidate_cache()
@@ -394,7 +388,7 @@ class RonanDaemon:
             except Exception:
                 pass
             self.live_bg = None
-        for attr in ("osd", "edge_handle", "notify"):
+        for attr in ("osd", "notify"):
             win = getattr(self, attr, None)
             if win is not None:
                 try:

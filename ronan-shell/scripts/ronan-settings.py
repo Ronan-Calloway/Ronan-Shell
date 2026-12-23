@@ -1869,7 +1869,6 @@ class RonanSettingsApp(Gtk.Window):
         act_opts = (
             ("terminal", "Terminal"),
             ("screenshot", "Screenshot"),
-            ("handheld", "Handheld"),
             ("dnd", "Do Not Disturb"),
             ("lock", "Lock"),
             ("suspend", "Suspend"),
@@ -1880,9 +1879,9 @@ class RonanSettingsApp(Gtk.Window):
             ("quick", "Quick Settings"),
             ("center", "Center"),
         )
-        cur_acts = w.get("actions") or ["terminal", "screenshot", "handheld", "dnd", "lock", "suspend"]
+        cur_acts = w.get("actions") or ["terminal", "screenshot", "dnd", "lock", "suspend"]
         act_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        for key, lbl in act_opts[:6]:
+        for key, lbl in act_opts[:5]:
             chk = Gtk.CheckButton(label=lbl)
             chk.set_active(key in cur_acts)
             chk.connect("toggled", self._on_action_toggle, key)

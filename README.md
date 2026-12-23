@@ -2,7 +2,7 @@
 
 **Language:** **English** | [Bahasa Indonesia](README.id.md)
 
-A custom Wayland desktop shell built for **Niri**, featuring a transparent Cyber-HUD widget suite, magnifying bottom dock, Command Deck launcher, Handheld Mode, dynamic themes, built-in notifications, and an optional experimental pure-Rust backend.
+A custom Wayland desktop shell built for **Niri**, featuring a transparent Cyber-HUD widget suite, magnifying bottom dock, Command Deck launcher, dynamic themes, built-in notifications, and an optional experimental pure-Rust backend.
 
 ---
 
@@ -17,7 +17,7 @@ chmod +x install.sh switch-shell-backend.sh
 
 During installation, `./install.sh` prompts for a backend:
 - **`[1] Python (GTK3 + gtk-layer-shell)`** — **Recommended / Stable** (full feature set).
-- **`[2] Rust (ronan-shell-rs)`** — **Experimental / WIP** (builds from source via `cargo build --release`; dock zoom animation, synced lyrics, Spotify-priority audio widget, handheld mode parity, and window struts are still incomplete or broken).
+- **`[2] Rust (ronan-shell-rs)`** — **Experimental / WIP** (builds from source via `cargo build --release`; dock zoom animation, synced lyrics, Spotify-priority audio widget, and window struts are still incomplete or broken).
 
 What `./install.sh` sets up:
 - Copies `ronan-shell`, `niri`, `waybar`, `wofi`, and legacy `mako` configs into `~/.config` (existing dirs are backed up).
@@ -49,10 +49,6 @@ Switch backends anytime:
 | :---: | :---: |
 | ![Desktop HUD](docs/screenshots/01-desktop-hud.jpg) | ![Command Deck](docs/screenshots/02-command-deck.jpg) |
 
-| Handheld Mode (SteamOS-style UI) |
-| :---: |
-| ![Handheld Mode](docs/screenshots/03-handheld-mode.jpg) |
-
 ---
 
 ## Features
@@ -61,7 +57,6 @@ Switch backends anytime:
 - **Desktop Cyber-HUD Widgets**: Transparent left system/calendar/storage/network/topology HUD and right reactor/media/cava-visualizer/LRCLIB-synced-lyrics/process HUD.
 - **Magnifying Bottom Dock**: Smooth hover magnification, running window indicators, pinned apps, and app grid trigger.
 - **Command Deck & Wallswitch**: Unified app launcher (`Mod+Space`), full-screen app grid (`Mod+A`), and wallpaper/theme carousel (`Mod+Shift+T`). Wallswitch is installed by `install.sh` and configured in `~/.config/wallswitch/config.json`.
-- **Handheld Mode**: Controller-friendly fullscreen SteamOS-like library UI (`Mod+Shift+G`).
 - **Built-in Notifications & OSD**: `ronan-notify` (hosted by `ronan-daemon.py`) provides toasts, inline replies, DND, and notification history for the Notification & Calendar Center. `.config/mako/config` is kept only as legacy compatibility; `mako.service` is masked during install to avoid D-Bus ownership conflicts. The experimental Rust backend has no notification daemon, so `switch-shell-backend.sh rust` unmasks Mako, and switching back to Python re-masks it.
 - **Quick Settings Extras**: Night Light (`wlsunset` or `gammastep`), Screen Record (`wf-recorder` or `wl-screenrec`, saved to `~/Videos/rec-<timestamp>.mp4`), DND, volume/brightness/media controls.
 - **Screenshots & Satty**: Niri's built-in `Print`/`Ctrl+Print`/`Alt+Print` screenshot actions plus `screenshot-region-satty` (desktop entry **Screenshot with Satty**) for region capture, annotation, clipboard copy, and saving to `~/Pictures/Screenshots`.
@@ -91,7 +86,6 @@ All keybindings are defined in `niri/config.kdl`.
 | `Mod + T` / `Mod + Enter` | Open Terminal (`kitty`) |
 | `Mod + E` | File Manager (`dolphin`) |
 | `Mod + B` | Web Browser (`firefox`) |
-| `Mod + Shift + G` | Toggle Handheld Gaming Mode |
 | `Mod + Alt + L` / `XF86ScreenSaver` | Lock Screen (`hyprlock`, fallback `swaylock`) |
 | `Mod + Shift + E` | Exit Niri Session |
 | `Mod + Shift + /` | Show Niri Hotkey Overlay |

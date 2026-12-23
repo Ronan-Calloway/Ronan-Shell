@@ -3959,7 +3959,6 @@ class RightDesktopWidgets(Gtk.Window):
     ACTIONS = {
         "terminal": ("󰆍", "Terminal", "launch", ["kitty"]),
         "screenshot": ("󰄀", "Screenshot", "launch", ["niri", "msg", "action", "screenshot"]),
-        "handheld": ("󰺵", "Handheld Mode", "launch", ["handheld-ctl.sh", "toggle"]),
         "lock": ("󰌾", "Lock Screen", "launch", ["lockscreen.sh"]),
         "suspend": ("󰤄", "Suspend", "launch", ["systemctl", "suspend"]),
         "dnd": ("󰂛", "Do Not Disturb", "dnd", []),
@@ -3973,7 +3972,7 @@ class RightDesktopWidgets(Gtk.Window):
 
     def _action_visible_list(self, actions):
         if not isinstance(actions, list) or not actions:
-            return ["terminal", "screenshot", "handheld", "lock", "suspend"]
+            return ["terminal", "screenshot", "lock", "suspend"]
         return [a for a in actions if a in self.ACTIONS][:8]
 
     def _rebuild_actions(self, actions=None):
@@ -4044,7 +4043,7 @@ class RightDesktopWidgets(Gtk.Window):
                 ronan_common.launch_detached([ctl, "toggle", payload[0]])
             return
         cmd = list(payload)
-        if cmd and cmd[0] in ("handheld-ctl.sh", "lockscreen.sh", "ronan-settings.py"):
+        if cmd and cmd[0] in ("lockscreen.sh", "ronan-settings.py"):
             cmd[0] = os.path.join(SCRIPTS_DIR, cmd[0])
             if cmd[0].endswith(".py"):
                 cmd = ["/usr/bin/python3"] + cmd

@@ -52,7 +52,6 @@
     "actions": [
       "terminal",
       "screenshot",
-      "handheld",
       "dnd",
       "lock",
       "suspend"

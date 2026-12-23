@@ -199,7 +199,7 @@
     "on-scroll-down": "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"
   },
   "clock": {
-    "format": "{0:%a %d %b  ·  %H:%M}",
+    "format": "{0:%a  %d  %b    ·    %H:%M}",
     "tooltip": false,
     "on-click": "~/.config/ronan-shell/scripts/ronan-ctl toggle center"
   },

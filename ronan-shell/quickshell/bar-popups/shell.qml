@@ -252,20 +252,28 @@ ShellRoot {
         WlrLayershell.keyboardFocus: root.mode === "volume" ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         color: "transparent"
 
-        implicitWidth: 96
-        implicitHeight: 288
-
         anchors {
             top: true
+            bottom: true
+            left: true
             right: true
         }
-        margins {
-            top: 34
-            right: 176
+
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.AllButtons
+            onClicked: root.closeMode("volume")
         }
 
         Rectangle {
-            anchors.fill: parent
+            width: 96
+            height: 288
+            anchors {
+                top: parent.top
+                right: parent.right
+                topMargin: 34
+                rightMargin: 176
+            }
             radius: 18
             color: root.withAlpha(root.cBgDeep, 0.90)
             border.width: 1
@@ -274,6 +282,11 @@ ShellRoot {
             scale: 0.93 + 0.07 * root.volAnim
             transformOrigin: Item.Top
             transform: Translate { y: (1.0 - root.volAnim) * -14 }
+
+            MouseArea {
+                anchors.fill: parent
+                acceptedButtons: Qt.AllButtons
+            }
 
             ColumnLayout {
                 anchors.fill: parent
@@ -393,20 +406,28 @@ ShellRoot {
         WlrLayershell.keyboardFocus: root.mode === "wifi" ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         color: "transparent"
 
-        implicitWidth: 360
-        implicitHeight: 480
-
         anchors {
             top: true
+            bottom: true
+            left: true
             right: true
         }
-        margins {
-            top: 34
-            right: 48
+
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.AllButtons
+            onClicked: root.closeMode("wifi")
         }
 
         Rectangle {
-            anchors.fill: parent
+            width: 360
+            height: 480
+            anchors {
+                top: parent.top
+                right: parent.right
+                topMargin: 34
+                rightMargin: 48
+            }
             radius: 20
             color: root.withAlpha(root.cBgDeep, 0.90)
             border.width: 1
@@ -415,6 +436,11 @@ ShellRoot {
             scale: 0.94 + 0.06 * root.wifiAnim
             transformOrigin: Item.TopRight
             transform: Translate { y: (1.0 - root.wifiAnim) * -14 }
+
+            MouseArea {
+                anchors.fill: parent
+                acceptedButtons: Qt.AllButtons
+            }
 
             ColumnLayout {
                 anchors.fill: parent

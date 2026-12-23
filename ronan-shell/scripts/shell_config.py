@@ -94,7 +94,7 @@ DEFAULT_SETTINGS = {
         "show_todo": True,
         "show_holiday": True,
         "layout": "balanced",
-        "actions": ["terminal", "screenshot", "handheld", "dnd", "lock", "suspend"],
+        "actions": ["terminal", "screenshot", "dnd", "lock", "suspend"],
         "notes": "",
         "todos": [],
     },

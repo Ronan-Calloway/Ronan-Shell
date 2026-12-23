@@ -1,6 +1,6 @@
 /* === Modern Slanted Segmented Bar (Warm Obsidian & Amber Glass) === */
 * {
-  font-family: "Adwaita Sans", "Noto Sans", "JetBrainsMono Nerd Font", sans-serif;
+  font-family: "Electroharmonix", "Adwaita Sans", "Noto Sans", "JetBrainsMono Nerd Font", sans-serif;
   font-size: 10px;
   min-height: 0;
   border: none;
@@ -246,11 +246,11 @@ window#waybar {
 #clock {
   background: rgba(29, 26, 22, 0.96);
   color: #faf6eb;
-  padding: 0 12px;
+  padding: 0 14px;
   margin: 0;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.3px;
+  letter-spacing: 1.4px;
 }
 #clock:hover { color: #f5bf56; }
 

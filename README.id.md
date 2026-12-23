@@ -2,7 +2,7 @@
 
 **Bahasa:** [English](README.md) | **Bahasa Indonesia**
 
-Desktop shell Wayland kustom untuk **Niri**, lengkap dengan widget Cyber-HUD transparan, dock bawah dengan animasi zoom, launcher Command Deck, Handheld Mode, tema dinamis, notifikasi bawaan, serta backend eksperimental berbasis Rust murni.
+Desktop shell Wayland kustom untuk **Niri**, lengkap dengan widget Cyber-HUD transparan, dock bawah dengan animasi zoom, launcher Command Deck, tema dinamis, notifikasi bawaan, serta backend eksperimental berbasis Rust murni.
 
 ---
 
@@ -17,7 +17,7 @@ chmod +x install.sh switch-shell-backend.sh
 
 Saat dijalankan, `./install.sh` akan meminta pilihan backend:
 - **`[1] Python (GTK3 + gtk-layer-shell)`** — **Direkomendasikan / Stabil** (fitur lengkap).
-- **`[2] Rust (ronan-shell-rs)`** — **Eksperimental / WIP** (dibangun dari source via `cargo build --release`; animasi zoom dock, lirik sinkron, prioritas audio Spotify, paritas handheld mode, dan window strut masih belum lengkap atau bermasalah).
+- **`[2] Rust (ronan-shell-rs)`** — **Eksperimental / WIP** (dibangun dari source via `cargo build --release`; animasi zoom dock, lirik sinkron, prioritas audio Spotify, dan window strut masih belum lengkap atau bermasalah).
 
 Yang disiapkan oleh `./install.sh`:
 - Menyalin konfigurasi `ronan-shell`, `niri`, `waybar`, `wofi`, dan `mako` lama ke `~/.config` (direktori lama otomatis di-backup).
@@ -49,10 +49,6 @@ Ganti backend kapan saja:
 | :---: | :---: |
 | ![Desktop HUD](docs/screenshots/01-desktop-hud.jpg) | ![Command Deck](docs/screenshots/02-command-deck.jpg) |
 
-| Handheld Mode (UI ala SteamOS) |
-| :---: |
-| ![Handheld Mode](docs/screenshots/03-handheld-mode.jpg) |
-
 ---
 
 ## Fitur Utama
@@ -61,7 +57,6 @@ Ganti backend kapan saja:
 - **Widget Desktop Cyber-HUD**: Panel kiri transparan (tanggal, kalender, storage, network, topologi Distrobox) dan panel kanan (reactor CPU/GPU/RAM/BAT, kontrol media, visualizer `cava`, lirik LRCLIB, daftar proses aktif).
 - **Dock Bawah**: Animasi pembesaran ikon saat hover, indikator aplikasi berjalan, aplikasi tersemat, dan tombol app grid.
 - **Command Deck & Wallswitch**: Launcher terpadu (`Mod+Space`), app grid layar penuh (`Mod+A`), serta carousel wallpaper & tema (`Mod+Shift+T`). Wallswitch dipasang oleh `install.sh` dan dikonfigurasi di `~/.config/wallswitch/config.json`.
-- **Handheld Mode**: Antarmuka layar penuh ramah kontroler ala SteamOS (`Mod+Shift+G`).
 - **Notifikasi & OSD Bawaan**: `ronan-notify` (di-host oleh `ronan-daemon.py`) menyediakan toast, inline reply, DND, dan riwayat notifikasi untuk Notification & Calendar Center. `.config/mako/config` hanya dipertahankan sebagai kompatibilitas lama; `mako.service` di-mask saat instalasi untuk mencegah konflik kepemilikan D-Bus. Backend Rust eksperimental tidak punya daemon notifikasi, jadi `switch-shell-backend.sh rust` melepas mask Mako, dan beralih kembali ke Python akan me-mask-nya lagi.
 - **Ekstra Quick Settings**: Night Light (`wlsunset` atau `gammastep`), Screen Record (`wf-recorder` atau `wl-screenrec`, disimpan ke `~/Videos/rec-<timestamp>.mp4`), DND, kontrol volume/brightness/media.
 - **Screenshot & Satty**: Aksi screenshot bawaan Niri (`Print`/`Ctrl+Print`/`Alt+Print`) plus `screenshot-region-satty` (desktop entry **Screenshot with Satty**) untuk ambil wilayah, anotasi, salin ke clipboard, dan simpan ke `~/Pictures/Screenshots`.
@@ -91,7 +86,6 @@ Semua keybinding didefinisikan di `niri/config.kdl`.
 | `Mod + T` / `Mod + Enter` | Buka Terminal (`kitty`) |
 | `Mod + E` | File Manager (`dolphin`) |
 | `Mod + B` | Browser Web (`firefox`) |
-| `Mod + Shift + G` | Aktif/Nonaktifkan Handheld Gaming Mode |
 | `Mod + Alt + L` / `XF86ScreenSaver` | Kunci Layar (`hyprlock`, fallback `swaylock`) |
 | `Mod + Shift + E` | Keluar dari Sesi Niri |
 | `Mod + Shift + /` | Tampilkan Overlay Hotkey Niri |

@@ -52,7 +52,7 @@ if [[ -z "$BACKEND" ]]; then
   echo "  The pure-Rust backend is still in an experimental stage."
   echo "  Several features are incomplete or broken compared to the"
   echo "  Python backend (dock zoom animation, synced lyrics, Spotify"
-  echo "  priority audio widget, handheld mode, window struts, etc.)."
+  echo "  priority audio widget, window struts, etc.)."
   echo ""
   read -rp "Enter choice [1/2] (default: 1): " choice
   case "${choice:-1}" in
