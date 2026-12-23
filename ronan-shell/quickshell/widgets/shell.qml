@@ -211,7 +211,7 @@ ShellRoot {
         } else {
             runAction("playerctl " + act)
         }
-        telemetryTimer.restart()
+        root.restartTelemetry()
     }
 
     Process {
@@ -220,7 +220,8 @@ ShellRoot {
 
     Process {
         id: telemetryProc
-        command: ["python3", root.widgetsDir + "/telemetry.py", root.mediaSource]
+        command: ["python3", root.widgetsDir + "/telemetry.py", root.mediaSource, "--watch"]
+        running: true
         stdout: SplitParser {
             onRead: data => {
                 if (!data || data.trim().length === 0) return
@@ -252,18 +253,10 @@ ShellRoot {
         }
     }
 
-    Timer {
-        id: telemetryTimer
-        interval: 1400
-        running: true
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: {
-            if (!telemetryProc.running) {
-                telemetryProc.command = ["python3", root.widgetsDir + "/telemetry.py", root.mediaSource]
-                telemetryProc.running = true
-            }
-        }
+    function restartTelemetry() {
+        telemetryProc.command = ["python3", root.widgetsDir + "/telemetry.py", root.mediaSource, "--watch"]
+        telemetryProc.running = false
+        telemetryProc.running = true
     }
 
     Process {
@@ -778,7 +771,7 @@ ShellRoot {
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: {
                                     root.mediaSource = modelData.key
-                                    telemetryTimer.triggered()
+                                    root.restartTelemetry()
                                 }
                             }
                         }
