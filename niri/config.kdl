@@ -171,7 +171,7 @@ hotkey-overlay {
     hide-not-bound
 }
 prefer-no-csd
-screenshot-path "~/Pictures/Screenshots/Screenshot from %Y-%m-%d %H-%M-%S.png"
+screenshot-path "~/Pictures/tangkapan layar/Screenshot from %Y-%m-%d %H-%M-%S.png"
 animations {
     slowdown 0.75
     workspace-switch {
@@ -358,12 +358,9 @@ recent-windows {
 // Ronan Shell shortcuts & ergonomic Niri keybindings.
 binds {
     // Shell & Apps
-    Mod+Space hotkey-overlay-title="App Launcher (Cyber / Wofi)" { spawn "/home/ronancalloway/.config/ronan-shell/scripts/ronan-ctl" "toggle" "cyber-launcher"; }
-    Mod+D hotkey-overlay-title="Ronan App Menu" { spawn "/home/ronancalloway/.config/ronan-shell/scripts/ronan-ctl" "toggle" "launcher"; }
-    Mod+A hotkey-overlay-title="Full-Screen App Grid" { spawn "/home/ronancalloway/.config/ronan-shell/scripts/ronan-ctl" "popups" "toggle" "app-grid"; }
-    Mod+P hotkey-overlay-title="Radial Fly-Pie Wheel (or Alt+Space)" { spawn "/home/ronancalloway/.config/ronan-shell/scripts/fly-pie-toggle.sh"; }
-    Alt+Space hotkey-overlay-title=null { spawn "/home/ronancalloway/.config/ronan-shell/scripts/fly-pie-toggle.sh"; }
-    Mod+Shift+P hotkey-overlay-title="Fly-Pie Settings" { spawn "/usr/bin/python3" "/home/ronancalloway/.config/ronan-shell/scripts/fly-pie-settings.py"; }
+    Mod+Space hotkey-overlay-title="Minimal App Launcher" { spawn "/home/ronancalloway/.config/ronan-shell/scripts/quickshell-mini-launcher-toggle.sh"; }
+    Mod+D hotkey-overlay-title="Ronan App Menu" { spawn "/home/ronancalloway/.config/ronan-shell/scripts/quickshell-menu-toggle.sh" "launcher"; }
+    Mod+A hotkey-overlay-title="App Grid (Bento)" { spawn "/home/ronancalloway/.config/ronan-shell/scripts/quickshell-app-grid-toggle.sh" "home"; }
     Mod+N hotkey-overlay-title="Notification & Calendar Center" { spawn "/home/ronancalloway/.config/ronan-shell/scripts/ronan-ctl" "toggle" "center"; }
     Mod+S hotkey-overlay-title="Quick Settings Panel" { spawn "/home/ronancalloway/.config/ronan-shell/scripts/ronan-ctl" "toggle" "quick-settings"; }
     Mod+Shift+S hotkey-overlay-title="Ronan Shell Settings (or Mod+,)" { spawn "/home/ronancalloway/.config/ronan-shell/scripts/ronan-ctl" "toggle" "ronan-settings"; }
