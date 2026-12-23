@@ -200,133 +200,6 @@ ShellRoot {
             opacity: 0.8
         }
 
-        // Filigree corner brackets
-        Rectangle {
-            anchors.left: parent.left
-            anchors.top: parent.top
-            anchors.leftMargin: 6
-            anchors.topMargin: 6
-            width: 10
-            height: 1
-            color: "#99d9b26f"
-            opacity: 0.65
-        }
-        Rectangle {
-            anchors.left: parent.left
-            anchors.top: parent.top
-            anchors.leftMargin: 6
-            anchors.topMargin: 6
-            width: 1
-            height: 10
-            color: "#99d9b26f"
-            opacity: 0.65
-        }
-        Rectangle {
-            anchors.right: parent.right
-            anchors.top: parent.top
-            anchors.rightMargin: 6
-            anchors.topMargin: 6
-            width: 10
-            height: 1
-            color: "#99d9b26f"
-            opacity: 0.65
-        }
-        Rectangle {
-            anchors.right: parent.right
-            anchors.top: parent.top
-            anchors.rightMargin: 6
-            anchors.topMargin: 6
-            width: 1
-            height: 10
-            color: "#99d9b26f"
-            opacity: 0.65
-        }
-        Rectangle {
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            anchors.rightMargin: 6
-            anchors.bottomMargin: 6
-            width: 10
-            height: 1
-            color: "#99d9b26f"
-            opacity: 0.65
-        }
-        Rectangle {
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            anchors.rightMargin: 6
-            anchors.bottomMargin: 6
-            width: 1
-            height: 10
-            color: "#99d9b26f"
-            opacity: 0.65
-        }
-        Rectangle {
-            anchors.left: parent.left
-            anchors.bottom: parent.bottom
-            anchors.leftMargin: 6
-            anchors.bottomMargin: 6
-            width: 10
-            height: 1
-            color: "#99d9b26f"
-            opacity: 0.65
-        }
-        Rectangle {
-            anchors.left: parent.left
-            anchors.bottom: parent.bottom
-            anchors.leftMargin: 6
-            anchors.bottomMargin: 6
-            width: 1
-            height: 10
-            color: "#99d9b26f"
-            opacity: 0.65
-        }
-
-        // Corner gems
-        Rectangle {
-            anchors.left: parent.left
-            anchors.top: parent.top
-            anchors.leftMargin: 5
-            anchors.topMargin: 5
-            width: 3
-            height: 3
-            rotation: 45
-            color: "#cce9c170"
-            opacity: 0.75
-        }
-        Rectangle {
-            anchors.right: parent.right
-            anchors.top: parent.top
-            anchors.rightMargin: 5
-            anchors.topMargin: 5
-            width: 3
-            height: 3
-            rotation: 45
-            color: "#cce9c170"
-            opacity: 0.75
-        }
-        Rectangle {
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            anchors.rightMargin: 5
-            anchors.bottomMargin: 5
-            width: 3
-            height: 3
-            rotation: 45
-            color: "#cce9c170"
-            opacity: 0.75
-        }
-        Rectangle {
-            anchors.left: parent.left
-            anchors.bottom: parent.bottom
-            anchors.leftMargin: 5
-            anchors.bottomMargin: 5
-            width: 3
-            height: 3
-            rotation: 45
-            color: "#cce9c170"
-            opacity: 0.75
-        }
     }
 
     component RoundIconButton: Rectangle {
@@ -1461,48 +1334,6 @@ ShellRoot {
                     }
                 }
 
-                // Outer panel corner brackets
-                Rectangle {
-                    anchors.left: parent.left
-                    anchors.top: parent.top
-                    anchors.leftMargin: 8
-                    anchors.topMargin: 8
-                    width: 10
-                    height: 1
-                    color: "#b3f0d9a4"
-                    opacity: 0.7
-                }
-                Rectangle {
-                    anchors.left: parent.left
-                    anchors.top: parent.top
-                    anchors.leftMargin: 8
-                    anchors.topMargin: 8
-                    width: 1
-                    height: 10
-                    color: "#b3f0d9a4"
-                    opacity: 0.7
-                }
-                Rectangle {
-                    anchors.right: parent.right
-                    anchors.bottom: parent.bottom
-                    anchors.rightMargin: 8
-                    anchors.bottomMargin: 8
-                    width: 10
-                    height: 1
-                    color: "#b3f0d9a4"
-                    opacity: 0.7
-                }
-                Rectangle {
-                    anchors.right: parent.right
-                    anchors.bottom: parent.bottom
-                    anchors.rightMargin: 8
-                    anchors.bottomMargin: 8
-                    width: 1
-                    height: 10
-                    color: "#b3f0d9a4"
-                    opacity: 0.7
-                }
-
                 // Block clicks from falling through to the backdrop scrim
                 MouseArea {
                     anchors.fill: parent
@@ -1551,24 +1382,12 @@ ShellRoot {
                                 Layout.preferredHeight: 42
                                 Layout.alignment: Qt.AlignVCenter
 
-                                Rectangle {
-                                    anchors.centerIn: parent
-                                    width: 34
-                                    height: 34
-                                    radius: 4
-                                    rotation: 45
-                                    color: "transparent"
-                                    border.width: 1
-                                    border.color: "#40c8955a"
-                                }
                                 ClippingWrapperRectangle {
                                     anchors.centerIn: parent
                                     width: 38
                                     height: 38
                                     radius: 19
                                     color: "#2d2518"
-                                    border.width: 1
-                                    border.color: "#ccd9b26f"
                                     Item {
                                         implicitWidth: 38
                                         implicitHeight: 38
