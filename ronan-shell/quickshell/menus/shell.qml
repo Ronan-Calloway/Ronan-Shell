@@ -51,7 +51,7 @@ ShellRoot {
     readonly property color cBgDeep: palColor("surface", "#141210")
     readonly property color cBgCard: palColor("surface_container", "#1d1a16")
     readonly property color cBgSoft: palColor("surface_container_high", "#2a251e")
-    readonly property color cHover: "#2e2921"
+    readonly property color cHover: withAlpha(cBgSoft, 0.62)
     readonly property color cText: palColor("on_surface", "#f5f1e6")
     readonly property color cSub: palColor("on_surface_variant", "#c4bba8")
     readonly property color cMuted: "#968c7a"
@@ -363,7 +363,7 @@ ShellRoot {
         width: showFooter ? 324 : 258
         height: Math.min(showFooter ? 520 : 500, mainRow.implicitHeight + 16)
         radius: 15
-        color: root.withAlpha(root.cBgDeep, 0.95)
+        color: root.withAlpha(root.cBgDeep, 0.60)
         border.width: 1
         border.color: root.withAlpha(root.cAccent, 0.22)
         clip: true
@@ -407,7 +407,7 @@ ShellRoot {
                 Layout.fillHeight: true
                 Layout.minimumHeight: 410
                 radius: 12
-                color: root.cBgCard
+                color: root.withAlpha(root.cBgCard, 0.45)
                 border.width: 1
                 border.color: root.withAlpha(root.cOutline, 0.32)
                 visible: box.showFooter
@@ -573,7 +573,7 @@ ShellRoot {
                     width: countLbl.implicitWidth + 12
                     height: 18
                     radius: 9
-                    color: root.cBgCard
+                    color: root.withAlpha(root.cBgCard, 0.45)
                     border.width: 1
                     border.color: root.withAlpha(root.cOutline, 0.35)
                     Text {
@@ -593,7 +593,7 @@ ShellRoot {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 32
                 radius: 9
-                color: root.cBgCard
+                color: root.withAlpha(root.cBgCard, 0.45)
                 border.width: 1
                 border.color: searchInput.activeFocus ? root.withAlpha(root.cAccent, 0.65) : root.withAlpha(root.cOutline, 0.35)
                 visible: box.showSearch

@@ -102,8 +102,10 @@ ShellRoot {
     property bool darkOn: false
     property string powerMode: "balanced"
     property bool micAvailable: true
+    property int micPct: 100
     property bool micMuted: false
     property bool awakeOn: false
+    property bool notifExpanded: false
 
     // ---- Slow state (network, bluetooth, night light, recorder, hardware) ----
     property bool wifiAvailable: true
@@ -138,6 +140,9 @@ ShellRoot {
     property string mediaArtist: ""
     property string mediaTitle: ""
     property string mediaArt: ""
+    property real mediaPos: 0
+    property real mediaLen: 0
+    readonly property real mediaProgress: mediaLen > 0 ? Math.max(0, Math.min(1, mediaPos / mediaLen)) : 0
 
     // ---- Notifications & mixer ----
     ListModel { id: notifModel }
@@ -557,6 +562,8 @@ ShellRoot {
             }
         }
         const mic = root.parseWpctl(d.mic || "")
+        if (!micSlider.dragging && root.micAvailable)
+            root.micPct = Math.min(100, mic.pct)
         root.micMuted = mic.muted
         if (d.have_bri !== "0" && d.bri !== undefined && d.bmax !== undefined) {
             const bri = parseInt(d.bri, 10)
@@ -639,6 +646,8 @@ ShellRoot {
             root.mediaArtist = ""
             root.mediaTitle = ""
             root.mediaArt = ""
+            root.mediaPos = 0
+            root.mediaLen = 0
             return
         }
         const p = line.split("\t")
@@ -646,6 +655,8 @@ ShellRoot {
         root.mediaArtist = (p[1] || "").trim()
         root.mediaTitle = (p[2] || "").trim()
         root.mediaArt = (p[3] || "").trim()
+        root.mediaPos = parseFloat(p[4] || "0") || 0
+        root.mediaLen = parseFloat(p[5] || "0") || 0
         root.hasMedia = root.mediaTitle.length > 0 || root.mediaArtist.length > 0
     }
 
@@ -791,6 +802,26 @@ ShellRoot {
         fastDelay.restart()
     }
 
+    function onMicMoved(v) {
+        if (!root.micAvailable)
+            return
+        const iv = Math.max(0, Math.min(100, Math.round(v)))
+        if (iv !== root.micPct)
+            root.micPct = iv
+    }
+
+    function onMicCommitted(v) {
+        const iv = Math.max(0, Math.min(100, Math.round(v)))
+        root.micPct = iv
+        if (root.micAvailable) {
+            Quickshell.execDetached([
+                "wpctl", "set-volume", "-l", "1.0", "@DEFAULT_AUDIO_SOURCE@",
+                (iv / 100.0).toFixed(2)
+            ])
+        }
+        fastDelay.restart()
+    }
+
     function commitBrightness(v) {
         if (!root.briAvailable)
             return
@@ -818,6 +849,11 @@ ShellRoot {
     function openSettings() {
         root.close()
         Quickshell.execDetached([root.ctlPath, "toggle", "ronan-settings"])
+    }
+
+    function openThemes() {
+        root.close()
+        Quickshell.execDetached(["/usr/bin/python3", root.homeDir + "/.config/ronan-shell/scripts/ronan-settings.py", "--tab", "themes"])
     }
 
     // ---- Connectivity tiles ----
@@ -1027,7 +1063,7 @@ ShellRoot {
 
     // ---- Media ----
     function mediaAction(action) {
-        Quickshell.execDetached(["playerctl", "-p", "spotify", action])
+        Quickshell.execDetached(["/bin/sh", "-c", "playerctl -p spotify \"$1\" 2>/dev/null || playerctl \"$1\"", "_", action])
         if (action === "play-pause")
             root.mediaStatus = root.mediaStatus === "Playing" ? "Paused" : "Playing"
         mediaDelay.restart()
@@ -1271,17 +1307,17 @@ ShellRoot {
                     }
                 }
             }
-            // ---- Compact panel (top-right) ----
+            // ---- Compact panel (top-right) — Modern Ricing Quick Settings ----
             Rectangle {
                 id: panel
                 width: win.panelW
-                height: rootCol.implicitHeight + 22
+                height: rootCol.implicitHeight + 28
                 anchors.top: parent.top
-                anchors.topMargin: 40
+                anchors.topMargin: 42
                 anchors.right: parent.right
-                anchors.rightMargin: 10
-                radius: 20
-                color: root.cBgDeep
+                anchors.rightMargin: 12
+                radius: 22
+                color: Qt.rgba(0.08, 0.07, 0.06, 0.94)
                 border.width: 1
                 border.color: "#3d3327"
                 transformOrigin: Item.TopRight
@@ -1300,189 +1336,128 @@ ShellRoot {
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.top: parent.top
-                    anchors.leftMargin: 11
-                    anchors.rightMargin: 11
-                    anchors.topMargin: 11
-                    spacing: 8
+                    anchors.leftMargin: 14
+                    anchors.rightMargin: 14
+                    anchors.topMargin: 14
+                    spacing: 12
 
                     // =====================================================
-                    // HEADER BAR — profile · battery · clock · session
+                    // HEADER ROW — avatar · name · uptime · session actions
                     // =====================================================
-                    GlassCard {
-                        id: headerCard
+                    RowLayout {
+                        id: headerRow
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 62
+                        Layout.preferredHeight: 44
+                        spacing: 10
                         opacity: root.opened ? 1 : 0
                         transform: Translate {
-                            y: root.opened ? 0 : -8
-                            Behavior on y {
-                                StaggerEffectsAnim { durMs: 240; delayMs: root.opened ? 10 : 0 }
-                            }
+                            y: root.opened ? 0 : -6
+                            Behavior on y { StaggerEffectsAnim { durMs: 220; delayMs: root.opened ? 10 : 0 } }
                         }
-                        Behavior on opacity {
-                            StaggerEffectsAnim { durMs: 200; delayMs: root.opened ? 10 : 0 }
-                        }
+                        Behavior on opacity { StaggerEffectsAnim { durMs: 180; delayMs: root.opened ? 10 : 0 } }
 
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: 9
-                            anchors.rightMargin: 7
-                            anchors.topMargin: 8
-                            anchors.bottomMargin: 8
-                            spacing: 6
+                        // Circular avatar
+                        Item {
+                            Layout.preferredWidth: 40
+                            Layout.preferredHeight: 40
+                            Layout.alignment: Qt.AlignVCenter
 
-                            // Profile avatar
-                            Item {
-                                Layout.preferredWidth: 42
-                                Layout.preferredHeight: 42
-                                Layout.alignment: Qt.AlignVCenter
-
-                                ClippingWrapperRectangle {
-                                    anchors.centerIn: parent
-                                    width: 38
-                                    height: 38
-                                    radius: 19
-                                    color: root.cBgCardSoft
-                                    Item {
-                                        implicitWidth: 38
-                                        implicitHeight: 38
-                                        Image {
-                                            id: headerAvatar
-                                            anchors.fill: parent
-                                            source: "file://" + root.avatarPath
-                                            fillMode: Image.PreserveAspectCrop
-                                            asynchronous: true
-                                            smooth: true
-                                            visible: status === Image.Ready
-                                        }
-                                        Text {
-                                            anchors.centerIn: parent
-                                            text: "●"
-                                            color: root.cAccent
-                                            font.family: root.fMono
-                                            font.pixelSize: 13
-                                            visible: headerAvatar.status !== Image.Ready
-                                        }
-                                    }
-                                }
-                            }
-
-                            // Name + OS/uptime + battery
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                Layout.alignment: Qt.AlignVCenter
-                                spacing: 1
-
-                                Text {
-                                    Layout.fillWidth: true
-                                    text: root.userName
-                                    elide: Text.ElideRight
-                                    maximumLineCount: 1
-                                    color: root.cTextBright
-                                    font.family: root.fUi
-                                    font.pixelSize: 14
-                                    font.bold: true
-                                }
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 4
-
+                            ClippingWrapperRectangle {
+                                anchors.fill: parent
+                                radius: 20
+                                color: root.cBgCardSoft
+                                Item {
+                                    implicitWidth: 40
+                                    implicitHeight: 40
                                     Image {
-                                        Layout.preferredWidth: 11
-                                        Layout.preferredHeight: 11
-                                        Layout.alignment: Qt.AlignVCenter
-                                        source: Qt.resolvedUrl("arch-logo.png")
-                                        fillMode: Image.PreserveAspectFit
+                                        id: headerAvatar
+                                        anchors.fill: parent
+                                        source: "file://" + root.avatarPath
+                                        fillMode: Image.PreserveAspectCrop
+                                        asynchronous: true
                                         smooth: true
+                                        visible: status === Image.Ready
                                     }
                                     Text {
-                                        Layout.fillWidth: true
-                                        text: "Arch Linux · Niri · " + root.uptimeText
-                                        elide: Text.ElideRight
-                                        maximumLineCount: 1
-                                        color: root.cSub
-                                        font.family: root.fUi
-                                        font.pixelSize: 10
-                                    }
-                                }
-                                RowLayout {
-                                    visible: root.hasBattery
-                                    Layout.fillWidth: true
-                                    spacing: 4
-
-                                    Text {
-                                        text: root.batteryIcon
+                                        anchors.centerIn: parent
+                                        text: "●"
                                         color: root.cAccent
                                         font.family: root.fMono
-                                        font.pixelSize: 10
-                                        Layout.alignment: Qt.AlignVCenter
-                                    }
-                                    Rectangle {
-                                        Layout.preferredWidth: 44
-                                        Layout.preferredHeight: 6
-                                        Layout.alignment: Qt.AlignVCenter
-                                        radius: 3
-                                        color: root.cBgCardSoft
-                                        border.width: 0
-                                        Rectangle {
-                                            anchors.left: parent.left
-                                            anchors.leftMargin: 1
-                                            anchors.verticalCenter: parent.verticalCenter
-                                            height: parent.height - 2
-                                            width: Math.max(2, (parent.width - 2) * Math.max(0, Math.min(1, root.batteryPct / 100)))
-                                            radius: 2
-                                            color: root.cAccent
-                                            Behavior on width { FastSpatialAnim { duration: 360 } }
-                                        }
-                                    }
-                                    Text {
-                                        text: root.batteryPct + "%"
-                                        color: root.cText
-                                        font.family: root.fUi
-                                        font.pixelSize: 10
-                                        font.bold: true
-                                        Layout.alignment: Qt.AlignVCenter
+                                        font.pixelSize: 13
+                                        visible: headerAvatar.status !== Image.Ready
                                     }
                                 }
                             }
+                        }
 
-                            // Session actions
-                            RowLayout {
-                                Layout.alignment: Qt.AlignVCenter
-                                spacing: 3
+                        // Name + uptime
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            Layout.alignment: Qt.AlignVCenter
+                            spacing: 1
 
-                                RoundIconButton {
-                                    size: 30
-                                    glyph: "󰒓"
-                                    onClicked: root.openSettings()
-                                }
-                                RoundIconButton {
-                                    size: 30
-                                    glyph: "󰌾"
-                                    onClicked: root.lockScreen()
-                                }
-                                RoundIconButton {
-                                    size: 30
-                                    glyph: "󰍃"
-                                    onClicked: root.askPower("logout")
-                                }
-                                RoundIconButton {
-                                    size: 30
-                                    glyph: "󰜉"
-                                    onClicked: root.askPower("restart")
-                                }
-                                RoundIconButton {
-                                    size: 30
-                                    glyph: "󰐥"
-                                    dangerous: true
-                                    onClicked: root.askPower("shutdown")
-                                }
+                            Text {
+                                Layout.fillWidth: true
+                                text: root.userName
+                                elide: Text.ElideRight
+                                maximumLineCount: 1
+                                color: root.cTextBright
+                                font.family: root.fUi
+                                font.pixelSize: 14
+                                font.bold: true
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                text: "up " + root.uptimeText
+                                elide: Text.ElideRight
+                                maximumLineCount: 1
+                                color: root.cSub
+                                font.family: root.fUi
+                                font.pixelSize: 11
+                            }
+                        }
+
+                        // Session & quick actions: Theme · Settings · Lock · Logout · Restart · Shutdown
+                        RowLayout {
+                            Layout.alignment: Qt.AlignVCenter
+                            spacing: 2
+
+                            RoundIconButton {
+                                size: 30
+                                glyph: "󰏘"
+                                onClicked: root.openThemes()
+                            }
+                            RoundIconButton {
+                                size: 30
+                                glyph: "󰒓"
+                                onClicked: root.openSettings()
+                            }
+                            RoundIconButton {
+                                size: 30
+                                glyph: "󰌾"
+                                onClicked: root.lockScreen()
+                            }
+                            RoundIconButton {
+                                size: 30
+                                glyph: "󰍃"
+                                onClicked: root.askPower("logout")
+                            }
+                            RoundIconButton {
+                                size: 30
+                                glyph: "󰜉"
+                                onClicked: root.askPower("restart")
+                            }
+                            RoundIconButton {
+                                size: 30
+                                glyph: "󰐥"
+                                dangerous: true
+                                onClicked: root.askPower("shutdown")
                             }
                         }
                     }
 
                     // =====================================================
-                    // PAGE HOST — compact dashboard ⇄ audio mixer
+                    // PAGE HOST — dashboard ⇄ audio mixer
                     // =====================================================
                     Item {
                         id: pageHost
@@ -1491,7 +1466,7 @@ ShellRoot {
                         clip: true
 
                         // -------------------------------------------------
-                        // DASHBOARD PAGE
+                        // DASHBOARD PAGE (Modern Ricing Layout)
                         // -------------------------------------------------
                         Item {
                             id: dashboardPage
@@ -1511,679 +1486,260 @@ ShellRoot {
                                 anchors.left: parent.left
                                 anchors.right: parent.right
                                 anchors.top: parent.top
-                                spacing: 8
+                                spacing: 12
 
-                                // Quick slots + sliders
-                                GlassCard {
-                                    id: quickCard
+                                // 2 × 3 Pill Toggle Grid
+                                GridLayout {
                                     Layout.fillWidth: true
-                                    implicitHeight: quickCol.implicitHeight + 17
-                                    opacity: root.opened && !root.mixerOpen ? 1 : 0
-                                    transform: Translate {
-                                        y: root.opened && !root.mixerOpen ? 0 : 10
-                                        Behavior on y {
-                                            StaggerEffectsAnim { durMs: 200; delayMs: root.opened ? 50 : 0 }
-                                        }
+                                    columns: 2
+                                    columnSpacing: 10
+                                    rowSpacing: 10
+
+                                    Tile {
+                                        Layout.fillWidth: true
+                                        Layout.preferredWidth: 1
+                                        icon: root.wifiWarn ? "󰤩" : (root.wifiOn ? "󰤨" : "󰤭")
+                                        title: "Network"
+                                        subtitle: root.wifiSubtitleText
+                                        active: root.wifiOn
+                                        warn: root.wifiWarn
+                                        unavailable: !root.wifiAvailable
+                                        hasChevron: true
+                                        cAccent: root.cAccent
+                                        cAccentHi: root.cAccentHi
+                                        cText: root.cText
+                                        cSub: root.cSub
+                                        cMuted: root.cMuted
+                                        cCard: root.cBgCardSoft
+                                        cCardHover: "#342b21"
+                                        cBorder: "#383024"
+                                        fontFamily: root.fMono
+                                        labelFont: root.fUi
+                                        onClicked: root.commitWifiToggle()
+                                        onChevronClicked: root.openWifiPopup()
+                                        onDoubleClicked: root.openWifiPopup()
+                                        onSecondaryClicked: root.openWifiPopup()
                                     }
-                                    Behavior on opacity {
-                                        StaggerEffectsAnim { durMs: 200; delayMs: root.opened ? 50 : 0 }
+                                    Tile {
+                                        Layout.fillWidth: true
+                                        Layout.preferredWidth: 1
+                                        icon: root.btOn ? "󰂯" : "󰂲"
+                                        title: "Bluetooth"
+                                        subtitle: root.btSubtitleText
+                                        active: root.btOn
+                                        unavailable: !root.btAvailable
+                                        hasChevron: true
+                                        cAccent: root.cAccent
+                                        cAccentHi: root.cAccentHi
+                                        cText: root.cText
+                                        cSub: root.cSub
+                                        cMuted: root.cMuted
+                                        cCard: root.cBgCardSoft
+                                        cCardHover: "#342b21"
+                                        cBorder: "#383024"
+                                        fontFamily: root.fMono
+                                        labelFont: root.fUi
+                                        onClicked: root.onBtClicked()
+                                        onChevronClicked: root.openBtPopup()
+                                        onDoubleClicked: root.onBtDouble()
+                                        onSecondaryClicked: root.onBtSecondary()
                                     }
-
-                                    ColumnLayout {
-                                        id: quickCol
-                                        anchors.left: parent.left
-                                        anchors.right: parent.right
-                                        anchors.top: parent.top
-                                        anchors.leftMargin: 10
-                                        anchors.rightMargin: 10
-                                        anchors.topMargin: 9
-                                        spacing: 5
-
-                                        // Pager controls
-                                        RowLayout {
-                                            Layout.fillWidth: true
-                                            Layout.preferredHeight: 20
-                                            spacing: 5
-
-                                            Item { Layout.fillWidth: true }
-
-                                            Rectangle {
-                                                id: prevPageBtn
-                                                Layout.preferredWidth: 20
-                                                Layout.preferredHeight: 20
-                                                radius: 10
-                                                opacity: root.tilePage > 0 ? 1 : 0.32
-                                                color: prevMouse.containsMouse && root.tilePage > 0 ? root.cBgHover : root.cBgCardSoft
-                                                border.width: 0
-                                                scale: prevMouse.pressed && root.tilePage > 0 ? 0.9 : 1.0
-                                                Behavior on color { ColorAnimation { duration: 120 } }
-                                                Behavior on scale { FastSpatialAnim { duration: 160 } }
-                                                Text {
-                                                    anchors.centerIn: parent
-                                                    text: "‹"
-                                                    color: prevMouse.containsMouse && root.tilePage > 0 ? root.cAccentHi : root.cText
-                                                    font.family: root.fUi
-                                                    font.pixelSize: 14
-                                                    font.bold: true
-                                                }
-                                                MouseArea {
-                                                    id: prevMouse
-                                                    anchors.fill: parent
-                                                    hoverEnabled: true
-                                                    enabled: root.tilePage > 0
-                                                    cursorShape: Qt.PointingHandCursor
-                                                    onClicked: root.setTilePage(root.tilePage - 1)
-                                                }
-                                            }
-                                            Row {
-                                                spacing: 0
-                                                Layout.alignment: Qt.AlignVCenter
-                                                Repeater {
-                                                    model: 3
-                                                    delegate: Item {
-                                                        id: dotItem
-                                                        required property int index
-                                                        width: 13
-                                                        height: 20
-                                                        Rectangle {
-                                                            anchors.centerIn: parent
-                                                            width: root.tilePage === dotItem.index ? 16 : 6
-                                                            height: 6
-                                                            radius: 3
-                                                            color: root.tilePage === dotItem.index ? root.cAccent : "#5a4b38"
-                                                            Behavior on width { FastSpatialAnim { duration: 220 } }
-                                                            Behavior on color { ColorAnimation { duration: 160 } }
-                                                        }
-                                                        MouseArea {
-                                                            anchors.fill: parent
-                                                            cursorShape: Qt.PointingHandCursor
-                                                            onClicked: root.setTilePage(dotItem.index)
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                            Rectangle {
-                                                id: nextPageBtn
-                                                Layout.preferredWidth: 20
-                                                Layout.preferredHeight: 20
-                                                radius: 10
-                                                opacity: root.tilePage < 2 ? 1 : 0.32
-                                                color: nextMouse.containsMouse && root.tilePage < 2 ? root.cBgHover : root.cBgCardSoft
-                                                border.width: 0
-                                                scale: nextMouse.pressed && root.tilePage < 2 ? 0.9 : 1.0
-                                                Behavior on color { ColorAnimation { duration: 120 } }
-                                                Behavior on scale { FastSpatialAnim { duration: 160 } }
-                                                Text {
-                                                    anchors.centerIn: parent
-                                                    text: "›"
-                                                    color: nextMouse.containsMouse && root.tilePage < 2 ? root.cAccentHi : root.cText
-                                                    font.family: root.fUi
-                                                    font.pixelSize: 14
-                                                    font.bold: true
-                                                }
-                                                MouseArea {
-                                                    id: nextMouse
-                                                    anchors.fill: parent
-                                                    hoverEnabled: true
-                                                    enabled: root.tilePage < 2
-                                                    cursorShape: Qt.PointingHandCursor
-                                                    onClicked: root.setTilePage(root.tilePage + 1)
-                                                }
-                                            }
-                                        }
-
-                                        // 3 × 2 compact quick slots per page
-                                        Item {
-                                            id: slotHost
-                                            Layout.fillWidth: true
-                                            Layout.preferredHeight: 138
-                                            clip: true
-
-                                            // Page 1 — core connectivity
-                                            Item {
-                                                id: slotPage0
-                                                width: slotHost.width
-                                                height: slotHost.height
-                                                x: (0 - root.tilePage) * slotHost.width
-                                                opacity: root.tilePage === 0 ? 1 : 0.25
-                                                scale: root.tilePage === 0 ? 1.0 : 0.965
-                                                Behavior on x { SpatialAnim { duration: 260 } }
-                                                Behavior on opacity { ColorAnimation { duration: 180 } }
-                                                Behavior on scale { SpatialAnim { duration: 260 } }
-
-                                                GridLayout {
-                                                    anchors.fill: parent
-                                                    columns: 3
-                                                    columnSpacing: 6
-                                                    rowSpacing: 6
-
-                                                    Tile {
-                                                        Layout.fillWidth: true
-                                                        Layout.fillHeight: true
-                                                        Layout.preferredWidth: 1
-                                                        icon: root.wifiWarn ? "󰤩" : (root.wifiOn ? "󰤨" : "󰤭")
-                                                        title: "Wi-Fi"
-                                                        subtitle: root.wifiSubtitleText
-                                                        active: root.wifiOn
-                                                        warn: root.wifiWarn
-                                                        unavailable: !root.wifiAvailable
-                                                        cAccent: root.cAccent
-                                                        cAccentHi: root.cAccentHi
-                                                        cText: root.cText
-                                                        cSub: root.cSub
-                                                        cMuted: root.cMuted
-                                                        cCard: root.cBgCardSoft
-                                                        cCardHover: "#342b21"
-                                                        cBorder: "#3d3327"
-                                                        fontFamily: root.fMono
-                                                        labelFont: root.fUi
-                                                        onClicked: root.onWifiClicked()
-                                                        onDoubleClicked: root.onWifiDouble()
-                                                        onSecondaryClicked: root.onWifiSecondary()
-                                                    }
-                                                    Tile {
-                                                        Layout.fillWidth: true
-                                                        Layout.fillHeight: true
-                                                        Layout.preferredWidth: 1
-                                                        icon: root.btOn ? "󰂯" : "󰂲"
-                                                        title: "Bluetooth"
-                                                        subtitle: root.btSubtitleText
-                                                        active: root.btOn
-                                                        unavailable: !root.btAvailable
-                                                        cAccent: root.cAccent
-                                                        cAccentHi: root.cAccentHi
-                                                        cText: root.cText
-                                                        cSub: root.cSub
-                                                        cMuted: root.cMuted
-                                                        cCard: root.cBgCardSoft
-                                                        cCardHover: "#342b21"
-                                                        cBorder: "#3d3327"
-                                                        fontFamily: root.fMono
-                                                        labelFont: root.fUi
-                                                        onClicked: root.onBtClicked()
-                                                        onDoubleClicked: root.onBtDouble()
-                                                        onSecondaryClicked: root.onBtSecondary()
-                                                    }
-                                                    Tile {
-                                                        Layout.fillWidth: true
-                                                        Layout.fillHeight: true
-                                                        Layout.preferredWidth: 1
-                                                        icon: root.dndOn ? "󰂛" : "󰂚"
-                                                        title: "DND"
-                                                        subtitle: root.dndOn ? "Silent" : "Normal"
-                                                        active: root.dndOn
-                                                        cAccent: root.cAccent
-                                                        cAccentHi: root.cAccentHi
-                                                        cText: root.cText
-                                                        cSub: root.cSub
-                                                        cMuted: root.cMuted
-                                                        cCard: root.cBgCardSoft
-                                                        cCardHover: "#342b21"
-                                                        cBorder: "#3d3327"
-                                                        fontFamily: root.fMono
-                                                        labelFont: root.fUi
-                                                        onClicked: root.toggleDnd()
-                                                    }
-                                                    Tile {
-                                                        Layout.fillWidth: true
-                                                        Layout.fillHeight: true
-                                                        Layout.preferredWidth: 1
-                                                        icon: root.micMuted ? "󰍭" : "󰍬"
-                                                        title: "Mic"
-                                                        subtitle: root.micMuted ? "Muted" : "Active"
-                                                        active: root.micAvailable && !root.micMuted
-                                                        unavailable: !root.micAvailable
-                                                        cAccent: root.cAccent
-                                                        cAccentHi: root.cAccentHi
-                                                        cText: root.cText
-                                                        cSub: root.cSub
-                                                        cMuted: root.cMuted
-                                                        cCard: root.cBgCardSoft
-                                                        cCardHover: "#342b21"
-                                                        cBorder: "#3d3327"
-                                                        fontFamily: root.fMono
-                                                        labelFont: root.fUi
-                                                        onClicked: root.toggleMic()
-                                                    }
-                                                    Tile {
-                                                        Layout.fillWidth: true
-                                                        Layout.fillHeight: true
-                                                        Layout.preferredWidth: 1
-                                                        icon: root.powerIcon
-                                                        title: "Power"
-                                                        subtitle: root.powerSubtitle
-                                                        active: root.powerMode === "performance"
-                                                        cAccent: root.cAccent
-                                                        cAccentHi: root.cAccentHi
-                                                        cText: root.cText
-                                                        cSub: root.cSub
-                                                        cMuted: root.cMuted
-                                                        cCard: root.cBgCardSoft
-                                                        cCardHover: "#342b21"
-                                                        cBorder: "#3d3327"
-                                                        fontFamily: root.fMono
-                                                        labelFont: root.fUi
-                                                        onClicked: root.cyclePowerMode()
-                                                    }
-                                                    Tile {
-                                                        Layout.fillWidth: true
-                                                        Layout.fillHeight: true
-                                                        Layout.preferredWidth: 1
-                                                        icon: "󰄀"
-                                                        title: "Capture"
-                                                        subtitle: "Region"
-                                                        active: false
-                                                        cAccent: root.cAccent
-                                                        cAccentHi: root.cAccentHi
-                                                        cText: root.cText
-                                                        cSub: root.cSub
-                                                        cMuted: root.cMuted
-                                                        cCard: root.cBgCardSoft
-                                                        cCardHover: "#342b21"
-                                                        cBorder: "#3d3327"
-                                                        fontFamily: root.fMono
-                                                        labelFont: root.fUi
-                                                        onClicked: root.takeScreenshot()
-                                                    }
-                                                }
-                                            }
-
-                                            // Page 2 — network & system
-                                            Item {
-                                                id: slotPage1
-                                                width: slotHost.width
-                                                height: slotHost.height
-                                                x: (1 - root.tilePage) * slotHost.width
-                                                opacity: root.tilePage === 1 ? 1 : 0.25
-                                                scale: root.tilePage === 1 ? 1.0 : 0.965
-                                                Behavior on x { SpatialAnim { duration: 260 } }
-                                                Behavior on opacity { ColorAnimation { duration: 180 } }
-                                                Behavior on scale { SpatialAnim { duration: 260 } }
-
-                                                GridLayout {
-                                                    anchors.fill: parent
-                                                    columns: 3
-                                                    columnSpacing: 6
-                                                    rowSpacing: 6
-
-                                                    Tile {
-                                                        Layout.fillWidth: true
-                                                        Layout.fillHeight: true
-                                                        Layout.preferredWidth: 1
-                                                        icon: root.airplaneOn ? "󰀝" : "󰀞"
-                                                        title: "Airplane"
-                                                        subtitle: root.airplaneOn ? "On" : "Off"
-                                                        active: root.airplaneOn
-                                                        unavailable: !root.wifiAvailable && !root.btAvailable
-                                                        cAccent: root.cAccent
-                                                        cAccentHi: root.cAccentHi
-                                                        cText: root.cText
-                                                        cSub: root.cSub
-                                                        cMuted: root.cMuted
-                                                        cCard: root.cBgCardSoft
-                                                        cCardHover: "#342b21"
-                                                        cBorder: "#3d3327"
-                                                        fontFamily: root.fMono
-                                                        labelFont: root.fUi
-                                                        onClicked: root.toggleAirplane()
-                                                    }
-                                                    Tile {
-                                                        Layout.fillWidth: true
-                                                        Layout.fillHeight: true
-                                                        Layout.preferredWidth: 1
-                                                        icon: "󰀃"
-                                                        title: "Hotspot"
-                                                        subtitle: root.hotspotOn ? "Active" : (root.wifiHasDevice ? "Off" : "Unavailable")
-                                                        active: root.wifiHasDevice && root.hotspotOn
-                                                        unavailable: !root.wifiHasDevice
-                                                        cAccent: root.cAccent
-                                                        cAccentHi: root.cAccentHi
-                                                        cText: root.cText
-                                                        cSub: root.cSub
-                                                        cMuted: root.cMuted
-                                                        cCard: root.cBgCardSoft
-                                                        cCardHover: "#342b21"
-                                                        cBorder: "#3d3327"
-                                                        fontFamily: root.fMono
-                                                        labelFont: root.fUi
-                                                        onClicked: root.toggleHotspot()
-                                                    }
-                                                    Tile {
-                                                        Layout.fillWidth: true
-                                                        Layout.fillHeight: true
-                                                        Layout.preferredWidth: 1
-                                                        icon: "󰅶"
-                                                        title: "Awake"
-                                                        subtitle: root.awakeOn ? "On" : "Off"
-                                                        active: root.awakeOn
-                                                        cAccent: root.cAccent
-                                                        cAccentHi: root.cAccentHi
-                                                        cText: root.cText
-                                                        cSub: root.cSub
-                                                        cMuted: root.cMuted
-                                                        cCard: root.cBgCardSoft
-                                                        cCardHover: "#342b21"
-                                                        cBorder: "#3d3327"
-                                                        fontFamily: root.fMono
-                                                        labelFont: root.fUi
-                                                        onClicked: root.toggleAwake()
-                                                    }
-                                                    Tile {
-                                                        Layout.fillWidth: true
-                                                        Layout.fillHeight: true
-                                                        Layout.preferredWidth: 1
-                                                        icon: "󰔎"
-                                                        title: "Dark"
-                                                        subtitle: root.darkOn ? "On" : "Off"
-                                                        active: root.darkOn
-                                                        unavailable: !root.darkAvailable
-                                                        cAccent: root.cAccent
-                                                        cAccentHi: root.cAccentHi
-                                                        cText: root.cText
-                                                        cSub: root.cSub
-                                                        cMuted: root.cMuted
-                                                        cCard: root.cBgCardSoft
-                                                        cCardHover: "#342b21"
-                                                        cBorder: "#3d3327"
-                                                        fontFamily: root.fMono
-                                                        labelFont: root.fUi
-                                                        onClicked: root.toggleDark()
-                                                    }
-                                                    Tile {
-                                                        Layout.fillWidth: true
-                                                        Layout.fillHeight: true
-                                                        Layout.preferredWidth: 1
-                                                        icon: "󰖔"
-                                                        title: "Night Light"
-                                                        subtitle: !root.nlAvailable ? "Unavailable" : (root.nlOn ? "On" : "Off")
-                                                        active: root.nlAvailable && root.nlOn
-                                                        unavailable: !root.nlAvailable
-                                                        cAccent: root.cAccent
-                                                        cAccentHi: root.cAccentHi
-                                                        cText: root.cText
-                                                        cSub: root.cSub
-                                                        cMuted: root.cMuted
-                                                        cCard: root.cBgCardSoft
-                                                        cCardHover: "#342b21"
-                                                        cBorder: "#3d3327"
-                                                        fontFamily: root.fMono
-                                                        labelFont: root.fUi
-                                                        onClicked: root.toggleNightLight()
-                                                    }
-                                                    Tile {
-                                                        Layout.fillWidth: true
-                                                        Layout.fillHeight: true
-                                                        Layout.preferredWidth: 1
-                                                        icon: "󰑋"
-                                                        title: "Record"
-                                                        subtitle: !root.recAvailable ? "Unavailable" : (root.recOn ? "Recording" : "Ready")
-                                                        active: root.recAvailable && root.recOn
-                                                        unavailable: !root.recAvailable
-                                                        cAccent: root.cAccent
-                                                        cAccentHi: root.cAccentHi
-                                                        cText: root.cText
-                                                        cSub: root.cSub
-                                                        cMuted: root.cMuted
-                                                        cCard: root.cBgCardSoft
-                                                        cCardHover: "#342b21"
-                                                        cBorder: "#3d3327"
-                                                        fontFamily: root.fMono
-                                                        labelFont: root.fUi
-                                                        onClicked: root.toggleRec()
-                                                    }
-                                                }
-                                            }
-
-                                            // Page 3 — device & sensors
-                                            Item {
-                                                id: slotPage2
-                                                width: slotHost.width
-                                                height: slotHost.height
-                                                x: (2 - root.tilePage) * slotHost.width
-                                                opacity: root.tilePage === 2 ? 1 : 0.25
-                                                scale: root.tilePage === 2 ? 1.0 : 0.965
-                                                Behavior on x { SpatialAnim { duration: 260 } }
-                                                Behavior on opacity { ColorAnimation { duration: 180 } }
-                                                Behavior on scale { SpatialAnim { duration: 260 } }
-
-                                                GridLayout {
-                                                    anchors.fill: parent
-                                                    columns: 3
-                                                    columnSpacing: 6
-                                                    rowSpacing: 6
-
-                                                    Tile {
-                                                        Layout.fillWidth: true
-                                                        Layout.fillHeight: true
-                                                        Layout.preferredWidth: 1
-                                                        icon: "󰖂"
-                                                        title: "VPN"
-                                                        subtitle: root.vpnSubtitle
-                                                        active: root.vpnAvailable && root.vpnOn
-                                                        unavailable: !root.vpnAvailable
-                                                        cAccent: root.cAccent
-                                                        cAccentHi: root.cAccentHi
-                                                        cText: root.cText
-                                                        cSub: root.cSub
-                                                        cMuted: root.cMuted
-                                                        cCard: root.cBgCardSoft
-                                                        cCardHover: "#342b21"
-                                                        cBorder: "#3d3327"
-                                                        fontFamily: root.fMono
-                                                        labelFont: root.fUi
-                                                        onClicked: root.toggleVpn()
-                                                    }
-                                                    Tile {
-                                                        Layout.fillWidth: true
-                                                        Layout.fillHeight: true
-                                                        Layout.preferredWidth: 1
-                                                        icon: "󰀂"
-                                                        title: "Mobile"
-                                                        subtitle: root.hasModem ? "Ready" : "No SIM"
-                                                        active: false
-                                                        unavailable: true
-                                                        cAccent: root.cAccent
-                                                        cAccentHi: root.cAccentHi
-                                                        cText: root.cText
-                                                        cSub: root.cSub
-                                                        cMuted: root.cMuted
-                                                        cCard: root.cBgCardSoft
-                                                        cCardHover: "#342b21"
-                                                        cBorder: "#3d3327"
-                                                        fontFamily: root.fMono
-                                                        labelFont: root.fUi
-                                                    }
-                                                    Tile {
-                                                        Layout.fillWidth: true
-                                                        Layout.fillHeight: true
-                                                        Layout.preferredWidth: 1
-                                                        icon: "󰑵"
-                                                        title: "Rotate"
-                                                        subtitle: root.hasIio ? "On" : "Unavailable"
-                                                        active: false
-                                                        unavailable: true
-                                                        cAccent: root.cAccent
-                                                        cAccentHi: root.cAccentHi
-                                                        cText: root.cText
-                                                        cSub: root.cSub
-                                                        cMuted: root.cMuted
-                                                        cCard: root.cBgCardSoft
-                                                        cCardHover: "#342b21"
-                                                        cBorder: "#3d3327"
-                                                        fontFamily: root.fMono
-                                                        labelFont: root.fUi
-                                                    }
-                                                    Tile {
-                                                        Layout.fillWidth: true
-                                                        Layout.fillHeight: true
-                                                        Layout.preferredWidth: 1
-                                                        icon: "󰍷"
-                                                        title: "NFC"
-                                                        subtitle: root.hasNfc ? "Ready" : "Unavailable"
-                                                        active: false
-                                                        unavailable: true
-                                                        cAccent: root.cAccent
-                                                        cAccentHi: root.cAccentHi
-                                                        cText: root.cText
-                                                        cSub: root.cSub
-                                                        cMuted: root.cMuted
-                                                        cCard: root.cBgCardSoft
-                                                        cCardHover: "#342b21"
-                                                        cBorder: "#3d3327"
-                                                        fontFamily: root.fMono
-                                                        labelFont: root.fUi
-                                                    }
-                                                    Tile {
-                                                        Layout.fillWidth: true
-                                                        Layout.fillHeight: true
-                                                        Layout.preferredWidth: 1
-                                                        icon: "󰉋"
-                                                        title: "Flashlight"
-                                                        subtitle: root.hasTorch ? "Ready" : "Unavailable"
-                                                        active: false
-                                                        unavailable: true
-                                                        cAccent: root.cAccent
-                                                        cAccentHi: root.cAccentHi
-                                                        cText: root.cText
-                                                        cSub: root.cSub
-                                                        cMuted: root.cMuted
-                                                        cCard: root.cBgCardSoft
-                                                        cCardHover: "#342b21"
-                                                        cBorder: "#3d3327"
-                                                        fontFamily: root.fMono
-                                                        labelFont: root.fUi
-                                                    }
-                                                    Tile {
-                                                        Layout.fillWidth: true
-                                                        Layout.fillHeight: true
-                                                        Layout.preferredWidth: 1
-                                                        icon: "󰍎"
-                                                        title: "Location"
-                                                        subtitle: "Unavailable"
-                                                        active: false
-                                                        unavailable: true
-                                                        cAccent: root.cAccent
-                                                        cAccentHi: root.cAccentHi
-                                                        cText: root.cText
-                                                        cSub: root.cSub
-                                                        cMuted: root.cMuted
-                                                        cCard: root.cBgCardSoft
-                                                        cCardHover: "#342b21"
-                                                        cBorder: "#3d3327"
-                                                        fontFamily: root.fMono
-                                                        labelFont: root.fUi
-                                                    }
-                                                }
-                                            }
-                                        }
-
-                                        // Volume + brightness sliders
-                                        ColumnLayout {
-                                            Layout.fillWidth: true
-                                            spacing: 1
-
-                                            PillSlider {
-                                                id: volSlider
-                                                Layout.fillWidth: true
-                                                Layout.preferredHeight: 38
-                                                icon: root.volMuted ? "󰝟" : "󰕾"
-                                                label: "Volume"
-                                                from: 0
-                                                to: 200
-                                                step: 1
-                                                value: root.volPct
-                                                muted: root.volMuted
-                                                boosted: root.volPct > 100
-                                                available: root.volAvailable
-                                                interactiveIcon: true
-                                                showExpand: true
-                                                showTicks: false
-                                                cAccent: root.cAccent
-                                                cAccentHi: root.cAccentHi
-                                                cDanger: root.cRed
-                                                cText: root.cText
-                                                cSub: root.cSub
-                                                cTrack: root.cBgCardSoft
-                                                fontFamily: root.fMono
-                                                labelFont: root.fUi
-                                                onMoved: (v) => root.onVolumeMoved(v)
-                                                onCommitted: (v) => root.onVolumeCommitted(v)
-                                                onIconClicked: root.toggleMute()
-                                                onExpandClicked: root.openMixer()
-                                            }
-
-                                            PillSlider {
-                                                id: briSlider
-                                                Layout.fillWidth: true
-                                                Layout.preferredHeight: 38
-                                                icon: "󰃠"
-                                                label: "Brightness"
-                                                from: 5
-                                                to: 100
-                                                step: 1
-                                                value: root.briPct
-                                                muted: false
-                                                boosted: false
-                                                available: root.briAvailable
-                                                interactiveIcon: false
-                                                showExpand: false
-                                                showTicks: false
-                                                cAccent: root.cAccent
-                                                cAccentHi: root.cAccentHi
-                                                cDanger: root.cRed
-                                                cText: root.cText
-                                                cSub: root.cSub
-                                                cTrack: root.cBgCardSoft
-                                                fontFamily: root.fMono
-                                                labelFont: root.fUi
-                                                onMoved: (v) => {
-                                                    if (root.briAvailable)
-                                                        root.briPct = Math.round(v)
-                                                }
-                                                onCommitted: (v) => root.commitBrightness(v)
-                                            }
-                                        }
-
+                                    Tile {
+                                        Layout.fillWidth: true
+                                        Layout.preferredWidth: 1
+                                        icon: root.dndOn ? "󰂛" : "󰂚"
+                                        title: "Do not disturb"
+                                        subtitle: root.dndOn ? "On" : "Off"
+                                        active: root.dndOn
+                                        cAccent: root.cAccent
+                                        cAccentHi: root.cAccentHi
+                                        cText: root.cText
+                                        cSub: root.cSub
+                                        cMuted: root.cMuted
+                                        cCard: root.cBgCardSoft
+                                        cCardHover: "#342b21"
+                                        cBorder: "#383024"
+                                        fontFamily: root.fMono
+                                        labelFont: root.fUi
+                                        onClicked: root.toggleDnd()
+                                    }
+                                    Tile {
+                                        Layout.fillWidth: true
+                                        Layout.preferredWidth: 1
+                                        icon: "󰅶"
+                                        title: "Keep awake"
+                                        subtitle: root.awakeOn ? "On" : "Off"
+                                        active: root.awakeOn
+                                        cAccent: root.cAccent
+                                        cAccentHi: root.cAccentHi
+                                        cText: root.cText
+                                        cSub: root.cSub
+                                        cMuted: root.cMuted
+                                        cCard: root.cBgCardSoft
+                                        cCardHover: "#342b21"
+                                        cBorder: "#383024"
+                                        fontFamily: root.fMono
+                                        labelFont: root.fUi
+                                        onClicked: root.toggleAwake()
+                                    }
+                                    Tile {
+                                        Layout.fillWidth: true
+                                        Layout.preferredWidth: 1
+                                        icon: root.powerIcon
+                                        title: "Power mode"
+                                        subtitle: root.powerSubtitle
+                                        active: root.powerMode === "performance"
+                                        cAccent: root.cAccent
+                                        cAccentHi: root.cAccentHi
+                                        cText: root.cText
+                                        cSub: root.cSub
+                                        cMuted: root.cMuted
+                                        cCard: root.cBgCardSoft
+                                        cCardHover: "#342b21"
+                                        cBorder: "#383024"
+                                        fontFamily: root.fMono
+                                        labelFont: root.fUi
+                                        onClicked: root.cyclePowerMode()
+                                    }
+                                    Tile {
+                                        Layout.fillWidth: true
+                                        Layout.preferredWidth: 1
+                                        icon: "󰖔"
+                                        title: "Night light"
+                                        subtitle: !root.nlAvailable ? "Unavailable" : (root.nlOn ? "On" : "Off")
+                                        active: root.nlAvailable && root.nlOn
+                                        unavailable: !root.nlAvailable
+                                        cAccent: root.cAccent
+                                        cAccentHi: root.cAccentHi
+                                        cText: root.cText
+                                        cSub: root.cSub
+                                        cMuted: root.cMuted
+                                        cCard: root.cBgCardSoft
+                                        cCardHover: "#342b21"
+                                        cBorder: "#383024"
+                                        fontFamily: root.fMono
+                                        labelFont: root.fUi
+                                        onClicked: root.toggleNightLight()
                                     }
                                 }
 
-                                // Media mini-card
-                                GlassCard {
+                                // Thick Pill Sliders (Speaker · Mic · Brightness)
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 8
+
+                                    PillSlider {
+                                        id: volSlider
+                                        Layout.fillWidth: true
+                                        icon: root.volMuted ? "󰝟" : "󰕾"
+                                        from: 0
+                                        to: 200
+                                        step: 1
+                                        value: root.volPct
+                                        muted: root.volMuted
+                                        boosted: root.volPct > 100
+                                        available: root.volAvailable
+                                        interactiveIcon: true
+                                        showExpand: true
+                                        cAccent: root.cAccent
+                                        cAccentHi: root.cAccentHi
+                                        cDanger: root.cRed
+                                        cText: root.cText
+                                        cSub: root.cSub
+                                        cTrack: root.cBgCardSoft
+                                        fontFamily: root.fMono
+                                        labelFont: root.fUi
+                                        onMoved: (v) => root.onVolumeMoved(v)
+                                        onCommitted: (v) => root.onVolumeCommitted(v)
+                                        onIconClicked: root.toggleMute()
+                                        onExpandClicked: root.openMixer()
+                                    }
+
+                                    PillSlider {
+                                        id: micSlider
+                                        Layout.fillWidth: true
+                                        icon: root.micMuted ? "󰍭" : "󰍬"
+                                        from: 0
+                                        to: 100
+                                        step: 1
+                                        value: root.micPct
+                                        muted: root.micMuted
+                                        boosted: false
+                                        available: root.micAvailable
+                                        interactiveIcon: true
+                                        showExpand: true
+                                        cAccent: root.cAccent
+                                        cAccentHi: root.cAccentHi
+                                        cDanger: root.cRed
+                                        cText: root.cText
+                                        cSub: root.cSub
+                                        cTrack: root.cBgCardSoft
+                                        fontFamily: root.fMono
+                                        labelFont: root.fUi
+                                        onMoved: (v) => root.onMicMoved(v)
+                                        onCommitted: (v) => root.onMicCommitted(v)
+                                        onIconClicked: root.toggleMic()
+                                        onExpandClicked: root.openMixer()
+                                    }
+
+                                    PillSlider {
+                                        id: briSlider
+                                        visible: root.briAvailable
+                                        Layout.fillWidth: true
+                                        icon: "󰃠"
+                                        from: 5
+                                        to: 100
+                                        step: 1
+                                        value: root.briPct
+                                        muted: false
+                                        boosted: false
+                                        available: root.briAvailable
+                                        interactiveIcon: false
+                                        showExpand: false
+                                        cAccent: root.cAccent
+                                        cAccentHi: root.cAccentHi
+                                        cDanger: root.cRed
+                                        cText: root.cText
+                                        cSub: root.cSub
+                                        cTrack: root.cBgCardSoft
+                                        fontFamily: root.fMono
+                                        labelFont: root.fUi
+                                        onMoved: (v) => {
+                                            if (root.briAvailable)
+                                                root.briPct = Math.round(v)
+                                        }
+                                        onCommitted: (v) => root.commitBrightness(v)
+                                    }
+                                }
+
+                                // Compact Media Player Card (with progress bar & circular amber play button)
+                                Rectangle {
                                     id: mediaCard
                                     Layout.fillWidth: true
-                                    Layout.preferredHeight: 60
-                                    opacity: root.opened && !root.mixerOpen ? 1 : 0
-                                    transform: Translate {
-                                        y: root.opened && !root.mixerOpen ? 0 : 12
-                                        Behavior on y {
-                                            StaggerEffectsAnim { durMs: 200; delayMs: root.opened ? 90 : 0 }
-                                        }
-                                    }
-                                    Behavior on opacity {
-                                        StaggerEffectsAnim { durMs: 240; delayMs: root.opened ? 100 : 0 }
-                                    }
+                                    Layout.preferredHeight: 74
+                                    radius: 16
+                                    color: root.cBgCard
+                                    border.width: 1
+                                    border.color: "#383024"
 
                                     RowLayout {
                                         anchors.fill: parent
-                                        anchors.leftMargin: 9
-                                        anchors.rightMargin: 9
-                                        anchors.topMargin: 8
-                                        anchors.bottomMargin: 8
-                                        spacing: 8
+                                        anchors.leftMargin: 10
+                                        anchors.rightMargin: 10
+                                        spacing: 10
 
                                         Item {
-                                            Layout.preferredWidth: 40
-                                            Layout.preferredHeight: 40
+                                            Layout.preferredWidth: 52
+                                            Layout.preferredHeight: 52
                                             Layout.alignment: Qt.AlignVCenter
 
                                             ClippingWrapperRectangle {
                                                 anchors.fill: parent
                                                 radius: 12
                                                 color: root.cBgCardSoft
-                                                border.width: 0
                                                 Item {
-                                                    implicitWidth: 40
-                                                    implicitHeight: 40
+                                                    implicitWidth: 52
+                                                    implicitHeight: 52
                                                     Image {
                                                         id: mediaArtImg
                                                         anchors.fill: parent
@@ -2198,7 +1754,7 @@ ShellRoot {
                                                         text: root.hasMedia ? "♪" : "󰝚"
                                                         color: root.hasMedia ? root.cAccent : root.cMuted
                                                         font.family: root.fMono
-                                                        font.pixelSize: 17
+                                                        font.pixelSize: 20
                                                         visible: mediaArtImg.status !== Image.Ready
                                                     }
                                                 }
@@ -2208,21 +1764,14 @@ ShellRoot {
                                         ColumnLayout {
                                             Layout.fillWidth: true
                                             Layout.alignment: Qt.AlignVCenter
-                                            spacing: 1
+                                            spacing: 3
 
-                                            Text {
-                                                text: "Now playing"
-                                                color: root.cAccent
-                                                font.family: root.fUi
-                                                font.pixelSize: 10
-                                                font.bold: true
-                                            }
                                             Text {
                                                 Layout.fillWidth: true
                                                 text: root.hasMedia ? (root.mediaTitle.length > 0 ? root.mediaTitle : "Untitled") : "Nothing playing"
                                                 elide: Text.ElideRight
                                                 maximumLineCount: 1
-                                                color: root.cText
+                                                color: root.cTextBright
                                                 font.family: root.fUi
                                                 font.pixelSize: 13
                                                 font.bold: true
@@ -2236,27 +1785,61 @@ ShellRoot {
                                                 font.family: root.fUi
                                                 font.pixelSize: 11
                                             }
+                                            // Thin progress bar
+                                            Rectangle {
+                                                Layout.fillWidth: true
+                                                Layout.preferredHeight: 3
+                                                Layout.topMargin: 3
+                                                radius: 1.5
+                                                color: root.cBgCardSoft
+                                                Rectangle {
+                                                    anchors.left: parent.left
+                                                    anchors.top: parent.top
+                                                    anchors.bottom: parent.bottom
+                                                    radius: 1.5
+                                                    width: Math.max(0, parent.width * root.mediaProgress)
+                                                    color: root.cAccent
+                                                    Behavior on width { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+                                                }
+                                            }
                                         }
 
                                         RowLayout {
                                             Layout.alignment: Qt.AlignVCenter
-                                            spacing: 2
+                                            spacing: 4
                                             enabled: root.hasMedia
-                                            opacity: root.hasMedia ? 1 : 0.32
+                                            opacity: root.hasMedia ? 1 : 0.35
 
                                             RoundIconButton {
-                                                size: 26
+                                                size: 28
                                                 glyph: "󰒮"
                                                 onClicked: root.mediaAction("previous")
                                             }
-                                            RoundIconButton {
-                                                size: 32
-                                                glyph: root.mediaStatus === "Playing" ? "󰏤" : "󰐊"
-                                                glyphColor: root.cAccent
-                                                onClicked: root.mediaAction("play-pause")
+                                            Rectangle {
+                                                width: 36
+                                                height: 36
+                                                radius: 18
+                                                color: playMouse.containsMouse ? root.cAccentHi : root.cAccent
+                                                scale: playMouse.pressed ? 0.92 : 1.0
+                                                Behavior on color { ColorAnimation { duration: 130 } }
+                                                Behavior on scale { FastSpatialAnim { duration: 150 } }
+                                                Text {
+                                                    anchors.centerIn: parent
+                                                    text: root.mediaStatus === "Playing" ? "󰏤" : "󰐊"
+                                                    color: "#1c1509"
+                                                    font.family: root.fMono
+                                                    font.pixelSize: 16
+                                                }
+                                                MouseArea {
+                                                    id: playMouse
+                                                    anchors.fill: parent
+                                                    hoverEnabled: true
+                                                    cursorShape: Qt.PointingHandCursor
+                                                    onClicked: root.mediaAction("play-pause")
+                                                }
                                             }
                                             RoundIconButton {
-                                                size: 26
+                                                size: 28
                                                 glyph: "󰒭"
                                                 onClicked: root.mediaAction("next")
                                             }
@@ -2264,22 +1847,118 @@ ShellRoot {
                                     }
                                 }
 
-
-                                // Notifications (compact scrollable list)
-                                GlassCard {
-                                    id: notifCard
+                                // Bottom Status Chips (Battery · Notifications · Capture)
+                                RowLayout {
                                     Layout.fillWidth: true
-                                    implicitHeight: notifCol.implicitHeight + 17
-                                    opacity: root.opened && !root.mixerOpen ? 1 : 0
-                                    transform: Translate {
-                                        y: root.opened && !root.mixerOpen ? 0 : 12
-                                        Behavior on y {
-                                            StaggerEffectsAnim { durMs: 200; delayMs: root.opened ? 130 : 0 }
+                                    spacing: 8
+
+                                    Rectangle {
+                                        visible: root.hasBattery
+                                        Layout.preferredHeight: 32
+                                        Layout.preferredWidth: batRow.implicitWidth + 18
+                                        radius: 16
+                                        color: root.cBgCardSoft
+                                        border.width: 1
+                                        border.color: "#383024"
+                                        RowLayout {
+                                            id: batRow
+                                            anchors.centerIn: parent
+                                            spacing: 6
+                                            Text {
+                                                text: root.batteryIcon
+                                                color: root.cAccent
+                                                font.family: root.fMono
+                                                font.pixelSize: 12
+                                            }
+                                            Text {
+                                                text: root.batteryPct + "% · " + (root.batteryStatus === "Charging" ? "Charging" : "Battery")
+                                                color: root.cText
+                                                font.family: root.fUi
+                                                font.pixelSize: 11
+                                                font.bold: true
+                                            }
                                         }
                                     }
-                                    Behavior on opacity {
-                                        StaggerEffectsAnim { durMs: 240; delayMs: root.opened ? 140 : 0 }
+
+                                    Rectangle {
+                                        Layout.fillWidth: true
+                                        Layout.preferredHeight: 32
+                                        radius: 16
+                                        color: root.notifExpanded
+                                            ? root.cAccent
+                                            : (notifChipMouse.containsMouse ? "#2e2820" : root.cBgCardSoft)
+                                        border.width: 1
+                                        border.color: root.notifExpanded ? "transparent" : "#383024"
+                                        Behavior on color { ColorAnimation { duration: 150 } }
+                                        RowLayout {
+                                            anchors.centerIn: parent
+                                            spacing: 6
+                                            Text {
+                                                text: notifModel.count > 0 ? "󰂚" : "󰂜"
+                                                color: root.notifExpanded ? "#1c1509" : (notifModel.count > 0 ? root.cAccent : root.cSub)
+                                                font.family: root.fMono
+                                                font.pixelSize: 12
+                                            }
+                                            Text {
+                                                text: notifModel.count > 0 ? ("Notifications · " + notifModel.count) : "Notifications"
+                                                color: root.notifExpanded ? "#1c1509" : root.cText
+                                                font.family: root.fUi
+                                                font.pixelSize: 11
+                                                font.bold: true
+                                            }
+                                        }
+                                        MouseArea {
+                                            id: notifChipMouse
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: root.notifExpanded = !root.notifExpanded
+                                        }
                                     }
+
+                                    Rectangle {
+                                        Layout.preferredHeight: 32
+                                        Layout.preferredWidth: capRow.implicitWidth + 18
+                                        radius: 16
+                                        color: capMouse.containsMouse ? "#2e2820" : root.cBgCardSoft
+                                        border.width: 1
+                                        border.color: "#383024"
+                                        Behavior on color { ColorAnimation { duration: 150 } }
+                                        RowLayout {
+                                            id: capRow
+                                            anchors.centerIn: parent
+                                            spacing: 6
+                                            Text {
+                                                text: "󰄀"
+                                                color: root.cAccent
+                                                font.family: root.fMono
+                                                font.pixelSize: 12
+                                            }
+                                            Text {
+                                                text: "Capture"
+                                                color: root.cText
+                                                font.family: root.fUi
+                                                font.pixelSize: 11
+                                                font.bold: true
+                                            }
+                                        }
+                                        MouseArea {
+                                            id: capMouse
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: root.takeScreenshot()
+                                        }
+                                    }
+                                }
+
+                                // Collapsible Notifications Drawer
+                                GlassCard {
+                                    id: notifCard
+                                    visible: root.notifExpanded
+                                    Layout.fillWidth: true
+                                    implicitHeight: notifCol.implicitHeight + 16
+                                    radius: 16
 
                                     ColumnLayout {
                                         id: notifCol
@@ -2289,7 +1968,7 @@ ShellRoot {
                                         anchors.leftMargin: 10
                                         anchors.rightMargin: 8
                                         anchors.topMargin: 8
-                                        spacing: 0
+                                        spacing: 4
 
                                         RowLayout {
                                             Layout.fillWidth: true
@@ -2304,22 +1983,6 @@ ShellRoot {
                                                 font.bold: true
                                                 Layout.alignment: Qt.AlignVCenter
                                             }
-                                            Rectangle {
-                                                Layout.preferredWidth: notifBadgeText.implicitWidth + 12
-                                                Layout.preferredHeight: 16
-                                                radius: 8
-                                                color: root.cBgCardSoft
-                                                Layout.alignment: Qt.AlignVCenter
-                                                Text {
-                                                    id: notifBadgeText
-                                                    anchors.centerIn: parent
-                                                    text: String(notifModel.count)
-                                                    color: root.cText
-                                                    font.family: root.fUi
-                                                    font.pixelSize: 9
-                                                    font.bold: true
-                                                }
-                                            }
                                             Item { Layout.fillWidth: true }
                                             PillButton {
                                                 compact: true
@@ -2329,40 +1992,15 @@ ShellRoot {
                                             }
                                         }
 
-                                        Rectangle {
-                                            Layout.fillWidth: true
-                                            Layout.preferredHeight: 1
-                                            Layout.topMargin: 4
-                                            Layout.bottomMargin: 2
-                                            color: "#1f2b231b"
-                                        }
-
                                         ListView {
                                             id: notifList
                                             Layout.fillWidth: true
-                                            Layout.preferredHeight: notifModel.count === 0 ? 26 : Math.min(300, contentHeight)
+                                            Layout.preferredHeight: notifModel.count === 0 ? 26 : Math.min(240, contentHeight)
                                             visible: notifModel.count > 0
                                             clip: true
                                             spacing: 0
                                             model: notifModel
                                             boundsBehavior: Flickable.StopAtBounds
-
-                                            add: Transition {
-                                                NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 200; easing.type: Easing.OutCubic }
-                                                NumberAnimation { property: "scale"; from: 0.97; to: 1; duration: 200; easing.type: Easing.OutCubic }
-                                            }
-                                            addDisplaced: Transition {
-                                                NumberAnimation { property: "y"; duration: 200; easing.type: Easing.OutCubic }
-                                            }
-                                            remove: Transition {
-                                                NumberAnimation { property: "opacity"; to: 0; duration: 160; easing.type: Easing.OutCubic }
-                                            }
-                                            removeDisplaced: Transition {
-                                                NumberAnimation { property: "y"; duration: 200; easing.type: Easing.OutCubic }
-                                            }
-                                            displaced: Transition {
-                                                NumberAnimation { property: "y"; duration: 200; easing.type: Easing.OutCubic }
-                                            }
 
                                             delegate: NotifCard {
                                                 id: notifDelegate
@@ -2416,26 +2054,12 @@ ShellRoot {
                                             Layout.fillWidth: true
                                             Layout.preferredHeight: 26
                                             visible: notifModel.count === 0
-
-                                            RowLayout {
-                                                anchors.fill: parent
-                                                spacing: 6
-
-                                                Rectangle {
-                                                    Layout.preferredWidth: 6
-                                                    Layout.preferredHeight: 6
-                                                    radius: 3
-                                                    color: "#5a4b38"
-                                                    Layout.alignment: Qt.AlignVCenter
-                                                }
-                                                Text {
-                                                    Layout.fillWidth: true
-                                                    text: "All quiet — no notifications"
-                                                    color: root.cMuted
-                                                    font.family: root.fUi
-                                                    font.pixelSize: 10
-                                                    Layout.alignment: Qt.AlignVCenter
-                                                }
+                                            Text {
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                text: "All quiet — no notifications"
+                                                color: root.cMuted
+                                                font.family: root.fUi
+                                                font.pixelSize: 10
                                             }
                                         }
                                     }

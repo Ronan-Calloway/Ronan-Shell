@@ -64,9 +64,9 @@ ShellRoot {
     readonly property color cGreen: mixColor(cTertiary, "#8db580", 0.55)
     readonly property color cRed: "#e07a6f"
 
-    readonly property color cCardBg: withAlpha(cBgDeep, 0.88)
-    readonly property color cCardSoftBg: withAlpha(cBgCardSoft, 0.72)
-    readonly property color cBorder: withAlpha(cAccent, 0.16)
+    readonly property color cCardBg: withAlpha(cBgDeep, 0.45)
+    readonly property color cCardSoftBg: withAlpha(cBgCardSoft, 0.36)
+    readonly property color cBorder: withAlpha(cAccent, 0.20)
     readonly property color cBorderSubtle: withAlpha(cText, 0.08)
     readonly property color cTrack: withAlpha(cText, 0.10)
     readonly property color cHover: withAlpha(cText, 0.08)
