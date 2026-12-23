@@ -7,21 +7,37 @@ import re
 import shlex
 import subprocess
 import sys
-
-import gi
-
-gi.require_version("Gio", "2.0")
-gi.require_version("Gtk", "3.0")
-from gi.repository import Gio, Gtk
+import time
 
 HOME = os.path.expanduser("~")
 PINS_FILE = os.path.join(HOME, ".config", "ronan-shell", "dock-pins.json")
+RUNTIME_DIR = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "ronan-shell")
+os.makedirs(RUNTIME_DIR, exist_ok=True)
+PINS_CACHE_FILE = os.path.join(RUNTIME_DIR, "dock-pins-resolved.json")
 FALLBACK_APP_DIRS = [
     os.path.join(HOME, ".local", "share", "applications"),
     "/usr/share/applications",
     "/usr/local/share/applications",
 ]
 KNOWN_CONTAINERS = ("opensuse", "ubuntu", "blueteam", "alma")
+
+_GTK_READY = False
+_Gio = None
+_Gtk = None
+_UNPINNED_ICON_CACHE = {}
+
+
+def _ensure_gtk():
+    global _GTK_READY, _Gio, _Gtk
+    if _GTK_READY:
+        return
+    import gi
+    gi.require_version("Gio", "2.0")
+    gi.require_version("Gtk", "3.0")
+    from gi.repository import Gio, Gtk
+    _Gio = Gio
+    _Gtk = Gtk
+    _GTK_READY = True
 
 
 def _load_pins():
@@ -42,11 +58,12 @@ def _save_pins(pins):
 
 
 def _resolve_icon(gicon, fallback_name=""):
-    theme = Gtk.IconTheme.get_default()
+    _ensure_gtk()
+    theme = _Gtk.IconTheme.get_default()
     if theme is None:
         return ""
     if gicon is not None:
-        info = theme.lookup_by_gicon(gicon, 64, Gtk.IconLookupFlags.FORCE_SVG)
+        info = theme.lookup_by_gicon(gicon, 64, _Gtk.IconLookupFlags.FORCE_SVG)
         if info is not None:
             fn = info.get_filename()
             if fn and os.path.isfile(fn):
@@ -56,7 +73,7 @@ def _resolve_icon(gicon, fallback_name=""):
             continue
         if os.path.isabs(name) and os.path.isfile(name):
             return "file://" + name
-        info = theme.lookup_icon(name, 64, Gtk.IconLookupFlags.FORCE_SVG)
+        info = theme.lookup_icon(name, 64, _Gtk.IconLookupFlags.FORCE_SVG)
         if info is not None:
             fn = info.get_filename()
             if fn and os.path.isfile(fn):
@@ -65,8 +82,9 @@ def _resolve_icon(gicon, fallback_name=""):
 
 
 def _load_desktop(desktop_id):
+    _ensure_gtk()
     try:
-        app = Gio.DesktopAppInfo.new(desktop_id)
+        app = _Gio.DesktopAppInfo.new(desktop_id)
         if app is not None:
             return app
     except Exception:
@@ -75,7 +93,7 @@ def _load_desktop(desktop_id):
         p = os.path.join(d, desktop_id)
         if os.path.isfile(p):
             try:
-                app = Gio.DesktopAppInfo.new_from_filename(p)
+                app = _Gio.DesktopAppInfo.new_from_filename(p)
                 if app is not None:
                     return app
             except Exception:
@@ -99,6 +117,61 @@ def _detect_pin_container(desktop_id, raw_exec):
         if re.search(rf"distrobox[- ]enter\s+(?:-n\s+|--name\s+)?{re.escape(c)}(?:\s|$)", exec_low):
             return c
     return ""
+
+
+def _load_resolved_pins(force=False):
+    try:
+        st = os.stat(PINS_FILE)
+        sig = f"{st.st_mtime_ns}:{st.st_size}"
+    except OSError:
+        sig = "missing"
+
+    if not force:
+        try:
+            with open(PINS_CACHE_FILE, "r", encoding="utf-8") as fh:
+                cached = json.load(fh)
+            if cached.get("sig") == sig and isinstance(cached.get("pins"), list):
+                return cached["pins"]
+        except (OSError, ValueError):
+            pass
+
+    pins = _load_pins()
+    resolved = []
+    for did in pins:
+        app = _load_desktop(did)
+        if app is None:
+            continue
+        name = app.get_display_name() or app.get_name() or did.replace(".desktop", "")
+        raw_exec = app.get_string("Exec") or ""
+        cmd = _clean_exec(raw_exec)
+        terminal = bool(app.get_boolean("Terminal")) if hasattr(app, "get_boolean") else False
+        if terminal and cmd:
+            cmd = f"kitty -e {cmd}"
+        icon = _resolve_icon(app.get_icon(), did.replace(".desktop", ""))
+
+        pin_cont = _detect_pin_container(did, raw_exec)
+        base_id = did.replace(".desktop", "").lower()
+        stripped_id = base_id[len(pin_cont) + 1:] if (pin_cont and base_id.startswith(pin_cont + "-")) else base_id
+        short_id = stripped_id.rsplit(".", 1)[-1]
+        startup_wm = (app.get_string("StartupWMClass") or "").lower()
+        startup_wm_dash = startup_wm.replace(" ", "-")
+        cands = list(dict.fromkeys(c for c in (base_id, stripped_id, short_id, startup_wm, startup_wm_dash) if c))
+
+        resolved.append({
+            "id": did,
+            "name": name,
+            "icon": icon,
+            "exec": cmd,
+            "container": pin_cont,
+            "cands": cands,
+        })
+
+    try:
+        with open(PINS_CACHE_FILE, "w", encoding="utf-8") as fh:
+            json.dump({"sig": sig, "pins": resolved}, fh, separators=(",", ":"))
+    except OSError:
+        pass
+    return resolved
 
 
 def _detect_pid_container(pid):
@@ -128,46 +201,25 @@ def _niri_windows():
         return []
 
 
-def _build_payload():
-    pins = _load_pins()
+def _build_payload(force_pins=False):
+    resolved_pins = _load_resolved_pins(force=force_pins)
     windows = _niri_windows()
 
-    # Key: (container_name, app_id_lower) -> list of windows
     win_by_key = {}
     for w in windows:
         aid = (w.get("app_id") or "").lower()
         if not aid:
             continue
         w_cont = _detect_pid_container(w.get("pid"))
-        w["_container"] = w_cont
         win_by_key.setdefault((w_cont, aid), []).append(w)
 
     items = []
     matched_keys = set()
 
-    for did in pins:
-        app = _load_desktop(did)
-        if app is None:
-            continue
-        name = app.get_display_name() or app.get_name() or did.replace(".desktop", "")
-        raw_exec = app.get_string("Exec") or ""
-        cmd = _clean_exec(raw_exec)
-        terminal = bool(app.get_boolean("Terminal")) if hasattr(app, "get_boolean") else False
-        if terminal and cmd:
-            cmd = f"kitty -e {cmd}"
-        icon = _resolve_icon(app.get_icon(), did.replace(".desktop", ""))
-
-        pin_cont = _detect_pin_container(did, raw_exec)
-        base_id = did.replace(".desktop", "").lower()
-        stripped_id = base_id[len(pin_cont) + 1:] if (pin_cont and base_id.startswith(pin_cont + "-")) else base_id
-        short_id = stripped_id.rsplit(".", 1)[-1]
-        startup_wm = (app.get_string("StartupWMClass") or "").lower()
-        startup_wm_dash = startup_wm.replace(" ", "-")
-
+    for p in resolved_pins:
+        pin_cont = p["container"]
         matched_wins = []
-        for cand in dict.fromkeys((base_id, stripped_id, short_id, startup_wm, startup_wm_dash)):
-            if not cand:
-                continue
+        for cand in p["cands"]:
             k = (pin_cont, cand)
             if k in win_by_key:
                 matched_wins.extend(win_by_key[k])
@@ -177,10 +229,10 @@ def _build_payload():
         win_id = matched_wins[0].get("id") if matched_wins else 0
 
         items.append({
-            "id": did,
-            "name": name,
-            "icon": icon,
-            "exec": cmd,
+            "id": p["id"],
+            "name": p["name"],
+            "icon": p["icon"],
+            "exec": p["exec"],
             "running": len(matched_wins) > 0,
             "focused": focused,
             "win_id": win_id or 0,
@@ -188,24 +240,31 @@ def _build_payload():
             "container": pin_cont,
         })
 
-    # Append unpinned running windows
     for (w_cont, aid), wlist in win_by_key.items():
         if (w_cont, aid) in matched_keys or (w_cont, aid.rsplit(".", 1)[-1]) in matched_keys:
             continue
-        did_cand = f"{w_cont}-{aid}.desktop" if w_cont else f"{aid}.desktop"
-        app = _load_desktop(did_cand) or _load_desktop(f"{aid}.desktop")
-        name = (app.get_display_name() if app else None) or wlist[0].get("title") or aid
+        cache_key = (w_cont, aid)
+        if cache_key not in _UNPINNED_ICON_CACHE:
+            did_cand = f"{w_cont}-{aid}.desktop" if w_cont else f"{aid}.desktop"
+            app = _load_desktop(did_cand) or _load_desktop(f"{aid}.desktop")
+            raw_exec = (app.get_string("Exec") or "") if app else ""
+            _UNPINNED_ICON_CACHE[cache_key] = {
+                "id": did_cand,
+                "name": (app.get_display_name() if app else None) or "",
+                "icon": _resolve_icon(app.get_icon() if app else None, aid),
+                "exec": _clean_exec(raw_exec),
+            }
+        meta = _UNPINNED_ICON_CACHE[cache_key]
+        name = meta["name"] or wlist[0].get("title") or aid
         if w_cont and w_cont not in name.lower():
             name = f"{name} ({w_cont})"
-        icon = _resolve_icon(app.get_icon() if app else None, aid)
         focused = any(bool(w.get("is_focused")) for w in wlist)
         win_id = wlist[0].get("id") or 0
-        raw_exec = (app.get_string("Exec") or "") if app else ""
         items.append({
-            "id": did_cand,
+            "id": meta["id"],
             "name": name[:30],
-            "icon": icon,
-            "exec": _clean_exec(raw_exec),
+            "icon": meta["icon"],
+            "exec": meta["exec"],
             "running": True,
             "focused": focused,
             "win_id": win_id,
@@ -216,7 +275,37 @@ def _build_payload():
     return {"items": items}
 
 
+def _watch_loop():
+    last_out = ""
+    def _emit(force=False):
+        nonlocal last_out
+        out = json.dumps(_build_payload(force_pins=force), separators=(",", ":"))
+        if out != last_out:
+            last_out = out
+            print(out, flush=True)
+
+    _emit(force=False)
+    try:
+        proc = subprocess.Popen(
+            ["niri", "msg", "-j", "event-stream"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            bufsize=1,
+        )
+        for line in proc.stdout:
+            if any(k in line for k in ("WindowOpenedOrChanged", "WindowClosed", "WindowFocusChanged", "WorkspaceActivated")):
+                _emit(force=False)
+    except (KeyboardInterrupt, BrokenPipeError, OSError):
+        pass
+
+
 def main():
+    if len(sys.argv) >= 2 and sys.argv[1] == "--watch":
+        _watch_loop()
+        return
+
+    force = False
     if len(sys.argv) >= 4 and sys.argv[1] == "--move":
         src = int(sys.argv[2])
         dst = int(sys.argv[3])
@@ -225,20 +314,23 @@ def main():
             item = pins.pop(src)
             pins.insert(dst, item)
             _save_pins(pins)
+            force = True
     elif len(sys.argv) >= 3 and sys.argv[1] == "--pin":
         did = sys.argv[2]
         pins = _load_pins()
         if did and did not in pins:
             pins.append(did)
             _save_pins(pins)
+            force = True
     elif len(sys.argv) >= 3 and sys.argv[1] == "--unpin":
         did = sys.argv[2]
         pins = _load_pins()
         if did in pins:
             pins = [p for p in pins if p != did]
             _save_pins(pins)
+            force = True
 
-    print(json.dumps(_build_payload(), separators=(",", ":")))
+    print(json.dumps(_build_payload(force_pins=force), separators=(",", ":")))
 
 
 if __name__ == "__main__":

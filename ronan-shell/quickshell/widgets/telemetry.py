@@ -58,16 +58,22 @@ def _read_gpu():
 
 
 def _read_temp():
+    for lbl in sorted(glob.glob("/sys/class/hwmon/hwmon*/temp*_label")):
+        if _read_text(lbl).lower() in ("tctl", "package id 0", "tdie"):
+            raw = _read_text(lbl[:-6] + "_input")
+            if raw.isdigit() and int(raw) > 0:
+                return round(int(raw) / 1000.0)
+    for hw in sorted(glob.glob("/sys/class/hwmon/hwmon*")):
+        if _read_text(os.path.join(hw, "name")) in ("k10temp", "zenpower", "coretemp"):
+            raw = _read_text(os.path.join(hw, "temp1_input"))
+            if raw.isdigit() and int(raw) > 0:
+                return round(int(raw) / 1000.0)
     for tz in sorted(glob.glob("/sys/class/thermal/thermal_zone*")):
         tname = _read_text(os.path.join(tz, "type"))
-        if tname in ("x86_pkg_temp", "k10temp", "acpitz", "coretemp", "Tctl"):
+        if tname in ("x86_pkg_temp", "k10temp", "coretemp", "Tctl", "acpitz"):
             raw = _read_text(os.path.join(tz, "temp"))
             if raw.isdigit() and int(raw) > 0:
-                return int(int(raw) / 1000)
-    for hw in sorted(glob.glob("/sys/class/hwmon/hwmon*/temp1_input")):
-        raw = _read_text(hw)
-        if raw.isdigit() and int(raw) > 0:
-            return int(int(raw) / 1000)
+                return round(int(raw) / 1000.0)
     return 0
 
 
@@ -179,9 +185,10 @@ def _read_net():
 
 def _read_procs():
     procs = []
+    my_pid = os.getpid()
     try:
         out = subprocess.check_output(
-            ["ps", "-eo", "pcpu=,pmem=,comm=", "--sort=-pcpu"],
+            ["ps", "-eo", "pid=,pcpu=,pmem=,comm=", "--sort=-pcpu"],
             text=True,
             stderr=subprocess.DEVNULL,
         )
@@ -189,10 +196,12 @@ def _read_procs():
             line = line.strip()
             if not line:
                 continue
-            parts = line.split(None, 2)
-            if len(parts) < 3:
+            parts = line.split(None, 3)
+            if len(parts) < 4:
                 continue
-            cpu_s, mem_s, comm = parts
+            pid_s, cpu_s, mem_s, comm = parts
+            if pid_s.isdigit() and int(pid_s) == my_pid:
+                continue
             if comm in ("ps", "telemetry.py"):
                 continue
             procs.append({
@@ -374,18 +383,14 @@ def _read_media(source):
         return {"status": "Stopped", "title": "", "artist": "", "art": "", "pos": 0.0, "len": 0.0, "player": player}
 
 
-def main():
-    source = "auto"
-    if len(sys.argv) > 1 and sys.argv[1] in ("auto", "youtube", "spotify"):
-        source = sys.argv[1]
-
+def _collect(source):
     ram_pct, ram_used, ram_total = _read_mem()
     bat, bat_status = _read_bat()
     disk_used, disk_total, disk_pct = _read_disk()
     ip_addr, rx, tx = _read_net()
     kernel = os.uname().release.split("-")[0]
 
-    payload = {
+    return {
         "cpu": _read_cpu(),
         "gpu": _read_gpu(),
         "ram": ram_pct,
@@ -408,7 +413,25 @@ def main():
         "holiday": _read_holiday(),
         "media": _read_media(source),
     }
-    print(json.dumps(payload, separators=(",", ":")))
+
+
+def main():
+    source = "auto"
+    watch = "--watch" in sys.argv
+    for a in sys.argv[1:]:
+        if a in ("auto", "youtube", "spotify"):
+            source = a
+
+    if not watch:
+        print(json.dumps(_collect(source), separators=(",", ":")))
+        return
+
+    try:
+        while True:
+            print(json.dumps(_collect(source), separators=(",", ":")), flush=True)
+            time.sleep(2.0)
+    except (KeyboardInterrupt, BrokenPipeError):
+        pass
 
 
 if __name__ == "__main__":

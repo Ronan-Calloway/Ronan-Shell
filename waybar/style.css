@@ -155,6 +155,27 @@ window#waybar {
   color: #141210;
 }
 
+/* ---- Taskbar inside Segment 2 ---- */
+#taskbar {
+  background: rgba(42, 37, 30, 0.95);
+  padding: 0 4px;
+  margin: 0;
+}
+#taskbar button {
+  padding: 0 4px;
+  margin: 3px 1px;
+  border-radius: 5px;
+  background: transparent;
+  transition: background-color 140ms ease;
+}
+#taskbar button:hover {
+  background: rgba(245, 191, 86, 0.20);
+}
+#taskbar button.active {
+  background: rgba(245, 191, 86, 0.28);
+  border-bottom: 2px solid #f5bf56;
+}
+
 /* ---- Center Segment: Clock ---- */
 #clock {
   background: rgba(29, 26, 22, 0.96);
@@ -167,7 +188,8 @@ window#waybar {
 }
 #clock:hover { color: #f5bf56; }
 
-/* ---- Right Segment 1: Audio / BT / Battery / Network ---- */
+/* ---- Right Segment 1: Sysinfo / Audio / BT / Battery / Network ---- */
+#custom-sysinfo,
 #pulseaudio,
 #bluetooth,
 #battery,
@@ -179,6 +201,12 @@ window#waybar {
   font-size: 10px;
   font-weight: 600;
 }
+#custom-sysinfo {
+  color: #e2d8c5;
+}
+#custom-sysinfo.warm { color: #f5bf56; }
+#custom-sysinfo.hot { color: #e07a6f; }
+#custom-sysinfo:hover,
 #pulseaudio:hover,
 #bluetooth:hover,
 #battery:hover,

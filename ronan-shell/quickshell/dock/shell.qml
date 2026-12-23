@@ -90,27 +90,45 @@ ShellRoot {
     }
 
     function refreshDock(args) {
-        dockDataProc.command = ["python3", root.dockDir + "/dock_data.py"].concat(args || [])
-        dockDataProc.running = false
-        dockDataProc.running = true
+        dockMutateProc.command = ["python3", root.dockDir + "/dock_data.py"].concat(args || [])
+        dockMutateProc.running = false
+        dockMutateProc.running = true
     }
 
     Process {
         id: execProc
     }
 
+    // Event-driven long-lived watcher (zero polling CPU)
     Process {
-        id: dockDataProc
-        command: ["python3", root.dockDir + "/dock_data.py"]
+        id: dockWatchProc
+        command: ["python3", root.dockDir + "/dock_data.py", "--watch"]
+        running: true
+        stdout: SplitParser {
+            onRead: data => {
+                if (root.dragIdx !== -1 || !data || data.trim().length === 0) return
+                if (data === root.lastDockJson) return
+                try {
+                    const obj = JSON.parse(data)
+                    if (obj && Array.isArray(obj.items)) {
+                        root.lastDockJson = data
+                        root.dockItems = obj.items
+                    }
+                } catch (e) {}
+            }
+        }
+    }
+
+    // One-shot mutator (--move / --pin / --unpin)
+    Process {
+        id: dockMutateProc
         property string buf: ""
         onStarted: buf = ""
         stdout: SplitParser {
             splitMarker: ""
-            onRead: data => { dockDataProc.buf += data }
+            onRead: data => { dockMutateProc.buf += data }
         }
-        onExited: (code, status) => {
-            if (root.dragIdx !== -1) return
-            if (buf === root.lastDockJson) return
+        onExited: {
             try {
                 const obj = JSON.parse(buf)
                 if (obj && Array.isArray(obj.items)) {
@@ -118,19 +136,6 @@ ShellRoot {
                     root.dockItems = obj.items
                 }
             } catch (e) {}
-        }
-    }
-
-    Timer {
-        interval: 900
-        running: true
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: {
-            if (!dockDataProc.running && root.dragIdx === -1) {
-                dockDataProc.command = ["python3", root.dockDir + "/dock_data.py"]
-                dockDataProc.running = true
-            }
         }
     }
 

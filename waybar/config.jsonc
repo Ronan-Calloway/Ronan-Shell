@@ -11,6 +11,7 @@
     "custom/sep-s1-out",
     "custom/sep-s2-in",
     "niri/workspaces",
+    "wlr/taskbar",
     "custom/sep-s2-out"
   ],
   "modules-center": [
@@ -20,6 +21,7 @@
   ],
   "modules-right": [
     "custom/sep-r1-in",
+    "custom/sysinfo",
     "pulseaudio",
     "bluetooth",
     "battery",
@@ -107,6 +109,18 @@
     "disable-scroll": false,
     "all-outputs": false
   },
+  "wlr/taskbar": {
+    "format": "{icon}",
+    "icon-size": 14,
+    "tooltip-format": "{title}",
+    "on-click": "activate",
+    "on-click-middle": "close"
+  },
+  "custom/sysinfo": {
+    "exec": "/usr/bin/python3 ~/.config/ronan-shell/scripts/sysinfo-waybar.py --watch",
+    "return-type": "json",
+    "on-click": "~/.config/ronan-shell/scripts/ronan-ctl toggle center"
+  },
   "bluetooth": {
     "format": "󰂯",
     "format-connected": "󰂱 {device_alias}",
@@ -126,9 +140,9 @@
         "󰕾"
       ]
     },
-    "on-click": "~/.config/ronan-shell/scripts/ronan-ctl toggle quick-settings",
+    "on-click": "~/.config/ronan-shell/scripts/quickshell-bar-popup.sh volume",
     "on-click-right": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
-    "on-scroll-up": "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+",
+    "on-scroll-up": "wpctl set-volume -l 2.0 @DEFAULT_AUDIO_SINK@ 5%+",
     "on-scroll-down": "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"
   },
   "clock": {
@@ -163,7 +177,7 @@
     "exec": "/usr/bin/python3 ~/.config/ronan-shell/scripts/net-waybar.py",
     "return-type": "json",
     "restart-interval": 5,
-    "on-click": "~/.config/ronan-shell/scripts/ronan-ctl toggle quick-settings",
+    "on-click": "~/.config/ronan-shell/scripts/quickshell-bar-popup.sh wifi",
     "on-click-right": "~/.config/ronan-shell/scripts/ronan-ctl toggle wifi-popup"
   },
   "custom/profile": {
