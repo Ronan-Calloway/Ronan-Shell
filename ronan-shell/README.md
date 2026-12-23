@@ -6,12 +6,12 @@ Core Python/GTK3 user-session shell for **Ronan Shell**, designed for Niri + Way
 
 - `scripts/` — shell runtime and UI modules:
   - `start-components.sh` / `stop-components.sh` — component lifecycle launched by `ronan-shell.service` (Waybar, swaybg, Fly-Pie, swayidle, popups, and `ronan-daemon.py`).
-  - `ronan-daemon.py` — hosts the notification daemon (`ronan-notify.py`), desktop widgets, dock, edge drawer, and OSD.
+  - `ronan-daemon.py` — hosts the notification daemon (`ronan-notify.py`), desktop widgets, dock, and OSD.
   - `ronan-notify.py` — built-in `org.freedesktop.Notifications` daemon with toasts, inline replies, DND, and notification history.
   - `quick-settings.py`, `center-popup.py`, `ronan-settings.py`, `settings_pages/` — Quick Settings, Notification & Calendar Center, and modular Settings UI (including idle/DPMS timers and DND).
   - `ronan_theme.py`, `theme-switch.py`, `shell_config.py`, `ronan_common.py` — theme application, settings persistence, wallpaper switching, and shared helpers.
   - `fly-pie.py`, `fly-pie-settings.py`, `fly_pie_store.py`, `fly-pie-toggle.sh` — radial Wheel launcher and its settings/persistence.
-  - `lockscreen.sh`, `render-lock-hud.py`, `osd.py`, `osd-ctl.sh`, `handheld-*` — lockscreen HUD, OSD, and Handheld Mode.
+  - `lockscreen.sh`, `render-lock-hud.py`, `osd.py`, `osd-ctl.sh` — lockscreen HUD and OSD.
   - `build-rune-dragon-cursor.py` + `curskin-to-xcursor.py` — builds the animated `Rune-Dragon-Pixel` XCursor theme from `assets/rune-dragon-cursor-sheet.jpg`.
   - `screenshot-region-satty` (+ `satty-region-screenshot.desktop`) — region screenshot → Satty annotate → clipboard + file helper installed to `~/.local/bin`.
 - `assets/` — logos, UI images, and the Rune-Dragon cursor sprite sheet.

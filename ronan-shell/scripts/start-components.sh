@@ -14,7 +14,7 @@ fi
 
 mkdir -p "$runtime"
 : > "$runtime/pids"
-for logf in waybar.log swaybg.log ronan-daemon.log ronan-shell-rs.log ronan-popups.log ronan-dock.log ronan-notify.log osd.log desktop-widgets.log right-edge-drawer.log fly-pie.log swayidle.log plugins.log init.log qs-dashboard.log; do
+for logf in waybar.log swaybg.log ronan-daemon.log ronan-shell-rs.log ronan-popups.log ronan-dock.log ronan-notify.log osd.log desktop-widgets.log fly-pie.log swayidle.log plugins.log init.log qs-dashboard.log; do
     : > "$runtime/$logf"
 done
 

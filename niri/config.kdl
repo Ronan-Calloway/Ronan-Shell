@@ -448,7 +448,6 @@ binds {
 
     // Session & Help
     Mod+Alt+L hotkey-overlay-title="Lock Screen" { spawn "/home/ronancalloway/.config/ronan-shell/scripts/lockscreen.sh"; }
-    Mod+Shift+G hotkey-overlay-title="Toggle Handheld Gaming Mode" { spawn "/home/ronancalloway/.config/ronan-shell/scripts/handheld-ctl.sh" "toggle"; }
     XF86ScreenSaver hotkey-overlay-title=null { spawn "/home/ronancalloway/.config/ronan-shell/scripts/lockscreen.sh"; }
     Mod+Shift+E hotkey-overlay-title="Exit Niri Session" { quit; }
     Mod+Shift+Slash hotkey-overlay-title="Show This Hotkey Overlay" { show-hotkey-overlay; }
@@ -504,38 +503,6 @@ layer-rule {
     match namespace="^ronan-nix-launcher$"
     geometry-corner-radius 6
     opacity 1.0
-}
-
-layer-rule {
-    match namespace="^ronan-edge-drawer$"
-    geometry-corner-radius 6
-    opacity 0.96
-    background-effect {
-        blur true
-        noise 0.0
-        saturation 1.08
-    }
-}
-
-layer-rule {
-    match namespace="^ronan-handheld-hud$"
-    geometry-corner-radius 24
-    opacity 0.95
-    background-effect {
-        blur true
-        noise 0.0
-        saturation 1.08
-    }
-}
-
-layer-rule {
-    match namespace="^ronan-handheld-home$"
-    opacity 0.98
-    background-effect {
-        blur true
-        noise 0.0
-        saturation 1.08
-    }
 }
 
 layer-rule {

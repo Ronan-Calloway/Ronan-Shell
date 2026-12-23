@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
-OUT="$HOME/Pictures/Screenshots"
+OUT="$HOME/Pictures/tangkapan layar"
 LOG="$HOME/.local/state/satty-screenshot.log"
 
 mkdir -p "$OUT" "$(dirname "$LOG")"
