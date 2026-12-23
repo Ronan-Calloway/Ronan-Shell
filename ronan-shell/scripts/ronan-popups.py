@@ -371,7 +371,7 @@ class PopupDaemon:
         try:
             self._prewarm_icons()
             self._queue_app_icon_prewarm()
-            GLib.idle_add(self._prewarm_pool_item, ["quick-settings", "center"])
+            GLib.idle_add(self._prewarm_pool_item, ["center"])
         except Exception as exc:
             sys.stderr.write(f"[ronan-popups] prewarm error: {exc}\n")
         return False
@@ -546,8 +546,37 @@ class PopupDaemon:
                 pass
         return backend == "quickshell"
 
+    @staticmethod
+    def _use_quickshell_quick_settings():
+        backend = os.environ.get("RONAN_QUICK_SETTINGS_BACKEND", "quickshell").strip()
+        cfg = os.path.expanduser("~/.config/ronan-shell/quick-settings-backend")
+        if os.path.isfile(cfg):
+            try:
+                with open(cfg, "r", encoding="utf-8") as fh:
+                    backend = fh.read().strip() or "quickshell"
+            except OSError:
+                pass
+        if backend != "quickshell":
+            return False
+        return os.path.exists(os.path.join(SCRIPTS_DIR, "quickshell-quick-settings-toggle.sh"))
+
     def _toggle_popup(self, kind, arg=""):
         if kind not in self.SUPPORTED:
+            return False
+
+        if kind == "quick-settings" and self._use_quickshell_quick_settings():
+            if self._active_popup is not None:
+                self._close_active(animate=False, update_occlusion=True)
+            toggle_sh = os.path.join(SCRIPTS_DIR, "quickshell-quick-settings-toggle.sh")
+            cmd = ["/bin/sh", toggle_sh]
+            if arg:
+                cmd.append(arg)
+            subprocess.Popen(
+                cmd,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            )
             return False
 
         if kind == "center" and self._use_quickshell_dashboard():

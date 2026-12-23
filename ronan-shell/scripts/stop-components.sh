@@ -53,6 +53,8 @@ fi
 
 pkill -u "$(id -u)" -f 'quickshell.*ronan-shell/quickshell/dashboard' 2>/dev/null || true
 pkill -u "$(id -u)" -f 'qs .*-p .*ronan-shell/quickshell/dashboard' 2>/dev/null || true
+pkill -u "$(id -u)" -f 'quickshell.*ronan-shell/quickshell/quick-settings' 2>/dev/null || true
+pkill -u "$(id -u)" -f 'qs .*-p .*ronan-shell/quickshell/quick-settings' 2>/dev/null || true
 pkill -u "$(id -u)" -x ronan-shell-rs 2>/dev/null || true
 pkill -u "$(id -u)" -x swaybg 2>/dev/null || true
 pkill -u "$(id -u)" -x waybar 2>/dev/null || true
