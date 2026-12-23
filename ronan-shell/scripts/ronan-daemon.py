@@ -1,5 +1,6 @@
 #!/usr/bin/python3
 """Unified Ronan Shell daemon hosting all persistent GTK3/LayerShell components in one process."""
+import base64
 import importlib.util
 import json
 import os
@@ -233,7 +234,7 @@ class RonanDaemon:
                 break
             try:
                 conn.settimeout(0.3)
-                raw = conn.recv(512).decode("utf-8", errors="ignore").strip()
+                raw = conn.recv(4096).decode("utf-8", errors="ignore").strip()
                 resp = self._handle_cmd(raw)
                 conn.sendall((resp + "\n").encode("utf-8"))
             except OSError:
@@ -292,6 +293,28 @@ class RonanDaemon:
         if cmd == "notify-dnd":
             self.notify._on_dnd_signal()
             return "ok"
+        if cmd.startswith("notify-reply "):
+            parts = cmd.split(" ", 2)
+            if len(parts) == 3:
+                try:
+                    nid = int(parts[1])
+                    text = base64.b64decode(parts[2]).decode("utf-8", errors="replace")
+                    self.notify.reply_to_history(nid, text)
+                    return "ok"
+                except Exception:
+                    return "err"
+            return "err"
+        if cmd.startswith("notify-action "):
+            parts = cmd.split(" ", 2)
+            if len(parts) == 3:
+                try:
+                    nid = int(parts[1])
+                    key = base64.b64decode(parts[2]).decode("utf-8", errors="replace")
+                    self.notify.invoke_history_action(nid, key)
+                    return "ok"
+                except Exception:
+                    return "err"
+            return "err"
         if cmd == "launcher-toggle":
             self._forward_popup("toggle launcher")
             return "ok"

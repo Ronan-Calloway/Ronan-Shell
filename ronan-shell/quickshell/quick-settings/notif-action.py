@@ -2,10 +2,13 @@
 """Notification actions for the native Quickshell quick settings panel.
 
 Usage:
-  notif-action.py list           print visible notifications as JSON
-  notif-action.py dismiss <id>   hide one notification (local dismissed list)
-  notif-action.py clear          hide all current notifications
+  notif-action.py list                 print visible notifications as JSON
+  notif-action.py dismiss <id>         hide one notification (local dismissed list)
+  notif-action.py clear                hide all current notifications
+  notif-action.py reply <id> <text>    send inline reply through the daemon
+  notif-action.py action <id> <key>    invoke a notification action through the daemon
 """
+import base64
 import json
 import os
 import shutil
@@ -66,6 +69,22 @@ def _run(cmd):
         return ""
 
 
+def _daemon_cmd(rt, command):
+    sock_path = os.path.join(rt, "daemon.sock")
+    if not os.path.isfile(sock_path):
+        return ""
+    try:
+        sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        sock.settimeout(0.8)
+        sock.connect(sock_path)
+        sock.sendall((command + "\n").encode("utf-8"))
+        resp = sock.recv(128).decode("utf-8", errors="ignore")
+        sock.close()
+        return resp
+    except OSError:
+        return ""
+
+
 def _visible_notifications(rt):
     dismissed = set(_load(os.path.join(rt, "dismissed-notifs.json"), []))
     history_path = os.path.join(rt, "notifications.json")
@@ -81,12 +100,29 @@ def _visible_notifications(rt):
                     nid = entry.get("id")
                     if nid is not None and nid in dismissed:
                         continue
+                    actions = entry.get("actions")
+                    if not isinstance(actions, list):
+                        actions = []
+                    clean_actions = []
+                    for act in actions:
+                        if isinstance(act, dict) and act.get("key"):
+                            clean_actions.append(
+                                {
+                                    "key": str(act.get("key") or ""),
+                                    "label": str(act.get("label") or act.get("key") or ""),
+                                }
+                            )
                     items.append(
                         {
                             "id": nid,
                             "app": str(entry.get("app") or "Notification"),
                             "summary": str(entry.get("summary") or ""),
                             "body": str(entry.get("body") or ""),
+                            "icon": str(entry.get("icon") or ""),
+                            "image": str(entry.get("image") or ""),
+                            "actions": clean_actions,
+                            "hasReply": bool(entry.get("hasReply", False)),
+                            "replyKey": str(entry.get("replyKey") or "inline-reply"),
                         }
                     )
                 return items[:12]
@@ -158,6 +194,28 @@ def main():
                 ["makoctl", "mode", "-s" if on else "-r", "do-not-disturb"],
                 capture_output=True,
             )
+        return 0
+
+    if cmd == "reply" and len(sys.argv) >= 4:
+        try:
+            nid = int(sys.argv[2])
+        except ValueError:
+            return 1
+        text = " ".join(sys.argv[3:]).strip()
+        if not text:
+            return 1
+        b64 = base64.b64encode(text.encode("utf-8")).decode("ascii")
+        _daemon_cmd(rt, f"notify-reply {nid} {b64}")
+        return 0
+
+    if cmd == "action" and len(sys.argv) >= 4:
+        try:
+            nid = int(sys.argv[2])
+        except ValueError:
+            return 1
+        key = sys.argv[3]
+        b64 = base64.b64encode(key.encode("utf-8")).decode("ascii")
+        _daemon_cmd(rt, f"notify-action {nid} {b64}")
         return 0
 
     if cmd == "dismiss" and len(sys.argv) > 2:

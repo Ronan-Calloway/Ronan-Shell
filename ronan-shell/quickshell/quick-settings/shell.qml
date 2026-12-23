@@ -703,7 +703,11 @@ ShellRoot {
                 notifId: nid,
                 app: String(it.app || "Notification"),
                 summary: String(it.summary || ""),
-                body: String(it.body || "")
+                body: String(it.body || ""),
+                iconPath: String(it.icon || ""),
+                imagePath: String(it.image || ""),
+                hasReply: it.hasReply === true,
+                actionsJson: JSON.stringify(Array.isArray(it.actions) ? it.actions : [])
             })
         }
     }
@@ -1084,6 +1088,29 @@ ShellRoot {
             "/usr/bin/python3", Quickshell.shellPath("notif-action.py"), "clear"
         ])
         notifDelay.restart()
+    }
+
+    function replyNotif(id, text) {
+        if (id < 0)
+            return
+        const trimmed = String(text || "").trim()
+        if (trimmed.length === 0)
+            return
+        Quickshell.execDetached([
+            "/usr/bin/python3", Quickshell.shellPath("notif-action.py"),
+            "reply", String(id), trimmed
+        ])
+        root.dismissNotif(id)
+    }
+
+    function notifAction(id, key) {
+        if (id < 0 || !key)
+            return
+        Quickshell.execDetached([
+            "/usr/bin/python3", Quickshell.shellPath("notif-action.py"),
+            "action", String(id), String(key)
+        ])
+        root.dismissNotif(id)
     }
 
     // ---- Mixer actions ----
@@ -2412,7 +2439,7 @@ ShellRoot {
                                         ListView {
                                             id: notifList
                                             Layout.fillWidth: true
-                                            Layout.preferredHeight: notifModel.count === 0 ? 26 : Math.min(146, contentHeight)
+                                            Layout.preferredHeight: notifModel.count === 0 ? 26 : Math.min(300, contentHeight)
                                             visible: notifModel.count > 0
                                             clip: true
                                             spacing: 0
@@ -2438,12 +2465,31 @@ ShellRoot {
                                                     const row = notifModel.get(index)
                                                     return row ? row.body : ""
                                                 }
+                                                iconPath: {
+                                                    const row = notifModel.get(index)
+                                                    return row ? row.iconPath : ""
+                                                }
+                                                imagePath: {
+                                                    const row = notifModel.get(index)
+                                                    return row ? row.imagePath : ""
+                                                }
+                                                hasReply: {
+                                                    const row = notifModel.get(index)
+                                                    return row ? row.hasReply : false
+                                                }
+                                                actionsJson: {
+                                                    const row = notifModel.get(index)
+                                                    return row ? row.actionsJson : "[]"
+                                                }
                                                 cAccent: root.cAccent
+                                                cAccentHi: root.cAccentHi
                                                 cText: root.cText
                                                 cSub: root.cSub
                                                 cDanger: root.cRed
                                                 fontFamily: root.fMono
                                                 onDismissed: root.dismissNotif(notifDelegate.notifId)
+                                                onReplied: (text) => root.replyNotif(notifDelegate.notifId, text)
+                                                onActionClicked: (key) => root.notifAction(notifDelegate.notifId, key)
                                             }
                                         }
 

@@ -3,6 +3,7 @@
 import json
 import os
 import signal
+import subprocess
 import sys
 import time
 
@@ -19,10 +20,16 @@ import ronan_common
 
 
 NOTIF_HISTORY_FILE = os.path.join(ronan_common.RUNTIME_DIR, "notifications.json")
+NOTIF_ICON_DIR = os.path.join(ronan_common.RUNTIME_DIR, "notif-icons")
+NOTIF_IMAGE_DIR = os.path.join(ronan_common.RUNTIME_DIR, "notif-images")
 DND_STATE_FILE = os.path.join(ronan_common.RUNTIME_DIR, "dnd.state")
 PID_FILE = os.path.join(ronan_common.RUNTIME_DIR, "notify.pid")
 MAX_VISIBLE = 4
 DEFAULT_TIMEOUT_MS = 5500
+SCREENSHOT_DIRS = (
+    os.path.join(os.path.expanduser("~"), "Pictures", "tangkapan layar"),
+    os.path.join(os.path.expanduser("~"), "Pictures", "Screenshots"),
+)
 
 DBUS_XML = """
 <node>
@@ -283,16 +290,226 @@ def _resolve_notif_pixbuf(app_icon, hints, size=42):
     return None
 
 
+def _save_pixbuf_png(pix, folder, nid, max_width=None):
+    if pix is None:
+        return ""
+    try:
+        os.makedirs(folder, exist_ok=True)
+        out = pix
+        if max_width and pix.get_width() > max_width:
+            h = max(1, int(round(pix.get_height() * max_width / pix.get_width())))
+            out = pix.scale_simple(max_width, h, GdkPixbuf.InterpType.BILINEAR)
+        path = os.path.join(folder, f"{int(nid)}.png")
+        out.savev(path, "png", [], [])
+        return path
+    except Exception:
+        return ""
+
+
+def _hint_string(hints, keys):
+    for key in keys:
+        if key in hints:
+            try:
+                val = hints[key].unpack()
+            except Exception:
+                val = hints[key]
+            if isinstance(val, str) and val:
+                return val
+    return ""
+
+
+def _icon_from_desktop_entry(entry):
+    base = entry[:-8] if entry.endswith(".desktop") else entry
+    dirs = (
+        os.path.join(os.path.expanduser("~"), ".local/share/applications"),
+        "/usr/share/applications",
+        "/var/lib/flatpak/exports/share/applications",
+        os.path.join(os.path.expanduser("~"), ".local/share/flatpak/exports/share/applications"),
+    )
+    for folder in dirs:
+        path = os.path.join(folder, base + ".desktop")
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, "r", encoding="utf-8") as fh:
+                for line in fh:
+                    if line.startswith("Icon="):
+                        return line.split("=", 1)[1].strip()
+        except OSError:
+            pass
+    return ""
+
+
+def _resolve_app_icon_path(nid, app_name, app_icon, hints):
+    theme = Gtk.IconTheme.get_default()
+
+    def load_icon(name, size=48):
+        if not name:
+            return None
+        name = str(name)
+        if name.startswith("file://"):
+            name = name[7:]
+        if os.path.isfile(name):
+            try:
+                return GdkPixbuf.Pixbuf.new_from_file_at_size(name, size, size)
+            except GLib.Error:
+                return None
+        if theme is not None and theme.has_icon(name):
+            try:
+                return theme.load_icon(name, size, Gtk.IconLookupFlags.FORCE_SIZE)
+            except GLib.Error:
+                return None
+        return None
+
+    pix = None
+    descriptor = _hint_string(hints, ("desktop-entry", "desktop_entry"))
+    if app_icon:
+        pix = load_icon(app_icon)
+    if pix is None and descriptor:
+        pix = load_icon(_icon_from_desktop_entry(descriptor)) or load_icon(descriptor)
+    if pix is None:
+        app = (app_name or "").strip().lower()
+        aliases = {
+            "code": ["vscode", "code", "com.visualstudio.code"],
+            "visual studio code": ["vscode", "code"],
+            "firefox": ["firefox", "org.mozilla.firefox"],
+            "google chrome": ["google-chrome", "chrome"],
+            "chromium": ["chromium", "chromium-browser"],
+            "whatsapp": ["whatsapp", "whatsapp-desktop"],
+            "telegram": ["telegram", "telegram-desktop", "org.telegram.desktop"],
+            "discord": ["discord"],
+            "spotify": ["spotify", "com.spotify.Client"],
+            "niri": ["niri", "video-display", "preferences-desktop-display"],
+            "slack": ["slack"],
+        }
+        candidates = [app, app.replace(" ", "-"), app.replace(" ", "")]
+        candidates += aliases.get(app, [])
+        for cand in candidates:
+            if not cand:
+                continue
+            pix = load_icon(cand)
+            if pix is not None:
+                break
+    if pix is None:
+        pix = load_icon("application-default-icon") or load_icon("dialog-information")
+    return _save_pixbuf_png(pix, NOTIF_ICON_DIR, nid, max_width=64)
+
+
+def _decode_notif_image_hint(hints):
+    for key in ("image-data", "image_data", "icon_data"):
+        if key in hints:
+            pix = _decode_image_data(hints[key])
+            if pix is not None and pix.get_width() >= 64 and pix.get_height() >= 32:
+                return pix
+    for key in ("image-path", "image_path"):
+        if key in hints:
+            path = str(hints[key].unpack()) if hasattr(hints[key], "unpack") else str(hints[key])
+            if path.startswith("file://"):
+                path = path[7:]
+            if os.path.isfile(path):
+                try:
+                    pix = GdkPixbuf.Pixbuf.new_from_file(path)
+                    if pix.get_width() >= 64 and pix.get_height() >= 32:
+                        return pix
+                except GLib.Error:
+                    pass
+    return None
+
+
+def _latest_screenshot(ref_ts=None):
+    best = ""
+    best_m = 0.0
+    for folder in SCREENSHOT_DIRS:
+        if not os.path.isdir(folder):
+            continue
+        try:
+            names = os.listdir(folder)
+        except OSError:
+            continue
+        for name in names:
+            if not name.lower().endswith((".png", ".jpg", ".jpeg", ".webp")):
+                continue
+            path = os.path.join(folder, name)
+            try:
+                mtime = os.path.getmtime(path)
+            except OSError:
+                continue
+            if ref_ts is not None:
+                if abs(mtime - ref_ts) <= 5.0 and mtime > best_m:
+                    best_m = mtime
+                    best = path
+            elif mtime > best_m:
+                best_m = mtime
+                best = path
+    if best:
+        if ref_ts is not None:
+            return best
+        if (time.time() - best_m) <= 180:
+            return best
+    return ""
+
+
+def _clipboard_image_pixbuf():
+    if not subprocess or not os.path.exists("/usr/bin/wl-paste"):
+        return None
+    try:
+        res = subprocess.run(
+            ["wl-paste", "--no-newline", "--type", "image/png"],
+            capture_output=True,
+            timeout=1.2,
+        )
+        raw = res.stdout
+        if not raw:
+            return None
+        loader = GdkPixbuf.PixbufLoader.new_with_type("png")
+        loader.write(raw)
+        loader.close()
+        return loader.get_pixbuf()
+    except Exception:
+        return None
+
+
+def _resolve_notif_image(nid, app_name, summary, body, hints, ref_ts=None):
+    pix = _decode_notif_image_hint(hints)
+    lower_app = (app_name or "").lower()
+    lower_sum = (summary or "").lower()
+    lower_body = (body or "").lower()
+    looks_screenshot = (
+        ("niri" in lower_app and "screenshot" in lower_sum)
+        or "screenshot" in lower_sum
+        or ("screenshot" in lower_body and "clipboard" in lower_body)
+        or ("image" in lower_body and "clipboard" in lower_body)
+    )
+    if pix is None and looks_screenshot:
+        shot = _latest_screenshot(ref_ts)
+        if shot:
+            try:
+                pix = GdkPixbuf.Pixbuf.new_from_file(shot)
+            except GLib.Error:
+                pix = None
+        if pix is None:
+            pix = _clipboard_image_pixbuf()
+    if pix is None:
+        return ""
+    return _save_pixbuf_png(pix, NOTIF_IMAGE_DIR, nid, max_width=480)
+
+
 class NotificationDaemon(Gtk.Window):
     def __init__(self, register_signals=True):
         super().__init__(type=Gtk.WindowType.TOPLEVEL)
         if not GtkLayerShell.is_supported():
             raise RuntimeError("Wayland compositor does not support gtk-layer-shell")
 
-        self._next_id = 1
+        known_ids = [
+            h.get("id")
+            for h in _load_history()
+            if isinstance(h, dict) and isinstance(h.get("id"), int)
+        ]
+        self._next_id = max(known_ids + [int(time.time()) % 100000]) + 1
         self._active = {}  # id -> dict
         self._conn = None
         self._node_info = Gio.DBusNodeInfo.new_for_xml(DBUS_XML)
+        self._backfill_history_icons()
 
         self.set_name("ronan-notifications")
         self.set_title("Ronan Shell Notifications")
@@ -325,6 +542,40 @@ class NotificationDaemon(Gtk.Window):
         )
         if register_signals:
             ronan_common.unix_signal_add(signal.SIGUSR1, self._on_dnd_signal)
+
+    def _backfill_history_icons(self):
+        items = _load_history()
+        if not items:
+            return
+        changed = False
+        for entry in items:
+            if not isinstance(entry, dict):
+                continue
+            nid = entry.get("id")
+            if nid is None:
+                continue
+            if not entry.get("icon"):
+                icon_path = _resolve_app_icon_path(nid, entry.get("app") or "", "", {})
+                if icon_path:
+                    entry["icon"] = icon_path
+                    changed = True
+            if not entry.get("image") and "screenshot" in str(entry.get("summary") or "").lower():
+                ref_ts = entry.get("ts") if isinstance(entry.get("ts"), (int, float)) else None
+                shot = _latest_screenshot(ref_ts)
+                if shot:
+                    image_path = _save_pixbuf_png(
+                        GdkPixbuf.Pixbuf.new_from_file(shot), NOTIF_IMAGE_DIR, nid, max_width=480
+                    )
+                    if image_path:
+                        entry["image"] = image_path
+                        changed = True
+            if "hasReply" not in entry:
+                entry["hasReply"] = False
+                entry["replyKey"] = "inline-reply"
+                entry["actions"] = []
+                changed = True
+        if changed:
+            _save_history(items)
 
     def _on_dnd_signal(self):
         if _is_dnd():
@@ -395,32 +646,6 @@ class NotificationDaemon(Gtk.Window):
             invocation.return_value(GLib.Variant("(u)", (nid,)))
 
     def _handle_notify(self, nid, app_name, app_icon, summary, body, actions, hints, expire_ms):
-        # Always save to history for Quick Settings Notification Center
-        hist = _load_history()
-        hist = [h for h in hist if h.get("id") != nid]
-        hist.insert(
-            0,
-            {
-                "id": nid,
-                "app": app_name or "Notification",
-                "summary": summary,
-                "body": body,
-                "ts": time.time(),
-            },
-        )
-        _save_history(hist)
-
-        # If Do Not Disturb is active, suppress popup completely!
-        if _is_dnd():
-            return
-
-        urgency = 1
-        if "urgency" in hints:
-            try:
-                urgency = int(hints["urgency"].unpack())
-            except Exception:
-                urgency = 1
-
         # Parse actions pairs: [key, label, key, label, ...]
         parsed_actions = []
         has_inline_reply = False
@@ -435,6 +660,40 @@ class NotificationDaemon(Gtk.Window):
                 reply_key = ak
             elif ak != "default":
                 parsed_actions.append((ak, al))
+
+        icon_path = _resolve_app_icon_path(nid, app_name or "Notification", app_icon, hints)
+        image_path = _resolve_notif_image(nid, app_name or "", summary or "", body or "", hints, ref_ts=time.time())
+
+        # Always save enriched metadata to history for Quick Settings Notification Center
+        hist = _load_history()
+        hist = [h for h in hist if h.get("id") != nid]
+        hist.insert(
+            0,
+            {
+                "id": nid,
+                "app": app_name or "Notification",
+                "summary": summary,
+                "body": body,
+                "ts": time.time(),
+                "icon": icon_path,
+                "image": image_path,
+                "actions": [{"key": k, "label": l} for k, l in parsed_actions],
+                "hasReply": has_inline_reply,
+                "replyKey": reply_key,
+            },
+        )
+        _save_history(hist)
+
+        # If Do Not Disturb is active, suppress popup completely!
+        if _is_dnd():
+            return
+
+        urgency = 1
+        if "urgency" in hints:
+            try:
+                urgency = int(hints["urgency"].unpack())
+            except Exception:
+                urgency = 1
 
         pix = _resolve_notif_pixbuf(app_icon, hints, size=42)
 
@@ -463,9 +722,37 @@ class NotificationDaemon(Gtk.Window):
             timeout_ms = 8000
 
         timer_id = GLib.timeout_add(timeout_ms, self._on_timeout, nid)
-        self._active[nid] = {"widget": card, "timer": timer_id, "timeout_ms": timeout_ms}
+        self._active[nid] = {"widget": card, "timer": timer_id, "timeout_ms": timeout_ms, "reply_key": reply_key}
         self.stack_box.pack_start(card, False, False, 0)
         self.show_all()
+
+    def invoke_history_action(self, nid, action_key):
+        try:
+            nid = int(nid)
+        except (TypeError, ValueError):
+            return False
+        self._emit("ActionInvoked", GLib.Variant("(us)", (nid, str(action_key))))
+        self._dismiss_toast(nid, reason=2, emit=True)
+        return True
+
+    def reply_to_history(self, nid, text):
+        try:
+            nid = int(nid)
+        except (TypeError, ValueError):
+            return False
+        reply_key = "inline-reply"
+        info = self._active.get(nid)
+        if info and info.get("reply_key"):
+            reply_key = info["reply_key"]
+        else:
+            for entry in _load_history():
+                if isinstance(entry, dict) and entry.get("id") == nid:
+                    reply_key = entry.get("replyKey") or reply_key
+                    break
+        self._emit("NotificationReplied", GLib.Variant("(us)", (nid, str(text))))
+        self._emit("ActionInvoked", GLib.Variant("(us)", (nid, reply_key)))
+        self._dismiss_toast(nid, reason=2, emit=True)
+        return True
 
     def _build_toast_card(
         self, nid, app_name, summary, body, pix, actions, has_reply, reply_key, urgency
