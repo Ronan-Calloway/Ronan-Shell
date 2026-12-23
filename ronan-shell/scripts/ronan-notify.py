@@ -175,6 +175,144 @@ entry.notif-reply-entry:focus {
 """
 
 
+def _hex_to_rgb_tuple(hex_color, fallback=(20, 18, 16)):
+    s = str(hex_color or "").strip().lstrip("#")
+    if len(s) == 6:
+        try:
+            return tuple(int(s[i:i + 2], 16) for i in (0, 2, 4))
+        except ValueError:
+            pass
+    return fallback
+
+
+def _build_modern_css():
+    pal_path = os.path.join(os.path.expanduser("~"), ".cache", "ronan-shell", "wallswitch-palette.json")
+    pal = {}
+    try:
+        with open(pal_path, "r", encoding="utf-8") as fh:
+            pal = json.load(fh) or {}
+    except (OSError, ValueError):
+        pass
+
+    surface = pal.get("surface") or "#141210"
+    surface_card = pal.get("surface_container") or "#1d1a16"
+    surface_hi = pal.get("surface_container_high") or "#2a251e"
+    on_surface = pal.get("on_surface") or "#f5f1e6"
+    on_variant = pal.get("on_surface_variant") or "#c4bba8"
+    primary = pal.get("primary") or "#f5bf56"
+    on_primary = pal.get("on_primary") or "#141210"
+    tertiary = pal.get("tertiary") or "#ffe084"
+    outline = pal.get("outline") or "#524738"
+
+    sr, sg, sb = _hex_to_rgb_tuple(surface, (20, 18, 16))
+    hr, hg, hb = _hex_to_rgb_tuple(surface_hi, (42, 37, 30))
+    pr, pg, pb = _hex_to_rgb_tuple(primary, (245, 191, 86))
+    orr, org, orb = _hex_to_rgb_tuple(outline, (82, 71, 56))
+
+    return f"""
+window#ronan-notifications {{
+  background-color: transparent;
+}}
+.notif-toast {{
+  background-color: rgba({sr}, {sg}, {sb}, 0.96);
+  color: {on_surface};
+  border: 1px solid rgba({pr}, {pg}, {pb}, 0.34);
+  box-shadow: inset 0 1px 0 rgba({pr}, {pg}, {pb}, 0.14);
+  border-radius: 16px;
+  padding: 12px 14px;
+}}
+.notif-toast.urgency-critical {{
+  border-color: rgba(239, 116, 128, 0.78);
+  background-color: rgba(34, 18, 20, 0.96);
+}}
+.notif-app-pill {{
+  background-color: rgba({pr}, {pg}, {pb}, 0.16);
+  color: {primary};
+  border-radius: 99px;
+  padding: 2px 9px;
+  font-family: "Adwaita Sans", "Noto Sans", sans-serif;
+  font-size: 10px;
+  font-weight: bold;
+}}
+.notif-toast.urgency-critical .notif-app-pill {{
+  background-color: rgba(239, 116, 128, 0.22);
+  color: #ef7480;
+}}
+.notif-time {{
+  color: #8c8270;
+  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-size: 10px;
+}}
+.notif-close {{
+  color: {on_variant};
+  background-color: rgba({hr}, {hg}, {hb}, 0.85);
+  border: 1px solid rgba({orr}, {org}, {orb}, 0.38);
+  border-radius: 99px;
+  min-width: 22px;
+  min-height: 22px;
+  padding: 0;
+  font-size: 10.5px;
+}}
+.notif-close:hover {{
+  background-color: rgba(239, 116, 128, 0.26);
+  border-color: rgba(239, 116, 128, 0.65);
+  color: #ef7480;
+}}
+.notif-title {{
+  color: {on_surface};
+  font-family: "Adwaita Sans", "Noto Sans", sans-serif;
+  font-size: 12.5px;
+  font-weight: bold;
+}}
+.notif-body {{
+  color: {on_variant};
+  font-family: "Adwaita Sans", "Noto Sans", sans-serif;
+  font-size: 11.5px;
+}}
+.notif-action-btn {{
+  color: {on_surface};
+  background-color: {surface_card};
+  border: 1px solid rgba({orr}, {org}, {orb}, 0.45);
+  border-radius: 99px;
+  padding: 3px 10px;
+  font-family: "Adwaita Sans", "Noto Sans", sans-serif;
+  font-size: 10.5px;
+  font-weight: 600;
+}}
+.notif-action-btn:hover {{
+  background-color: rgba({pr}, {pg}, {pb}, 0.22);
+  border-color: {primary};
+  color: {tertiary};
+}}
+entry.notif-reply-entry {{
+  background-color: {surface_hi};
+  color: {on_surface};
+  border: 1px solid rgba({pr}, {pg}, {pb}, 0.34);
+  border-radius: 99px;
+  padding: 4px 11px;
+  font-size: 11.5px;
+}}
+entry.notif-reply-entry:focus {{
+  border-color: {primary};
+}}
+.notif-send-btn {{
+  background-color: {primary};
+  color: {on_primary};
+  border: 0;
+  border-radius: 99px;
+  min-width: 28px;
+  min-height: 26px;
+  padding: 0 9px;
+  font-family: "Adwaita Sans", "Noto Sans", sans-serif;
+  font-size: 12px;
+  font-weight: bold;
+}}
+.notif-send-btn:hover {{
+  background-color: {tertiary};
+}}
+""".encode("utf-8")
+
+
 def _is_dnd():
     if os.path.isfile(DND_STATE_FILE):
         try:
@@ -531,6 +669,14 @@ class NotificationDaemon(Gtk.Window):
         self.stack_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.stack_box.set_size_request(356, -1)
         self.add(self.stack_box)
+
+        self._modern_css_provider = Gtk.CssProvider()
+        self._modern_css_provider.load_from_data(_build_modern_css())
+        _scr = Gdk.Screen.get_default()
+        if _scr is not None:
+            Gtk.StyleContext.add_provider_for_screen(
+                _scr, self._modern_css_provider, Gtk.STYLE_PROVIDER_PRIORITY_USER
+            )
 
         self._owner_id = Gio.bus_own_name(
             Gio.BusType.SESSION,
