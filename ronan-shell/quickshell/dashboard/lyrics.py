@@ -40,9 +40,38 @@ def main():
 
     try:
         sm = _import_spotify_media()
+        low_title = title.lower()
+        low_artist = artist.lower()
+        is_special_monster = (
+            ("monster (kaibutsu)" in low_title)
+            or ("yoasobi - monster" in low_title)
+            or ("monster" in low_title and "yoasobi" in low_artist)
+            or ("怪物" in low_title and "yoasobi" in low_artist)
+        )
+        if is_special_monster:
+            here = os.path.dirname(os.path.abspath(__file__))
+            for lrc_path in (
+                os.path.expanduser("~/Music/YOASOBI - Monster (Kaibutsu).lrc"),
+                os.path.join(here, "special-yoasobi-monster.lrc"),
+            ):
+                if os.path.isfile(lrc_path):
+                    with open(lrc_path, "r", encoding="utf-8") as fh:
+                        special_lrc = fh.read()
+                    if special_lrc.strip():
+                        lines = [{"ts": round(float(ts), 3), "text": text} for ts, text in sm.parse_lrc(special_lrc)]
+                        print(json.dumps({
+                            "ok": True,
+                            "artist": artist,
+                            "title": title,
+                            "mode": "synced",
+                            "cached": True,
+                            "lines": lines,
+                        }))
+                        return
         data = sm.fetch_lyrics(artist, title, force=force)
     except Exception:
         print(json.dumps({
+            "ok": False,
             "artist": artist,
             "title": title,
             "mode": "error",
@@ -71,6 +100,7 @@ def main():
         mode = "error"
 
     print(json.dumps({
+        "ok": True,
         "artist": artist,
         "title": title,
         "mode": mode,

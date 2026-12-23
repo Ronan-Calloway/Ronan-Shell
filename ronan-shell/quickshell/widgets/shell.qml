@@ -4,6 +4,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
+import QtMultimedia
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -400,81 +401,32 @@ ShellRoot {
             anchors.top: parent.top
             spacing: 10
 
-            // 1. Clock & Greeting Card
-            GlassCard {
+            // 1. Smart Bottom-Cropped Video Card (exact 286x166)
+            Rectangle {
                 Layout.fillWidth: true
-                pad: 16
-                spacing: 4
+                implicitHeight: 166
+                radius: 16
+                clip: true
+                color: root.cCardBg
+                border.width: 1
+                border.color: root.cBorder
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    Text {
-                        text: Qt.formatDateTime(root.nowDate, "HH:mm")
-                        color: root.cText
-                        font.family: root.fMono
-                        font.pixelSize: 44
-                        font.weight: Font.DemiBold
-                        font.letterSpacing: -1.5
-                    }
-                    Item { Layout.fillWidth: true }
-                    Rectangle {
-                        radius: 999
-                        color: root.withAlpha(root.cAccent, 0.14)
-                        border.width: 1
-                        border.color: root.withAlpha(root.cAccent, 0.28)
-                        implicitWidth: secLbl.implicitWidth + 14
-                        implicitHeight: 22
-                        Text {
-                            id: secLbl
-                            anchors.centerIn: parent
-                            text: Qt.formatDateTime(root.nowDate, "ss") + "s"
-                            color: root.cAccent
-                            font.family: root.fMono
-                            font.pixelSize: 11
-                            font.weight: Font.DemiBold
-                        }
+                MediaPlayer {
+                    id: clockVideoPlayer
+                    source: "file://" + Quickshell.env("HOME") + "/.config/ronan-shell/assets/clock-widget.mp4"
+                    loops: MediaPlayer.Infinite
+                    autoPlay: true
+                    videoOutput: fgVideo
+                    audioOutput: AudioOutput {
+                        muted: true
+                        volume: 0
                     }
                 }
 
-                Text {
-                    text: Qt.formatDateTime(root.nowDate, "ddd, dd MMM yyyy")
-                    color: root.cAccent
-                    font.family: root.fSans
-                    font.pixelSize: 12
-                    font.weight: Font.DemiBold
-                }
-
-                Text {
-                    text: root.greetingText(root.nowDate.getHours())
-                    color: root.cSub
-                    font.family: root.fSans
-                    font.pixelSize: 12
-                }
-
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.topMargin: 6
-                    radius: 8
-                    color: root.cCardSoftBg
-                    implicitHeight: 26
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: 10
-                        anchors.rightMargin: 10
-                        spacing: 6
-                        Rectangle {
-                            width: 6; height: 6; radius: 3
-                            color: root.cAccent
-                        }
-                        Text {
-                            text: "Arch  •  " + (root.stats.kernel || "Linux") + "  •  Niri"
-                            color: root.cSub
-                            font.family: root.fMono
-                            font.pixelSize: 10
-                            elide: Text.ElideRight
-                            Layout.fillWidth: true
-                        }
-                    }
+                VideoOutput {
+                    id: fgVideo
+                    anchors.fill: parent
+                    fillMode: VideoOutput.PreserveAspectCrop
                 }
             }
 
@@ -559,75 +511,32 @@ ShellRoot {
                 }
             }
 
-            // 3. Storage & Network Card
-            GlassCard {
+            // 3. Muted MMD Video Card (286x166, 16:9)
+            Rectangle {
                 Layout.fillWidth: true
-                pad: 14
-                spacing: 8
+                implicitHeight: 166
+                radius: 16
+                clip: true
+                color: root.cCardBg
+                border.width: 1
+                border.color: root.cBorder
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    Text {
-                        text: "Storage & Network"
-                        color: root.cText
-                        font.family: root.fSans
-                        font.pixelSize: 12
-                        font.weight: Font.DemiBold
-                    }
-                    Item { Layout.fillWidth: true }
-                    Text {
-                        text: (root.stats.disk_used || 0) + "/" + (root.stats.disk_total || 0) + " GB (" + Math.round(root.stats.disk_pct || 0) + "%)"
-                        color: root.cSub
-                        font.family: root.fMono
-                        font.pixelSize: 10
+                MediaPlayer {
+                    id: bottomVideoPlayer
+                    source: "file://" + Quickshell.env("HOME") + "/.config/ronan-shell/assets/bottom-video.mp4"
+                    loops: MediaPlayer.Infinite
+                    autoPlay: true
+                    videoOutput: bottomVideoOut
+                    audioOutput: AudioOutput {
+                        muted: true
+                        volume: 0
                     }
                 }
 
-                Rectangle {
-                    Layout.fillWidth: true
-                    height: 6
-                    radius: 3
-                    color: root.cTrack
-                    Rectangle {
-                        height: parent.height
-                        radius: 3
-                        width: Math.max(6, parent.width * Math.min(1, (root.stats.disk_pct || 0) / 100))
-                        color: root.cAccent
-                        Behavior on width { NumberAnimation { duration: 350; easing.type: Easing.OutCubic } }
-                    }
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.topMargin: 2
-                    spacing: 8
-                    Rectangle {
-                        radius: 7
-                        color: root.cCardSoftBg
-                        implicitWidth: ipLbl.implicitWidth + 14
-                        implicitHeight: 22
-                        Text {
-                            id: ipLbl
-                            anchors.centerIn: parent
-                            text: root.stats.ip || "Offline"
-                            color: root.cText
-                            font.family: root.fMono
-                            font.pixelSize: 10
-                        }
-                    }
-                    Item { Layout.fillWidth: true }
-                    Text {
-                        text: "↓ " + (root.stats.rx || "0 B/s")
-                        color: root.cGreen
-                        font.family: root.fMono
-                        font.pixelSize: 10
-                    }
-                    Text {
-                        text: "↑ " + (root.stats.tx || "0 B/s")
-                        color: root.cAccent
-                        font.family: root.fMono
-                        font.pixelSize: 10
-                    }
+                VideoOutput {
+                    id: bottomVideoOut
+                    anchors.fill: parent
+                    fillMode: VideoOutput.PreserveAspectCrop
                 }
             }
 

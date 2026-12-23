@@ -114,6 +114,7 @@ if [ -r "$weather_cache" ] && command -v jq >/dev/null 2>&1; then
     weather_forecast=$(jq -r '[.forecast[:5][] | "\(.label)|\(.min)|\(.max)|\(.code)"] | join(";")' "$weather_cache" 2>/dev/null)
 fi
 
+media_player=""
 media_status=""
 media_title=""
 media_artist=""
@@ -122,13 +123,53 @@ media_art=""
 media_pos=""
 media_len=""
 if command -v playerctl >/dev/null 2>&1; then
-    media_status=$(playerctl status 2>/dev/null | head -n 1)
-    media_title=$(playerctl metadata --format '{{title}}' 2>/dev/null | head -n 1)
-    media_artist=$(playerctl metadata --format '{{artist}}' 2>/dev/null | head -n 1)
-    media_album=$(playerctl metadata --format '{{album}}' 2>/dev/null | head -n 1)
-    media_art=$(playerctl metadata --format '{{mpris:artUrl}}' 2>/dev/null | head -n 1)
-    media_pos=$(playerctl position 2>/dev/null | head -n 1)
-    media_len=$(playerctl metadata --format '{{mpris:length}}' 2>/dev/null | head -n 1)
+    # Block browser/YouTube players; prioritize special local MP3 & dedicated music apps
+    chosen_player=""
+    fallback_player=""
+    for p in $(playerctl -l 2>/dev/null); do
+        pl=$(printf '%s' "$p" | tr '[:upper:]' '[:lower:]')
+        case "$pl" in
+            *firefox*|*chromium*|*chrome*|*brave*|*vivaldi*|*zen*|*firedragon*|*librewolf*|*edge*|*opera*)
+                continue
+                ;;
+        esac
+        pst=$(playerctl -p "$p" status 2>/dev/null | head -n 1)
+        ptit=$(playerctl -p "$p" metadata --format '{{title}}' 2>/dev/null | head -n 1)
+        # Highest priority: special YOASOBI - Monster (Kaibutsu) track
+        case "$ptit" in
+            *"Monster (Kaibutsu)"*|*"YOASOBI - Monster"*)
+                if [ "$pst" = "Playing" ]; then
+                    chosen_player="$p"
+                    break
+                elif [ -z "$fallback_player" ]; then
+                    fallback_player="$p"
+                fi
+                ;;
+        esac
+        if [ "$pst" = "Playing" ] && [ -z "$chosen_player" ]; then
+            chosen_player="$p"
+        elif [ -z "$fallback_player" ]; then
+            fallback_player="$p"
+        fi
+    done
+    [ -z "$chosen_player" ] && chosen_player="$fallback_player"
+    if [ -n "$chosen_player" ]; then
+        media_player="$chosen_player"
+        media_status=$(playerctl -p "$chosen_player" status 2>/dev/null | head -n 1)
+        media_title=$(playerctl -p "$chosen_player" metadata --format '{{title}}' 2>/dev/null | head -n 1)
+        media_artist=$(playerctl -p "$chosen_player" metadata --format '{{artist}}' 2>/dev/null | head -n 1)
+        media_album=$(playerctl -p "$chosen_player" metadata --format '{{album}}' 2>/dev/null | head -n 1)
+        media_art=$(playerctl -p "$chosen_player" metadata --format '{{mpris:artUrl}}' 2>/dev/null | head -n 1)
+        if [ -z "$media_art" ]; then
+            case "$media_title" in
+                *"Monster (Kaibutsu)"*|*"YOASOBI - Monster"*)
+                    [ -f "$HOME/.config/ronan-shell/assets/monster-cover.jpg" ] && media_art="file://$HOME/.config/ronan-shell/assets/monster-cover.jpg"
+                    ;;
+            esac
+        fi
+        media_pos=$(playerctl -p "$chosen_player" position 2>/dev/null | head -n 1)
+        media_len=$(playerctl -p "$chosen_player" metadata --format '{{mpris:length}}' 2>/dev/null | head -n 1)
+    fi
 fi
 
 printf 'load=%s\n' "$load"
@@ -160,6 +201,7 @@ printf 'weather_sunrise=%s\n' "$weather_sunrise"
 printf 'weather_sunset=%s\n' "$weather_sunset"
 printf 'weather_aqi=%s\n' "$weather_aqi"
 printf 'weather_forecast=%s\n' "$weather_forecast"
+printf 'media_player=%s\n' "$media_player"
 printf 'media_status=%s\n' "$media_status"
 printf 'media_title=%s\n' "$media_title"
 printf 'media_artist=%s\n' "$media_artist"

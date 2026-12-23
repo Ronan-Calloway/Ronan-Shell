@@ -28,6 +28,10 @@ window#waybar {
 #custom-sep-s1-out,
 #custom-sep-s2-in,
 #custom-sep-s2-out,
+#custom-sep-s3-in,
+#custom-sep-s3-out,
+#custom-sep-s4-in,
+#custom-sep-s4-out,
 #custom-sep-c-in,
 #custom-sep-c-out,
 #custom-sep-r1-in,
@@ -56,6 +60,20 @@ window#waybar {
   background: linear-gradient(120deg, transparent 49%, rgba(42, 37, 30, 0.95) 51%);
 }
 #custom-sep-s2-out {
+  background: linear-gradient(120deg, rgba(42, 37, 30, 0.95) 49%, transparent 51%);
+  margin-right: 2px;
+}
+#custom-sep-s3-in {
+  background: linear-gradient(120deg, transparent 49%, rgba(29, 26, 22, 0.96) 51%);
+}
+#custom-sep-s3-out {
+  background: linear-gradient(120deg, rgba(29, 26, 22, 0.96) 49%, transparent 51%);
+  margin-right: 2px;
+}
+#custom-sep-s4-in {
+  background: linear-gradient(120deg, transparent 49%, rgba(42, 37, 30, 0.95) 51%);
+}
+#custom-sep-s4-out {
   background: linear-gradient(120deg, rgba(42, 37, 30, 0.95) 49%, transparent 51%);
 }
 
@@ -155,10 +173,10 @@ window#waybar {
   color: #141210;
 }
 
-/* ---- Taskbar inside Segment 2 ---- */
+/* ---- Segment 3: Taskbar (separate slanted segment) ---- */
 #taskbar {
-  background: rgba(42, 37, 30, 0.95);
-  padding: 0 4px;
+  background: rgba(29, 26, 22, 0.96);
+  padding: 0 6px;
   margin: 0;
 }
 #taskbar button {
@@ -174,6 +192,49 @@ window#waybar {
 #taskbar button.active {
   background: rgba(245, 191, 86, 0.28);
   border-bottom: 2px solid #f5bf56;
+}
+
+/* ---- Segment 4: Compact Media Player (progress bar + mm:ss + controls) ---- */
+#custom-media-prev,
+#custom-media-play,
+#custom-media-next,
+#custom-media-repeat,
+#custom-media-bar {
+  background: rgba(42, 37, 30, 0.95);
+  color: #f5f1e6;
+  padding: 0 5px;
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+}
+#custom-media-prev:hover,
+#custom-media-play:hover,
+#custom-media-next:hover,
+#custom-media-repeat:hover {
+  color: #f5bf56;
+}
+#custom-media-play {
+  color: #f5bf56;
+}
+#custom-media-repeat.off {
+  color: #8c8270;
+}
+#custom-media-repeat.active {
+  color: #ffe084;
+}
+#custom-media-bar {
+  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-size: 10px;
+  color: #e2d8c5;
+  padding: 0 7px 0 5px;
+}
+#custom-media-bar.playing {
+  color: #f5bf56;
+}
+#custom-media-bar.idle,
+#custom-media-play.idle,
+#custom-media-repeat.idle {
+  color: #6e6658;
 }
 
 /* ---- Center Segment: Clock ---- */
