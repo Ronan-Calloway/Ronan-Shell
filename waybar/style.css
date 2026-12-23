@@ -64,17 +64,17 @@ window#waybar {
   margin-right: 2px;
 }
 #custom-sep-s3-in {
-  background: linear-gradient(120deg, transparent 49%, rgba(29, 26, 22, 0.96) 51%);
+  background: linear-gradient(120deg, transparent 49%, rgba(42, 37, 30, 0.95) 51%);
 }
 #custom-sep-s3-out {
-  background: linear-gradient(120deg, rgba(29, 26, 22, 0.96) 49%, transparent 51%);
+  background: linear-gradient(120deg, rgba(42, 37, 30, 0.95) 49%, transparent 51%);
   margin-right: 2px;
 }
 #custom-sep-s4-in {
-  background: linear-gradient(120deg, transparent 49%, rgba(42, 37, 30, 0.95) 51%);
+  background: linear-gradient(120deg, transparent 49%, rgba(29, 26, 22, 0.96) 51%);
 }
 #custom-sep-s4-out {
-  background: linear-gradient(120deg, rgba(42, 37, 30, 0.95) 49%, transparent 51%);
+  background: linear-gradient(120deg, rgba(29, 26, 22, 0.96) 49%, transparent 51%);
 }
 
 #custom-sep-c-in {
@@ -127,7 +127,12 @@ window#waybar {
 #custom-db-apps:hover,
 #custom-nix-apps:hover,
 #custom-bsd-apps:hover,
-#custom-kali-apps:hover {
+#custom-kali-apps:hover,
+#custom-db-apps.stopped:hover,
+#custom-nix-apps.stopped:hover,
+#custom-bsd-apps.stopped:hover,
+#custom-kali-apps.stopped:hover {
+  background: rgba(42, 37, 30, 0.98);
   color: #f5bf56;
 }
 #custom-db-apps { color: #f5f1e6; }
@@ -139,7 +144,7 @@ window#waybar {
 #custom-bsd-apps.stopped,
 #custom-kali-apps.stopped {
   background: rgba(29, 26, 22, 0.96);
-  color: #8c8270;
+  color: #b8ae9c;
 }
 
 /* ---- Segment 2: Workspaces ---- */
@@ -173,9 +178,9 @@ window#waybar {
   color: #141210;
 }
 
-/* ---- Segment 3: Taskbar (separate slanted segment) ---- */
+/* ---- Segment 3: Taskbar (separate slanted segment on right next to sysinfo) ---- */
 #taskbar {
-  background: rgba(29, 26, 22, 0.96);
+  background: rgba(42, 37, 30, 0.95);
   padding: 0 6px;
   margin: 0;
 }
@@ -200,7 +205,7 @@ window#waybar {
 #custom-media-next,
 #custom-media-repeat,
 #custom-media-bar {
-  background: rgba(42, 37, 30, 0.95);
+  background: rgba(29, 26, 22, 0.96);
   color: #f5f1e6;
   padding: 0 5px;
   margin: 0;

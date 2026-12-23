@@ -12,9 +12,6 @@
     "custom/sep-s2-in",
     "niri/workspaces",
     "custom/sep-s2-out",
-    "custom/sep-s3-in",
-    "wlr/taskbar",
-    "custom/sep-s3-out",
     "custom/sep-s4-in",
     "custom/media-prev",
     "custom/media-play",
@@ -29,6 +26,9 @@
     "custom/sep-c-out"
   ],
   "modules-right": [
+    "custom/sep-s3-in",
+    "wlr/taskbar",
+    "custom/sep-s3-out",
     "custom/sep-r1-in",
     "custom/sysinfo",
     "pulseaudio",

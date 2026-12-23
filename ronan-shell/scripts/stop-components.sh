@@ -34,7 +34,7 @@ if [ -f "$runtime/dock.pid" ]; then
     [ -n "${pid:-}" ] && kill "$pid" 2>/dev/null || true
 fi
 
-for script in ronan-daemon.py ronan-popups.py ronan-dock.py launcher.py kali-launcher.py cyber-launcher.py db-launcher.py nix-launcher.py app-grid.py center-popup.py quick-settings.py wifi-popup.py bluetooth-popup.py fly-pie.py fly-pie-settings.py ronan-settings.py osd.py ronan-notify.py hermes-companion.py right-edge-drawer.py handheld-hud.py handheld-home.py desktop-widgets.py; do
+for script in ronan-daemon.py ronan-popups.py ronan-dock.py launcher.py kali-launcher.py cyber-launcher.py db-launcher.py nix-launcher.py app-grid.py center-popup.py quick-settings.py wifi-popup.py bluetooth-popup.py fly-pie.py fly-pie-settings.py ronan-settings.py osd.py ronan-notify.py hermes-companion.py right-edge-drawer.py handheld-hud.py handheld-home.py desktop-widgets.py super-tap-grid.py; do
     pkill -u "$(id -u)" -f "^/usr/bin/python3 .*/ronan-shell/scripts/$script" 2>/dev/null || true
 done
 pkill -u "$(id -u)" -f "ronan-shell/scripts/start-components\\.sh" 2>/dev/null || true
@@ -55,6 +55,8 @@ pkill -u "$(id -u)" -f 'quickshell.*ronan-shell/quickshell/dashboard' 2>/dev/nul
 pkill -u "$(id -u)" -f 'qs .*-p .*ronan-shell/quickshell/dashboard' 2>/dev/null || true
 pkill -u "$(id -u)" -f 'quickshell.*ronan-shell/quickshell/quick-settings' 2>/dev/null || true
 pkill -u "$(id -u)" -f 'qs .*-p .*ronan-shell/quickshell/quick-settings' 2>/dev/null || true
+pkill -u "$(id -u)" -f 'quickshell.*ronan-shell/quickshell/app-grid' 2>/dev/null || true
+pkill -u "$(id -u)" -f 'qs .*-p .*ronan-shell/quickshell/app-grid' 2>/dev/null || true
 pkill -u "$(id -u)" -x ronan-shell-rs 2>/dev/null || true
 pkill -u "$(id -u)" -x swaybg 2>/dev/null || true
 pkill -u "$(id -u)" -x waybar 2>/dev/null || true

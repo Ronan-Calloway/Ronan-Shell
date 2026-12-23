@@ -252,7 +252,7 @@ ShellRoot {
                         }
                         onClicked: {
                             root.menuOpen = false
-                            root.runCmd("python3 " + root.scriptsDir + "/app-grid.py")
+                            root.runCmd("sh " + root.scriptsDir + "/quickshell-app-grid-toggle.sh home")
                         }
                     }
                 }

@@ -110,5 +110,16 @@ if [ "$dashboard_backend" = "quickshell" ]; then
     fi
 fi
 
+# Quickshell Floating Bento App Grid (Host, Hacking, Distrobox, BSD).
+qs_app_grid="$HOME/.config/ronan-shell/quickshell/app-grid"
+if [ -f "$qs_app_grid/shell.qml" ] && [ -x /usr/bin/qs ]; then
+    start qs-app-grid /usr/bin/qs -p "$qs_app_grid"
+fi
+
 # Resident Fly-Pie daemon: pays GTK/Gdk startup once at login; Alt+Space toggles via SIGUSR1.
 start fly-pie /usr/bin/python3 "$scripts/fly-pie.py" --hidden
+
+# Zero-CPU Super/Mod tap listener for App Grid.
+if [ -f "$scripts/super-tap-grid.py" ]; then
+    start super-tap-grid /usr/bin/python3 "$scripts/super-tap-grid.py"
+fi
