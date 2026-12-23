@@ -18,20 +18,43 @@ import Quickshell.Widgets
 ShellRoot {
     id: root
 
-    // ---- Warm minimalist palette ----
-    readonly property color cBgDeep: "#16120e"
-    readonly property color cBgCard: "#241d16"
-    readonly property color cBgCardSoft: "#2b231b"
-    readonly property color cText: "#f3efe2"
-    readonly property color cTextBright: "#fbf6ea"
-    readonly property color cSub: "#c9bda4"
-    readonly property color cMuted: "#96876f"
-    readonly property color cAccent: "#f5bf56"
-    readonly property color cAccentHi: "#ffe084"
-    readonly property color cBronze: "#b68064"
-    readonly property color cGreen: "#a8b87e"
-    readonly property color cRed: "#ef7480"
-    readonly property color cBlue: "#d3a45c"
+    // ---- Wallpaper-adaptive modern palette (matches Rayin & Dashboard) ----
+    readonly property string palettePath: homeDir + "/.cache/ronan-shell/wallswitch-palette.json"
+    FileView {
+        id: paletteFile
+        path: root.palettePath
+        watchChanges: true
+        blockLoading: true
+        printErrors: false
+        onFileChanged: reload()
+    }
+    readonly property var pal: {
+        const raw = paletteFile.text()
+        if (!raw || raw.length === 0) return ({})
+        try {
+            const obj = JSON.parse(raw)
+            return (obj && typeof obj === "object") ? obj : ({})
+        } catch (e) { return ({}) }
+    }
+    function palColor(key, fallback) {
+        const v = root.pal ? root.pal[key] : undefined
+        return (typeof v === "string" && v.length > 0) ? v : fallback
+    }
+    readonly property color cBgDeep: palColor("surface", "#141210")
+    readonly property color cBgCard: palColor("surface_container", "#1d1a16")
+    readonly property color cBgCardSoft: palColor("surface_container_high", "#2a251e")
+    readonly property color cBgHover: "#2e2921"
+    readonly property color cText: palColor("on_surface", "#f5f1e6")
+    readonly property color cTextBright: "#faf8f2"
+    readonly property color cSub: palColor("on_surface_variant", "#c4bba8")
+    readonly property color cMuted: "#968c7a"
+    readonly property color cAccent: palColor("primary", "#f5bf56")
+    readonly property color cAccentHi: palColor("tertiary", "#ffe084")
+    readonly property color cBronze: palColor("secondary", "#c9944a")
+    readonly property color cOutline: palColor("outline", "#524738")
+    readonly property color cGreen: "#8db580"
+    readonly property color cRed: "#d46a5f"
+    readonly property color cBlue: "#7a89c2"
     readonly property string fTitle: "Adwaita Sans, Noto Sans"
     readonly property string fUi: "Adwaita Sans, Noto Sans"
     readonly property string fMono: "JetBrainsMono Nerd Font Mono"
@@ -172,8 +195,8 @@ ShellRoot {
         height: size
         radius: width / 2
         color: mouse.pressed
-            ? (dangerous ? "#40ef7480" : "#3a3025")
-            : (mouse.containsMouse ? (dangerous ? "#26ef7480" : "#332b21") : "transparent")
+            ? (dangerous ? "#40ef7480" : root.cBgHover)
+            : (mouse.containsMouse ? (dangerous ? "#26ef7480" : root.cBgHover) : "transparent")
         border.width: 0
         scale: mouse.pressed ? 0.9 : 1.0
 
@@ -212,7 +235,7 @@ ShellRoot {
         opacity: active ? 1 : 0.42
         color: primary
             ? (danger ? (mouse.containsMouse ? "#ff8b96" : root.cRed) : (mouse.containsMouse ? root.cAccentHi : root.cAccent))
-            : (mouse.containsMouse ? (danger ? "#26ef7480" : "#332b21") : "#2b231b")
+            : (mouse.containsMouse ? (danger ? "#26ef7480" : root.cBgHover) : root.cBgCardSoft)
         border.width: 0
         scale: mouse.pressed ? 0.95 : 1.0
 
@@ -1319,7 +1342,7 @@ ShellRoot {
                                     width: 38
                                     height: 38
                                     radius: 19
-                                    color: "#2b231b"
+                                    color: root.cBgCardSoft
                                     Item {
                                         implicitWidth: 38
                                         implicitHeight: 38
@@ -1399,7 +1422,7 @@ ShellRoot {
                                         Layout.preferredHeight: 6
                                         Layout.alignment: Qt.AlignVCenter
                                         radius: 3
-                                        color: "#2b231b"
+                                        color: root.cBgCardSoft
                                         border.width: 0
                                         Rectangle {
                                             anchors.left: parent.left
@@ -1530,7 +1553,7 @@ ShellRoot {
                                                 Layout.preferredHeight: 20
                                                 radius: 10
                                                 opacity: root.tilePage > 0 ? 1 : 0.32
-                                                color: prevMouse.containsMouse && root.tilePage > 0 ? "#3a3025" : "#2b231b"
+                                                color: prevMouse.containsMouse && root.tilePage > 0 ? root.cBgHover : root.cBgCardSoft
                                                 border.width: 0
                                                 scale: prevMouse.pressed && root.tilePage > 0 ? 0.9 : 1.0
                                                 Behavior on color { ColorAnimation { duration: 120 } }
@@ -1585,7 +1608,7 @@ ShellRoot {
                                                 Layout.preferredHeight: 20
                                                 radius: 10
                                                 opacity: root.tilePage < 2 ? 1 : 0.32
-                                                color: nextMouse.containsMouse && root.tilePage < 2 ? "#3a3025" : "#2b231b"
+                                                color: nextMouse.containsMouse && root.tilePage < 2 ? root.cBgHover : root.cBgCardSoft
                                                 border.width: 0
                                                 scale: nextMouse.pressed && root.tilePage < 2 ? 0.9 : 1.0
                                                 Behavior on color { ColorAnimation { duration: 120 } }
@@ -2080,7 +2103,7 @@ ShellRoot {
                                                 cDanger: root.cRed
                                                 cText: root.cText
                                                 cSub: root.cSub
-                                                cTrack: "#2b231b"
+                                                cTrack: root.cBgCardSoft
                                                 fontFamily: root.fMono
                                                 labelFont: root.fUi
                                                 onMoved: (v) => root.onVolumeMoved(v)
@@ -2110,7 +2133,7 @@ ShellRoot {
                                                 cDanger: root.cRed
                                                 cText: root.cText
                                                 cSub: root.cSub
-                                                cTrack: "#2b231b"
+                                                cTrack: root.cBgCardSoft
                                                 fontFamily: root.fMono
                                                 labelFont: root.fUi
                                                 onMoved: (v) => {
@@ -2156,7 +2179,7 @@ ShellRoot {
                                             ClippingWrapperRectangle {
                                                 anchors.fill: parent
                                                 radius: 12
-                                                color: "#2b231b"
+                                                color: root.cBgCardSoft
                                                 border.width: 0
                                                 Item {
                                                     implicitWidth: 40
@@ -2285,7 +2308,7 @@ ShellRoot {
                                                 Layout.preferredWidth: notifBadgeText.implicitWidth + 12
                                                 Layout.preferredHeight: 16
                                                 radius: 8
-                                                color: "#2b231b"
+                                                color: root.cBgCardSoft
                                                 Layout.alignment: Qt.AlignVCenter
                                                 Text {
                                                     id: notifBadgeText
@@ -2647,7 +2670,7 @@ ShellRoot {
                                                 width: mixerList.width
                                                 height: appRow.implicitHeight + 8
                                                 radius: 12
-                                                color: appHover.hovered ? "#2b231b" : "transparent"
+                                                color: appHover.hovered ? root.cBgCardSoft : "transparent"
                                                 Behavior on color { ColorAnimation { duration: 140 } }
 
                                                 HoverHandler { id: appHover }

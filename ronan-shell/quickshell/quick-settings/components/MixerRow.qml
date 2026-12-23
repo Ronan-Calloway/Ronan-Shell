@@ -17,10 +17,10 @@ ColumnLayout {
     property string labelFont: "Adwaita Sans, Noto Sans"
     property color cAccent: "#f5bf56"
     property color cAccentHi: "#ffe084"
-    property color cArcane: "#b68064"
+    property color cArcane: "#c9944a"
     property color cDanger: "#ef7480"
-    property color cText: "#f3efe2"
-    property color cSub: "#c9bda4"
+    property color cText: "#f5f1e6"
+    property color cSub: "#c4bba8"
 
     signal moved(real v)
     signal committed(real v)

@@ -22,11 +22,11 @@ Item {
 
     property color cAccent: "#f5bf56"
     property color cAccentHi: "#ffe084"
-    property color cArcane: "#b68064"
+    property color cArcane: "#c9944a"
     property color cDanger: "#ef7480"
-    property color cText: "#f3efe2"
-    property color cSub: "#c9bda4"
-    property color cTrack: "#2b231b"
+    property color cText: "#f5f1e6"
+    property color cSub: "#c4bba8"
+    property color cTrack: "#2a251e"
     property string fontFamily: "JetBrainsMono Nerd Font Mono"
     property string labelFont: "Adwaita Sans, Noto Sans"
 
@@ -67,7 +67,7 @@ Item {
             width: 26
             height: 26
             radius: 13
-            color: iconMouse.containsMouse && slider.interactiveIcon ? "#332b21" : "transparent"
+            color: iconMouse.containsMouse && slider.interactiveIcon ? "#2e2921" : "transparent"
             scale: iconMouse.pressed ? 0.9 : 1.0
             Behavior on color { ColorAnimation { duration: 140 } }
             Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
@@ -113,7 +113,7 @@ Item {
         radius: 11
         anchors.verticalCenter: parent.verticalCenter
         anchors.right: parent.right
-        color: expandMouse.containsMouse ? "#332b21" : "transparent"
+        color: expandMouse.containsMouse ? "#2e2921" : "transparent"
         scale: expandMouse.pressed ? 0.88 : 1.0
         Behavior on color { ColorAnimation { duration: 140 } }
         Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
@@ -190,7 +190,7 @@ Item {
             radius: 8
             anchors.verticalCenter: parent.verticalCenter
             x: (track.width - width) * slider.ratio
-            color: slider.boosted ? "#ffe0d8" : "#f3efe2"
+            color: slider.boosted ? "#ffe0d8" : "#f5f1e6"
             border.width: 2
             border.color: slider.boosted ? slider.cDanger : slider.cAccent
             scale: slider.dragging ? 1.25 : (trackMouse.containsMouse ? 1.1 : 1.0)

@@ -57,18 +57,18 @@ ShellRoot {
         return Qt.rgba(c.r, c.g, c.b, alpha)
     }
 
-    readonly property color cBgDeep: palColor("surface", "#181826")
-    readonly property color cBgCard: palColor("surface_container", "#212238")
-    readonly property color cBgCardSoft: palColor("surface_container_high", "#292a44")
-    readonly property color cText: palColor("on_surface", "#f3efe2")
+    readonly property color cBgDeep: palColor("surface", "#141210")
+    readonly property color cBgCard: palColor("surface_container", "#1d1a16")
+    readonly property color cBgCardSoft: palColor("surface_container_high", "#2a251e")
+    readonly property color cText: palColor("on_surface", "#f5f1e6")
     readonly property color cTextBright: cText
-    readonly property color cSub: palColor("on_surface_variant", "#c2c7d6")
+    readonly property color cSub: palColor("on_surface_variant", "#c4bba8")
     readonly property color cMuted: mixColor(cSub, cBgDeep, 0.42)
     readonly property color cAccent: palColor("primary", "#f5bf56")
-    readonly property color cOnAccent: palColor("on_primary", "#181826")
-    readonly property color cBronze: palColor("secondary", "#b68064")
+    readonly property color cOnAccent: palColor("on_primary", "#141210")
+    readonly property color cBronze: palColor("secondary", "#c9944a")
     readonly property color cTertiary: palColor("tertiary", "#ffe084")
-    readonly property color cOutline: palColor("outline", "#505480")
+    readonly property color cOutline: palColor("outline", "#524738")
     // Semantic status colors (not part of the wallpaper palette)
     readonly property color cGreen: mixColor(cTertiary, "#8db580", 0.55)
     readonly property color cRed: "#e07a6f"
@@ -555,7 +555,7 @@ ShellRoot {
         Behavior on border.color { ColorAnimation { duration: 160 } }
 
         opacity: appear
-        y: (1 - appear) * 12
+        transform: Translate { y: (1 - card.appear) * 12 }
 
         SequentialAnimation {
             id: entryAnim
@@ -1481,7 +1481,7 @@ ShellRoot {
     Component {
         id: tabMedia
         Item {
-            implicitWidth: 780
+            implicitWidth: 720
             implicitHeight: 280
 
             RowLayout {
@@ -1490,7 +1490,7 @@ ShellRoot {
 
                 // Left: CoverVisualiser (radial animated bars + circular cover)
                 DashCard {
-                    Layout.preferredWidth: 204
+                    Layout.preferredWidth: 196
                     Layout.fillHeight: true
                     padding: 8
 
@@ -1573,7 +1573,7 @@ ShellRoot {
 
                 // Middle: Details + Seekable Progress + Controls
                 DashCard {
-                    Layout.preferredWidth: 266
+                    Layout.preferredWidth: 260
                     Layout.fillHeight: true
                     title: "Now Playing"
                     glyph: "♪"
@@ -1582,24 +1582,6 @@ ShellRoot {
                     ColumnLayout {
                         anchors.fill: parent
                         spacing: 10
-
-                        Rectangle {
-                            width: statusLbl.implicitWidth + 18
-                            height: 22
-                            radius: 11
-                            color: root.mediaStatus === "Playing" ? root.cAccentSoft : root.cSecondarySoft
-                            border.width: 1
-                            border.color: root.mediaStatus === "Playing" ? root.cAccent : root.cBorder
-                            Text {
-                                id: statusLbl
-                                anchors.centerIn: parent
-                                text: root.hasMedia ? (root.mediaStatus || "Ready") : "Idle"
-                                color: root.mediaStatus === "Playing" ? root.cAccent : root.cSub
-                                font.family: root.fMono
-                                font.pixelSize: 10
-                                font.bold: true
-                            }
-                        }
 
                         Text {
                             Layout.fillWidth: true
@@ -1687,7 +1669,7 @@ ShellRoot {
                     }
                 }
 
-                // Right: Real-Time Synced Lyrics (LRCLIB)
+                // Right: Lyrics (LRCLIB)
                 DashCard {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
@@ -1713,37 +1695,8 @@ ShellRoot {
                                 font.family: root.fMono
                                 font.pixelSize: 10
                                 font.bold: true
-                                                            }
-                            Item { Layout.fillWidth: true }
-                            Rectangle {
-                                width: lrcBadge.implicitWidth + 14
-                                height: 20
-                                radius: 10
-                                color: root.lyricsMode === "synced" ? root.cAccentSoft : root.cSecondarySoft
-                                border.width: 1
-                                border.color: root.lyricsMode === "synced" ? root.cAccent : root.cBorder
-                                Text {
-                                    id: lrcBadge
-                                    anchors.centerIn: parent
-                                    text: {
-                                        if (root.lyricsMode === "synced")
-                                            return "SINKRON" + (root.lyricsCached ? " · CACHE" : "")
-                                        if (root.lyricsMode === "plain")
-                                            return "PLAIN" + (root.lyricsCached ? " · CACHE" : "")
-                                        if (root.lyricsMode === "loading")
-                                            return "MEMUAT..."
-                                        if (root.lyricsMode === "error")
-                                            return "GAGAL"
-                                        if (root.lyricsMode === "empty")
-                                            return "TIDAK ADA"
-                                        return "LRCLIB"
-                                    }
-                                    color: root.lyricsMode === "synced" ? root.cAccent : root.cSub
-                                    font.family: root.fMono
-                                    font.pixelSize: 9
-                                    font.bold: true
-                                }
                             }
+                            Item { Layout.fillWidth: true }
                             Rectangle {
                                 width: 22
                                 height: 22
@@ -1839,7 +1792,7 @@ ShellRoot {
                                         text: lrcRow.modelData.text || "♪"
                                         wrapMode: Text.WordWrap
                                         font.family: root.fSans
-                                        font.pixelSize: lrcRow.isActive ? 13 : 11
+                                        font.pixelSize: lrcRow.isActive ? 12 : 10
                                         font.bold: lrcRow.isActive
                                         color: lrcRow.isActive ? root.cAccent : (lrcRow.isPast ? root.cMuted : root.cSub)
                                         opacity: lrcRow.isActive ? 1.0 : (lrcRow.isPast ? 0.45 : 0.68)
@@ -1879,12 +1832,12 @@ ShellRoot {
                                     wrapMode: Text.WordWrap
                                     text: {
                                         if (root.lyricsMode === "loading")
-                                            return "Mencari lirik sinkron..."
+                                            return "Memuat lirik..."
                                         if (root.lyricsMode === "error")
-                                            return "Gagal memuat lirik dari LRCLIB"
+                                            return "Gagal memuat lirik"
                                         if (root.lyricsMode === "empty")
-                                            return "Lirik belum tersedia di LRCLIB"
-                                        return "Putar lagu untuk memuat lirik real-time"
+                                            return "Lirik tidak tersedia"
+                                        return "Putar lagu untuk menampilkan lirik"
                                     }
                                     color: root.cText
                                     font.family: root.fSans

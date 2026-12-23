@@ -18,9 +18,9 @@ Rectangle {
     property string labelFont: "Adwaita Sans, Noto Sans"
     property color cAccent: "#f5bf56"
     property color cAccentHi: "#ffe084"
-    property color cArcane: "#b68064"
-    property color cText: "#f3efe2"
-    property color cSub: "#c9bda4"
+    property color cArcane: "#c9944a"
+    property color cText: "#f5f1e6"
+    property color cSub: "#c4bba8"
     property color cDanger: "#ef7480"
     property bool dismissible: notifId >= 0
 
@@ -84,7 +84,7 @@ Rectangle {
                 Layout.preferredHeight: 20
                 Layout.alignment: Qt.AlignVCenter
                 radius: 10
-                color: "#2b231b"
+                color: "#2a251e"
                 Image {
                     anchors.fill: parent
                     anchors.margins: 3
@@ -171,7 +171,7 @@ Rectangle {
             Layout.topMargin: 2
             radius: 10
             clip: true
-            color: "#16120e"
+            color: "#141210"
             Image {
                 anchors.fill: parent
                 source: card.imagePath.length > 0 ? ("file://" + card.imagePath) : ""
@@ -198,7 +198,7 @@ Rectangle {
                     Layout.preferredWidth: actionLabel.implicitWidth + 20
                     Layout.preferredHeight: 24
                     radius: 12
-                    color: actionMouse.containsMouse ? "#3a3025" : "#2b231b"
+                    color: actionMouse.containsMouse ? "#2e2921" : "#2a251e"
                     Behavior on color { ColorAnimation { duration: 120 } }
                     Text {
                         id: actionLabel
@@ -232,7 +232,7 @@ Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 28
                 radius: 14
-                color: "#2b231b"
+                color: "#2a251e"
                 border.width: 1
                 border.color: replyInput.activeFocus ? "#99f5bf56" : "#3d3327"
                 Behavior on border.color { ColorAnimation { duration: 130 } }

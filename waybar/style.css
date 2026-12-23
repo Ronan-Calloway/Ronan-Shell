@@ -1,241 +1,231 @@
-/* === Modern Notch Bar: top-attached islands === */
+/* === Modern Slanted Segmented Bar (Warm Obsidian & Amber Glass) === */
 * {
   font-family: "Adwaita Sans", "Noto Sans", "JetBrainsMono Nerd Font", sans-serif;
   font-size: 10px;
-  font-weight: 600;
-  min-width: 0;
   min-height: 0;
+  border: none;
+  box-shadow: none;
 }
 
 window#waybar {
   background: transparent;
-  color: #f3efe2;
+  color: #f5f1e6;
   border: none;
 }
 
-/* Islands hang from the top edge with rounded lower corners */
 .modules-left,
 .modules-center,
 .modules-right {
-  background: rgba(24, 20, 16, 0.96);
-  border: 1px solid rgba(182, 128, 100, 0.26);
-  border-top: none;
-  padding: 0 10px;
+  background: transparent;
+  border: none;
   margin: 0;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
-}
-.modules-left { border-radius: 0 0 22px 0; margin-right: 0; padding-left: 8px; padding-right: 14px; border-left: none; }
-.modules-center { border-radius: 0 0 22px 22px; padding: 0 16px; }
-.modules-right { border-radius: 0 0 0 22px; padding-left: 14px; padding-right: 8px; border-right: none; }
-
-#custom-launcher,
-#custom-db-apps,
-#custom-nix-apps,
-#custom-bsd-apps,
-#custom-kali-apps,
-#custom-media,
-#clock,
-#custom-sysmon,
-#custom-hermes,
-#network,
-#custom-network,
-#bluetooth,
-#pulseaudio,
-#battery,
-#custom-quick-settings {
-  font-family: "JetBrainsMono Nerd Font", "Adwaita Sans", sans-serif;
-  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+  padding: 0;
 }
 
-/* --- Left --- */
+/* ---- Slanted vector trapezoid edge caps (exact 24px height, zero glyph gap) ---- */
+#custom-sep-accent-out,
+#custom-sep-s1-in,
+#custom-sep-s1-out,
+#custom-sep-s2-in,
+#custom-sep-s2-out,
+#custom-sep-c-in,
+#custom-sep-c-out,
+#custom-sep-r1-in,
+#custom-sep-r1-out,
+#custom-sep-r2-in {
+  min-width: 14px;
+  min-height: 24px;
+  padding: 0;
+  margin: 0;
+  font-size: 1px;
+  color: transparent;
+}
+
+#custom-sep-accent-out {
+  background: linear-gradient(120deg, #f5bf56 49%, transparent 51%);
+  margin-right: 2px;
+}
+#custom-sep-s1-in {
+  background: linear-gradient(120deg, transparent 49%, rgba(29, 26, 22, 0.96) 51%);
+}
+#custom-sep-s1-out {
+  background: linear-gradient(120deg, rgba(29, 26, 22, 0.96) 49%, transparent 51%);
+  margin-right: 2px;
+}
+#custom-sep-s2-in {
+  background: linear-gradient(120deg, transparent 49%, rgba(42, 37, 30, 0.95) 51%);
+}
+#custom-sep-s2-out {
+  background: linear-gradient(120deg, rgba(42, 37, 30, 0.95) 49%, transparent 51%);
+}
+
+#custom-sep-c-in {
+  background: linear-gradient(120deg, transparent 49%, rgba(29, 26, 22, 0.96) 51%);
+}
+#custom-sep-c-out {
+  background: linear-gradient(120deg, rgba(29, 26, 22, 0.96) 49%, transparent 51%);
+}
+
+#custom-sep-r1-in {
+  background: linear-gradient(120deg, transparent 49%, rgba(29, 26, 22, 0.96) 51%);
+}
+#custom-sep-r1-out {
+  background: linear-gradient(120deg, rgba(29, 26, 22, 0.96) 49%, transparent 51%);
+  margin-right: 2px;
+}
+#custom-sep-r2-in {
+  background: linear-gradient(120deg, transparent 49%, rgba(42, 37, 30, 0.96) 51%);
+}
+
+/* ---- Segment 0: Accent APPS button ---- */
 #custom-launcher {
   background: #f5bf56;
-  color: #18120c;
-  border: none;
-  border-radius: 10px;
-  padding: 0 6px;
-  margin: 4px 2px 3px 0;
+  color: #141210;
+  padding: 0 9px 0 11px;
+  margin: 0;
   font-size: 10px;
   font-weight: 800;
+  letter-spacing: 0.5px;
+  transition: background-color 140ms ease, color 140ms ease;
 }
-#custom-launcher:hover { background: #ffd270; }
+#custom-launcher:hover {
+  background: #ffe084;
+  color: #141210;
+}
 
+/* ---- Segment 1: DB / Nix / BSD / Kali ---- */
 #custom-db-apps,
 #custom-nix-apps,
 #custom-bsd-apps,
 #custom-kali-apps {
-  background: transparent;
-  border: 1px solid rgba(182, 128, 100, 0.24);
-  border-radius: 10px;
-  padding: 0 5px;
-  margin: 4px 1px;
+  background: rgba(29, 26, 22, 0.96);
+  color: #f5f1e6;
+  padding: 0 7px;
+  margin: 0;
   font-size: 10px;
   font-weight: 600;
+  transition: color 140ms ease;
 }
-#custom-db-apps { color: #e2d8c5; }
-#custom-nix-apps { color: #d5b49b; }
-#custom-bsd-apps { color: #e28f7f; }
-#custom-kali-apps { color: #f5bf56; }
 #custom-db-apps:hover,
 #custom-nix-apps:hover,
 #custom-bsd-apps:hover,
 #custom-kali-apps:hover {
-  background: rgba(245, 191, 86, 0.20);
-  border-color: rgba(245, 191, 86, 0.50);
-  color: #fff6de;
+  color: #f5bf56;
 }
+#custom-db-apps { color: #f5f1e6; }
+#custom-nix-apps { color: #d6ceb8; }
+#custom-bsd-apps { color: #e2b88f; }
+#custom-kali-apps { color: #ffe084; }
+#custom-db-apps.stopped,
 #custom-nix-apps.stopped,
 #custom-bsd-apps.stopped,
-#custom-kali-apps.stopped { opacity: 0.70; }
+#custom-kali-apps.stopped {
+  background: rgba(29, 26, 22, 0.96);
+  color: #8c8270;
+}
 
+/* ---- Segment 2: Workspaces ---- */
 #workspaces {
-  background: transparent;
-  border: 1px solid rgba(182, 128, 100, 0.24);
-  border-radius: 10px;
-  padding: 0 4px;
-  margin: 4px 2px;
+  background: rgba(42, 37, 30, 0.95);
+  padding: 0 5px;
+  margin: 0;
 }
 #workspaces button {
-  padding: 0 7px;
-  margin: 4px 1px;
+  padding: 0 6px;
+  margin: 3px 2px;
   border: none;
-  border-radius: 8px;
-  background: transparent;
-  color: #96876f;
+  border-radius: 5px;
+  background: rgba(245, 191, 86, 0.10);
+  color: #c4bba8;
   font-size: 10px;
   font-weight: 700;
-  box-shadow: none;
   transition: background-color 150ms ease, color 150ms ease;
 }
-#workspaces button:hover { background: rgba(245, 191, 86, 0.16); color: #f3efe2; }
+#workspaces button:hover {
+  background: rgba(245, 191, 86, 0.24);
+  color: #faf6eb;
+}
 #workspaces button.active,
-#workspaces button.focused { background: #f5bf56; color: #18120c; }
-#workspaces button.urgent { background: #d46a5f; color: #18120c; }
-
-#custom-media {
-  background: transparent;
-  border: 1px solid rgba(245, 191, 86, 0.24);
-  border-radius: 10px;
-  padding: 0 6px;
-  margin: 4px 1px;
-  color: #f3efe2;
-  font-size: 9.5px;
-  font-weight: 600;
+#workspaces button.focused {
+  background: #f5bf56;
+  color: #141210;
 }
-#custom-media.paused { opacity: 0.72; }
-#custom-media:hover { border-color: rgba(245, 191, 86, 0.58); color: #fff6de; }
-#custom-media.stopped {
-  padding: 0;
-  margin: 0;
-  min-width: 0;
-  min-height: 0;
-  border: none;
-  background: transparent;
-  opacity: 0;
+#workspaces button.urgent {
+  background: #d46a5f;
+  color: #141210;
 }
 
-/* --- Center: clock only --- */
+/* ---- Center Segment: Clock ---- */
 #clock {
-  color: #f5e6c8;
-  background: transparent;
-  border: 1px solid rgba(182, 128, 100, 0.24);
-  border-radius: 10px;
-  padding: 0 8px;
-  margin: 4px 0;
+  background: rgba(29, 26, 22, 0.96);
+  color: #faf6eb;
+  padding: 0 12px;
+  margin: 0;
   font-size: 10px;
   font-weight: 700;
+  letter-spacing: 0.3px;
 }
-#clock:hover { background: rgba(245, 191, 86, 0.14); color: #fff6de; }
+#clock:hover { color: #f5bf56; }
 
-/* --- Right --- */
-#custom-hermes {
-  background: transparent;
-  border: 1px solid rgba(245, 191, 86, 0.26);
-  border-radius: 10px;
-  padding: 0 5px;
-  margin: 4px 1px;
-  color: #f5bf56;
-  font-size: 9.5px;
-}
-#custom-hermes.stopped {
-  opacity: 0.72;
-  color: #c9bda4;
-  border-color: rgba(182, 128, 100, 0.22);
-}
-
-#custom-sysmon {
-  background: transparent;
-  border: 1px solid rgba(141, 181, 128, 0.26);
-  border-radius: 10px;
-  padding: 0 5px;
-  margin: 4px 1px;
-  color: #a9d19b;
-  font-size: 9.5px;
-}
-#custom-sysmon.warm { color: #f5bf56; border-color: rgba(245, 191, 86, 0.36); }
-#custom-sysmon.critical { color: #e07a6d; border-color: rgba(212, 106, 95, 0.44); }
-
-#custom-network,
-#network,
-#bluetooth,
+/* ---- Right Segment 1: Audio / BT / Battery / Network ---- */
 #pulseaudio,
-#battery {
-  background: transparent;
-  border: 1px solid rgba(182, 128, 100, 0.22);
-  border-radius: 10px;
-  padding: 0 5px;
-  margin: 4px 1px;
-  font-size: 9.5px;
+#bluetooth,
+#battery,
+#custom-network {
+  background: rgba(29, 26, 22, 0.96);
+  color: #f5f1e6;
+  padding: 0 7px;
+  margin: 0;
+  font-size: 10px;
+  font-weight: 600;
 }
-#custom-network, #network { color: #a9d19b; }
-#bluetooth { color: #d5b49b; font-size: 10.5px; padding: 0 4px; }
-#pulseaudio {
-  background: rgba(245, 191, 86, 0.14);
-  border-color: rgba(245, 191, 86, 0.34);
+#pulseaudio:hover,
+#bluetooth:hover,
+#battery:hover,
+#custom-network:hover {
   color: #f5bf56;
 }
-#battery {
-  background: rgba(245, 191, 86, 0.14);
-  border-color: rgba(245, 191, 86, 0.34);
-  color: #ffe084;
-}
-#battery.charging,
-#battery.plugged { color: #a9d19b; }
-#battery.warning:not(.charging) { color: #f5bf56; }
-#battery.critical:not(.charging) { color: #e07a6d; }
-#custom-network.disconnected,
-#custom-network.disabled { color: #e07a6d; }
-#bluetooth.disabled { opacity: 0.55; }
+#pulseaudio { color: #f5bf56; }
+#pulseaudio.muted { color: #7a7060; }
+#bluetooth { color: #c4bba8; }
+#bluetooth.connected { color: #ffe084; }
+#battery { color: #a9d19b; }
+#battery.warning { color: #f5bf56; }
+#battery.critical { color: #d46a5f; }
+#custom-network { color: #a9d19b; }
+#custom-network.offline { color: #d46a5f; }
 
+/* ---- Right Segment 2: User Avatar + Quick Settings ---- */
 #custom-profile {
-  min-width: 24px;
-  min-height: 24px;
-  margin: 0 2px 0 3px;
-  padding: 0;
-  border-radius: 99px;
-  border: none;
-  background-color: transparent;
+  background-color: rgba(42, 37, 30, 0.96);
   background-image: url("/home/ronancalloway/.cache/ronan-shell/avatar-circle.png");
-  background-position: center;
   background-repeat: no-repeat;
-  background-size: 24px 24px;
+  background-position: center;
+  background-size: 18px 18px;
+  min-width: 22px;
+  padding: 0 3px 0 6px;
+  margin: 0;
+  border-radius: 0;
 }
 
 #custom-quick-settings {
-  background: transparent;
-  border: none;
-  color: #f3efe2;
-  min-width: 14px;
-  padding: 0 3px 0 1px;
-  margin: 4px 0;
+  background: rgba(42, 37, 30, 0.96);
+  color: #f5bf56;
+  min-width: 16px;
+  padding: 0 8px 0 3px;
+  margin: 0;
   font-size: 11px;
+  font-weight: 700;
 }
-#custom-quick-settings:hover { color: #f5bf56; }
+#custom-quick-settings:hover {
+  color: #ffe084;
+}
 
 tooltip {
-  background: rgba(22, 18, 14, 0.96);
-  border: 1px solid rgba(245, 191, 86, 0.36);
-  border-radius: 12px;
-  color: #f3efe2;
+  background: rgba(20, 18, 16, 0.96);
+  border: 1px solid rgba(245, 191, 86, 0.28);
+  border-radius: 10px;
+  color: #f5f1e6;
   font-size: 10px;
+  padding: 6px 10px;
 }
