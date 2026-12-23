@@ -1456,14 +1456,27 @@ ShellRoot {
                                     font.bold: true
                                     font.letterSpacing: 0.4
                                 }
-                                Text {
+                                RowLayout {
                                     Layout.fillWidth: true
-                                    text: "Arch Linux · Niri · " + root.uptimeText
-                                    elide: Text.ElideRight
-                                    maximumLineCount: 1
-                                    color: root.cSub
-                                    font.family: root.fMono
-                                    font.pixelSize: 8
+                                    spacing: 4
+
+                                    Image {
+                                        Layout.preferredWidth: 11
+                                        Layout.preferredHeight: 11
+                                        Layout.alignment: Qt.AlignVCenter
+                                        source: Qt.resolvedUrl("arch-logo.png")
+                                        fillMode: Image.PreserveAspectFit
+                                        smooth: true
+                                    }
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: "Arch Linux · Niri · " + root.uptimeText
+                                        elide: Text.ElideRight
+                                        maximumLineCount: 1
+                                        color: root.cSub
+                                        font.family: root.fMono
+                                        font.pixelSize: 8
+                                    }
                                 }
                                 RowLayout {
                                     visible: root.hasBattery
