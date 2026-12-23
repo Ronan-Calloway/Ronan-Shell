@@ -95,6 +95,13 @@ class RonanDaemon:
         cfg = cfg or shell_config.load_settings()
         if not cfg.get("dock", {}).get("enabled", True):
             return False
+        backend_file = os.path.expanduser("~/.config/ronan-shell/dock-backend")
+        try:
+            with open(backend_file, "r", encoding="utf-8") as fh:
+                if fh.read().strip().lower() == "quickshell":
+                    return False
+        except OSError:
+            pass
         stop_flag = os.path.join(ronan_common.RUNTIME_DIR, "dock.stop")
         hh_flag = os.path.join(ronan_common.RUNTIME_DIR, "handheld.active")
         return not os.path.exists(stop_flag) and not os.path.exists(hh_flag)
