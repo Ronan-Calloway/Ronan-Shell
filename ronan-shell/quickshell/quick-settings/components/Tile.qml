@@ -108,7 +108,7 @@ Rectangle {
             Text {
                 anchors.centerIn: parent
                 text: tile.icon
-                color: tile.active ? tile.cInk : (tile.warn ? tile.cAccentHi : tile.cText)
+                color: tile.active ? "#fff9ee" : (tile.warn ? tile.cAccentHi : tile.cText)
                 font.family: tile.fontFamily
                 font.pixelSize: 16
                 Behavior on color { ColorAnimation { duration: 200 } }
