@@ -300,29 +300,22 @@ def _build_launcher(tree):
     items = _prune(items)
     items.sort(key=lambda x: (0 if x.get("label") == "Kali Linux" else 1))
 
-    # Integrate all Distrobox containers and NixOS actions right below BlackArch
+    # Integrate each Distrobox container as its own top-level category + NixOS right below BlackArch
     extra_cats = []
     db_data = _build_db(tree)
-    if db_data.get("items"):
-        db_icon = (
-            _resolve_icon("virt-manager")
-            or _resolve_icon("utilities-terminal")
-            or _resolve_icon("folder")
-        )
-        extra_cats.append({
-            "type": "dir",
-            "label": "Distrobox",
-            "icon_path": db_icon,
-            "glyph": "󰆦",
-            "children": db_data["items"],
-            "count": len(db_data["items"]),
-        })
+    db_items = db_data.get("items") or []
+    if db_items:
+        db_labels_low = {it.get("label", "").lower() for it in db_items}
+        items = [it for it in items if it.get("label", "").lower() not in db_labels_low]
+        extra_cats.extend(db_items)
 
     nix_data = _build_nix()
     if nix_data.get("items"):
+        nix_svg = "/usr/share/icons/Papirus/64x64/apps/distributor-logo-nixos.svg"
         nix_icon = (
             _resolve_icon("distributor-logo-nixos")
             or _resolve_icon("nix-snowflake")
+            or (_to_file_uri(nix_svg) if os.path.isfile(nix_svg) else "")
             or _resolve_icon("utilities-terminal")
         )
         extra_cats.append({
@@ -574,18 +567,25 @@ def _build_db(tree):
             })
 
         cname_low = cname.lower()
-        db_icon_name = (
-            "distributor-logo-ubuntu" if "ubuntu" in cname_low
-            else "distributor-logo-fedora" if ("fedora" in cname_low or "blue" in cname_low)
-            else "distributor-logo-opensuse" if "suse" in cname_low
-            else "distributor-logo-almalinux" if "alma" in cname_low
-            else "utilities-terminal"
-        )
+        if "ubuntu" in cname_low:
+            db_icon = _resolve_icon("distributor-logo-ubuntu")
+        elif "fedora" in cname_low or "blue" in cname_low:
+            db_icon = _resolve_icon("distributor-logo-fedora")
+        elif "suse" in cname_low:
+            db_icon = _resolve_icon("distributor-logo-opensuse")
+        elif "alma" in cname_low:
+            db_icon = (
+                _resolve_icon("distributor-logo-almalinux")
+                or _resolve_icon("distributor-logo-rhel")
+                or _resolve_icon("distributor-logo-centos")
+            )
+        else:
+            db_icon = ""
         items.append({
             "type": "dir",
             "label": cname,
             "sub": status,
-            "icon_path": _resolve_icon(db_icon_name) or _resolve_icon("utilities-terminal"),
+            "icon_path": db_icon or _resolve_icon("utilities-terminal"),
             "glyph": icon,
             "children": children,
             "count": len(children),

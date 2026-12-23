@@ -147,6 +147,13 @@ class RonanDaemon:
             self.live_bg = None
 
     def _start_widgets(self):
+        backend_file = os.path.expanduser("~/.config/ronan-shell/widgets-backend")
+        try:
+            with open(backend_file, "r", encoding="utf-8") as fh:
+                if fh.read().strip().lower() == "quickshell":
+                    return
+        except OSError:
+            pass
         if self.left_widgets is not None and self.right_widgets is not None:
             return
         self.left_widgets = self._widgets_mod.LeftDesktopWidgets()
