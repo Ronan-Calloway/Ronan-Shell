@@ -11,8 +11,17 @@
     "custom/sep-s1-out",
     "custom/sep-s2-in",
     "niri/workspaces",
+    "custom/sep-s2-out",
+    "custom/sep-s3-in",
     "wlr/taskbar",
-    "custom/sep-s2-out"
+    "custom/sep-s3-out",
+    "custom/sep-s4-in",
+    "custom/media-prev",
+    "custom/media-play",
+    "custom/media-next",
+    "custom/media-repeat",
+    "custom/media-bar",
+    "custom/sep-s4-out"
   ],
   "modules-center": [
     "custom/sep-c-in",
@@ -48,6 +57,22 @@
     "tooltip": false
   },
   "custom/sep-s2-out": {
+    "format": "\ue0bc",
+    "tooltip": false
+  },
+  "custom/sep-s3-in": {
+    "format": "\ue0ba",
+    "tooltip": false
+  },
+  "custom/sep-s3-out": {
+    "format": "\ue0bc",
+    "tooltip": false
+  },
+  "custom/sep-s4-in": {
+    "format": "\ue0ba",
+    "tooltip": false
+  },
+  "custom/sep-s4-out": {
     "format": "\ue0bc",
     "tooltip": false
   },
@@ -115,6 +140,34 @@
     "tooltip-format": "{title}",
     "on-click": "activate",
     "on-click-middle": "close"
+  },
+  "custom/media-prev": {
+    "format": "󰒮",
+    "tooltip-format": "Previous",
+    "on-click": "/usr/bin/python3 ~/.config/ronan-shell/scripts/media-bar.py --cmd previous"
+  },
+  "custom/media-play": {
+    "exec": "/usr/bin/python3 ~/.config/ronan-shell/scripts/media-bar.py play",
+    "return-type": "json",
+    "interval": 1,
+    "on-click": "/usr/bin/python3 ~/.config/ronan-shell/scripts/media-bar.py --cmd play-pause"
+  },
+  "custom/media-next": {
+    "format": "󰒭",
+    "tooltip-format": "Next",
+    "on-click": "/usr/bin/python3 ~/.config/ronan-shell/scripts/media-bar.py --cmd next"
+  },
+  "custom/media-repeat": {
+    "exec": "/usr/bin/python3 ~/.config/ronan-shell/scripts/media-bar.py repeat",
+    "return-type": "json",
+    "interval": 2,
+    "on-click": "/usr/bin/python3 ~/.config/ronan-shell/scripts/media-bar.py --cmd loop"
+  },
+  "custom/media-bar": {
+    "exec": "/usr/bin/python3 ~/.config/ronan-shell/scripts/media-bar.py bar",
+    "return-type": "json",
+    "interval": 1,
+    "on-click": "~/.config/ronan-shell/scripts/ronan-ctl toggle center"
   },
   "custom/sysinfo": {
     "exec": "/usr/bin/python3 ~/.config/ronan-shell/scripts/sysinfo-waybar.py --watch",

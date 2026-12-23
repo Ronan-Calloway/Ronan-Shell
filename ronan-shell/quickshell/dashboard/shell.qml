@@ -142,6 +142,7 @@ ShellRoot {
     property var weatherForecast: []
 
     property bool hasMedia: false
+    property string mediaPlayer: ""
     property string mediaTitle: ""
     property string mediaArtist: ""
     property string mediaAlbum: ""
@@ -347,6 +348,7 @@ ShellRoot {
             weatherForecast = []
         }
 
+        mediaPlayer = (data.media_player || "").trim()
         mediaTitle = (data.media_title || "").trim()
         mediaArtist = (data.media_artist || "").trim()
         mediaAlbum = (data.media_album || "").trim()
@@ -360,6 +362,7 @@ ShellRoot {
         mediaLen = isNaN(lenRaw) ? 0 : lenRaw / 1000000
         hasMedia = mediaTitle.length > 0 || mediaArtist.length > 0 || mediaStatus.length > 0
         if (!hasMedia) {
+            mediaPlayer = ""
             mediaTitle = ""
             mediaArtist = ""
             mediaAlbum = ""
@@ -417,7 +420,7 @@ ShellRoot {
     }
 
     function mediaCmd(cmd) {
-        mediaCtl.command = ["playerctl", cmd]
+        mediaCtl.command = mediaPlayer.length > 0 ? ["playerctl", "-p", mediaPlayer, cmd] : ["playerctl", cmd]
         mediaCtl.running = true
         mediaPoll.restart()
     }
@@ -428,7 +431,7 @@ ShellRoot {
         mediaPosAnchor = clamped
         mediaPosAnchorMs = Date.now()
         updateActiveLyric()
-        mediaCtl.command = ["playerctl", "position", clamped.toFixed(2)]
+        mediaCtl.command = mediaPlayer.length > 0 ? ["playerctl", "-p", mediaPlayer, "position", clamped.toFixed(2)] : ["playerctl", "position", clamped.toFixed(2)]
         mediaCtl.running = true
         mediaPoll.restart()
     }

@@ -326,6 +326,12 @@ def _read_holiday():
     return {"name": "", "days": ""}
 
 
+BROWSER_PLAYERS = (
+    "firefox", "chromium", "chrome", "brave", "vivaldi",
+    "zen", "firedragon", "librewolf", "edge", "opera",
+)
+
+
 def _pick_player(source):
     if not shutil.which("playerctl"):
         return ""
@@ -339,19 +345,25 @@ def _pick_player(source):
         for p in players:
             if "spotify" in p.lower():
                 return p
-    elif source == "youtube":
+        return ""
+    if source == "youtube":
         for p in players:
             pl = p.lower()
             if "firefox" in pl or "chromium" in pl or "chrome" in pl or "youtube" in pl:
                 return p
-    for p in players:
+        return ""
+    # source == "auto": only official music streaming apps & local music players (never browsers)
+    music_players = [p for p in players if not any(b in p.lower() for b in BROWSER_PLAYERS)]
+    if not music_players:
+        return ""
+    for p in music_players:
         try:
             st = subprocess.check_output(["playerctl", "-p", p, "status"], text=True, stderr=subprocess.DEVNULL).strip()
             if st == "Playing":
                 return p
         except (OSError, subprocess.SubprocessError):
             pass
-    return players[0]
+    return music_players[0]
 
 
 def _read_media(source):
@@ -366,6 +378,10 @@ def _read_media(source):
         title = _q("metadata", "--format", "{{title}}")
         artist = _q("metadata", "--format", "{{artist}}")
         art = _q("metadata", "--format", "{{mpris:artUrl}}")
+        if not art and ("monster (kaibutsu)" in title.lower() or "yoasobi - monster" in title.lower()):
+            fallback_cov = os.path.join(HOME, ".config", "ronan-shell", "assets", "monster-cover.jpg")
+            if os.path.isfile(fallback_cov):
+                art = "file://" + fallback_cov
         pos_s = _q("position")
         len_s = _q("metadata", "--format", "{{mpris:length}}")
         pos = float(pos_s) if pos_s else 0.0
