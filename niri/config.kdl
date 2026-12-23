@@ -13,7 +13,7 @@ gestures {
 }
 
 cursor {
-    xcursor-theme "Rune-Dragon-Pixel"
+    xcursor-theme "Rayin-Dragon-Pixel"
     xcursor-size 64
 }
 
@@ -163,7 +163,7 @@ overview {
 environment {
   XDG_CURRENT_DESKTOP "niri"
   TERMINAL "kitty"
-  XCURSOR_THEME "Rune-Dragon-Pixel"
+  XCURSOR_THEME "Rayin-Dragon-Pixel"
   XCURSOR_SIZE "64"
 }
 hotkey-overlay {
