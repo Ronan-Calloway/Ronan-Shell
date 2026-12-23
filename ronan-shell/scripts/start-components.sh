@@ -110,6 +110,36 @@ if [ "$dashboard_backend" = "quickshell" ]; then
     fi
 fi
 
+# Quickshell Desktop Widgets.
+widgets_backend="quickshell"
+if [ -f "$HOME/.config/ronan-shell/widgets-backend" ]; then
+    widgets_backend=$(tr -d '[:space:]' < "$HOME/.config/ronan-shell/widgets-backend" 2>/dev/null || printf 'quickshell')
+fi
+if [ "$enable_widgets" = "1" ] && [ "$widgets_backend" = "quickshell" ]; then
+    qs_widgets="$HOME/.config/ronan-shell/quickshell/widgets"
+    if [ -f "$qs_widgets/shell.qml" ] && [ -x /usr/bin/qs ]; then
+        start qs-widgets /usr/bin/qs -p "$qs_widgets"
+    fi
+fi
+
+# Quickshell Bottom Dock.
+dock_backend="quickshell"
+if [ -f "$HOME/.config/ronan-shell/dock-backend" ]; then
+    dock_backend=$(tr -d '[:space:]' < "$HOME/.config/ronan-shell/dock-backend" 2>/dev/null || printf 'quickshell')
+fi
+if [ "$enable_dock" = "1" ] && [ "$dock_backend" = "quickshell" ]; then
+    qs_dock="$HOME/.config/ronan-shell/quickshell/dock"
+    if [ -f "$qs_dock/shell.qml" ] && [ -x /usr/bin/qs ]; then
+        start qs-dock /usr/bin/qs -p "$qs_dock"
+    fi
+fi
+
+# Quickshell Bar Popups (Volume & Wi-Fi).
+qs_bar_popups="$HOME/.config/ronan-shell/quickshell/bar-popups"
+if [ -f "$qs_bar_popups/shell.qml" ] && [ -x /usr/bin/qs ]; then
+    start qs-bar-popups /usr/bin/qs -p "$qs_bar_popups"
+fi
+
 # Quickshell Floating Bento App Grid (Host, Hacking, Distrobox, BSD).
 qs_app_grid="$HOME/.config/ronan-shell/quickshell/app-grid"
 if [ -f "$qs_app_grid/shell.qml" ] && [ -x /usr/bin/qs ]; then

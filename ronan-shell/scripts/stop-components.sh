@@ -53,6 +53,14 @@ fi
 
 pkill -u "$(id -u)" -f 'quickshell.*ronan-shell/quickshell/dashboard' 2>/dev/null || true
 pkill -u "$(id -u)" -f 'qs .*-p .*ronan-shell/quickshell/dashboard' 2>/dev/null || true
+pkill -u "$(id -u)" -f 'quickshell.*ronan-shell/quickshell/widgets' 2>/dev/null || true
+pkill -u "$(id -u)" -f 'qs .*-p .*ronan-shell/quickshell/widgets' 2>/dev/null || true
+pkill -u "$(id -u)" -f 'quickshell.*ronan-shell/quickshell/dock' 2>/dev/null || true
+pkill -u "$(id -u)" -f 'qs .*-p .*ronan-shell/quickshell/dock' 2>/dev/null || true
+pkill -u "$(id -u)" -f 'quickshell.*ronan-shell/quickshell/bar-popups' 2>/dev/null || true
+pkill -u "$(id -u)" -f 'qs .*-p .*ronan-shell/quickshell/bar-popups' 2>/dev/null || true
+pkill -u "$(id -u)" -f 'quickshell.*ronan-shell/quickshell/menus' 2>/dev/null || true
+pkill -u "$(id -u)" -f 'qs .*-p .*ronan-shell/quickshell/menus' 2>/dev/null || true
 pkill -u "$(id -u)" -f 'quickshell.*ronan-shell/quickshell/quick-settings' 2>/dev/null || true
 pkill -u "$(id -u)" -f 'qs .*-p .*ronan-shell/quickshell/quick-settings' 2>/dev/null || true
 pkill -u "$(id -u)" -f 'quickshell.*ronan-shell/quickshell/app-grid' 2>/dev/null || true
