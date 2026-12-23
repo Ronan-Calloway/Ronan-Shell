@@ -2,7 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 
-// Runic notification row: flat translucent row with gold header and hairline divider.
+// Compact notification row: flat translucent row, gold header and hairline divider.
 Rectangle {
     id: card
 
@@ -20,8 +20,8 @@ Rectangle {
     signal dismissed()
 
     width: ListView.view ? ListView.view.width : implicitWidth
-    implicitHeight: col.implicitHeight + 24
-    radius: 8
+    implicitHeight: col.implicitHeight + 14
+    radius: 5
     color: rowHover.hovered ? "#14f5bf56" : "transparent"
     Behavior on color { ColorAnimation { duration: 140 } }
 
@@ -32,8 +32,8 @@ Rectangle {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        anchors.leftMargin: 6
-        anchors.rightMargin: 6
+        anchors.leftMargin: 4
+        anchors.rightMargin: 4
         height: 1
         color: "#243f3324"
     }
@@ -43,18 +43,18 @@ Rectangle {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        anchors.leftMargin: 14
-        anchors.rightMargin: 10
-        anchors.topMargin: 12
-        spacing: 4
+        anchors.leftMargin: 9
+        anchors.rightMargin: 3
+        anchors.topMargin: 7
+        spacing: 2
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: 6
+            spacing: 4
 
             Rectangle {
-                Layout.preferredWidth: 5
-                Layout.preferredHeight: 5
+                Layout.preferredWidth: 4
+                Layout.preferredHeight: 4
                 rotation: 45
                 Layout.alignment: Qt.AlignVCenter
                 color: card.cAccent
@@ -67,15 +67,15 @@ Rectangle {
                 maximumLineCount: 1
                 color: card.cAccent
                 font.family: card.fontFamily
-                font.pixelSize: 10
+                font.pixelSize: 8
                 font.bold: true
-                font.letterSpacing: 0.8
+                font.letterSpacing: 0.5
             }
             Rectangle {
                 visible: card.dismissible
-                Layout.preferredWidth: 22
-                Layout.preferredHeight: 22
-                radius: 6
+                Layout.preferredWidth: 18
+                Layout.preferredHeight: 18
+                radius: 4
                 color: dismissMouse.containsMouse ? "#40d46a5f" : "transparent"
                 Behavior on color { ColorAnimation { duration: 120 } }
                 Text {
@@ -83,7 +83,7 @@ Rectangle {
                     text: "✕"
                     color: dismissMouse.containsMouse ? card.cDanger : card.cSub
                     font.family: card.fontFamily
-                    font.pixelSize: 10
+                    font.pixelSize: 8
                 }
                 MouseArea {
                     id: dismissMouse
@@ -103,7 +103,7 @@ Rectangle {
             maximumLineCount: 1
             color: card.cText
             font.family: card.fontFamily
-            font.pixelSize: 13
+            font.pixelSize: 10
             font.bold: true
         }
 
@@ -116,8 +116,8 @@ Rectangle {
             wrapMode: Text.Wrap
             color: card.cSub
             font.family: card.fontFamily
-            font.pixelSize: 11
-            lineHeight: 1.2
+            font.pixelSize: 9
+            lineHeight: 1.15
         }
     }
 }
