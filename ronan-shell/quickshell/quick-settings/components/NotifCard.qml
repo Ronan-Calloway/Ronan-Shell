@@ -2,7 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 
-// Compact notification row: flat translucent row, gold header and hairline divider.
+// Arcane Glass notification row: gilded-to-arcane spine, clean modern type hierarchy.
 Rectangle {
     id: card
 
@@ -11,31 +11,52 @@ Rectangle {
     property string summary: ""
     property string body: ""
     property string fontFamily: "JetBrainsMono Nerd Font Mono"
-    property color cAccent: "#f5bf56"
-    property color cText: "#f3efe2"
-    property color cSub: "#c9bda4"
-    property color cDanger: "#d46a5f"
+    property color cAccent: "#e9c170"
+    property color cArcane: "#66d9c8"
+    property color cText: "#e8eef5"
+    property color cSub: "#aab8cb"
+    property color cDanger: "#ef7480"
     property bool dismissible: notifId >= 0
 
     signal dismissed()
 
     width: ListView.view ? ListView.view.width : implicitWidth
     implicitHeight: col.implicitHeight + 14
-    radius: 5
-    color: rowHover.hovered ? "#14f5bf56" : "transparent"
+    radius: 8
+    color: rowHover.hovered ? "#18314966" : "transparent"
     Behavior on color { ColorAnimation { duration: 140 } }
 
     HoverHandler { id: rowHover }
 
-    // Hairline separator at the bottom of each row
+    // Gilded-to-arcane rune spine
+    Rectangle {
+        anchors.left: parent.left
+        anchors.leftMargin: 2
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        anchors.topMargin: 7
+        anchors.bottomMargin: 7
+        width: 2
+        radius: 1
+        opacity: rowHover.hovered ? 0.95 : 0.55
+        gradient: Gradient {
+            orientation: Gradient.Vertical
+            GradientStop { position: 0.0; color: card.cAccent }
+            GradientStop { position: 0.55; color: card.cArcane }
+            GradientStop { position: 1.0; color: "#0066d9c8" }
+        }
+        Behavior on opacity { NumberAnimation { duration: 140 } }
+    }
+
+    // Cool hairline separator at the bottom of each row
     Rectangle {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        anchors.leftMargin: 4
+        anchors.leftMargin: 8
         anchors.rightMargin: 4
         height: 1
-        color: "#243f3324"
+        color: "#2426384e"
     }
 
     ColumnLayout {
@@ -43,14 +64,14 @@ Rectangle {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        anchors.leftMargin: 9
+        anchors.leftMargin: 11
         anchors.rightMargin: 3
         anchors.topMargin: 7
         spacing: 2
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: 4
+            spacing: 5
 
             Rectangle {
                 Layout.preferredWidth: 4
@@ -58,7 +79,7 @@ Rectangle {
                 rotation: 45
                 Layout.alignment: Qt.AlignVCenter
                 color: card.cAccent
-                opacity: 0.9
+                opacity: 0.95
             }
             Text {
                 Layout.fillWidth: true
@@ -69,14 +90,16 @@ Rectangle {
                 font.family: card.fontFamily
                 font.pixelSize: 8
                 font.bold: true
-                font.letterSpacing: 0.5
+                font.letterSpacing: 0.7
             }
             Rectangle {
                 visible: card.dismissible
                 Layout.preferredWidth: 18
                 Layout.preferredHeight: 18
-                radius: 4
-                color: dismissMouse.containsMouse ? "#40d46a5f" : "transparent"
+                radius: 6
+                color: dismissMouse.containsMouse ? "#40ef7480" : "transparent"
+                border.width: dismissMouse.containsMouse ? 1 : 0
+                border.color: "#99ef7480"
                 Behavior on color { ColorAnimation { duration: 120 } }
                 Text {
                     anchors.centerIn: parent
@@ -117,7 +140,7 @@ Rectangle {
             color: card.cSub
             font.family: card.fontFamily
             font.pixelSize: 9
-            lineHeight: 1.15
+            lineHeight: 1.2
         }
     }
 }

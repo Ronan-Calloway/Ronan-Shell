@@ -1,7 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 
-// Compact runic line slider: hairline rail, diamond handle, tick marks and gold fill.
+// Arcane Glass line slider: recessed rail, gilded rune ticks and diamond focus.
 Item {
     id: slider
 
@@ -20,12 +20,13 @@ Item {
     property bool dragging: false
     property real localValue: value
 
-    property color cAccent: "#f5bf56"
-    property color cAccentHi: "#ffe084"
-    property color cDanger: "#d46a5f"
-    property color cText: "#f3efe2"
-    property color cSub: "#c9bda4"
-    property color cTrack: "#241d15"
+    property color cAccent: "#e9c170"
+    property color cAccentHi: "#ffe5a3"
+    property color cArcane: "#66d9c8"
+    property color cDanger: "#ef7480"
+    property color cText: "#e8eef5"
+    property color cSub: "#aab8cb"
+    property color cTrack: "#0b1320"
     property string fontFamily: "JetBrainsMono Nerd Font Mono"
 
     signal moved(real v)
@@ -64,10 +65,10 @@ Item {
             id: iconBtn
             width: 22
             height: 22
-            radius: 6
-            color: iconMouse.containsMouse && slider.interactiveIcon ? "#2c2418" : "#19140f"
+            radius: 7
+            color: iconMouse.containsMouse && slider.interactiveIcon ? "#2466d9c8" : "#1a142033"
             border.width: 1
-            border.color: iconMouse.containsMouse && slider.interactiveIcon ? "#99f5bf56" : "#433526"
+            border.color: iconMouse.containsMouse && slider.interactiveIcon ? "#99e9c170" : "#33476382"
             scale: iconMouse.pressed ? 0.9 : 1.0
             Behavior on color { ColorAnimation { duration: 140 } }
             Behavior on border.color { ColorAnimation { duration: 140 } }
@@ -112,12 +113,12 @@ Item {
         visible: slider.showExpand
         width: 20
         height: 20
-        radius: 6
+        radius: 7
         anchors.verticalCenter: parent.verticalCenter
         anchors.right: parent.right
-        color: expandMouse.containsMouse ? "#2c2418" : "#19140f"
+        color: expandMouse.containsMouse ? "#2466d9c8" : "#1a142033"
         border.width: 1
-        border.color: expandMouse.containsMouse ? "#99f5bf56" : "#433526"
+        border.color: expandMouse.containsMouse ? "#99e9c170" : "#33476382"
         scale: expandMouse.pressed ? 0.88 : 1.0
         Behavior on color { ColorAnimation { duration: 140 } }
         Behavior on border.color { ColorAnimation { duration: 140 } }
@@ -157,7 +158,7 @@ Item {
         Behavior on color { ColorAnimation { duration: 160 } }
     }
 
-    // ---- Hairline track + ticks + diamond thumb ----
+    // ---- Recessed rail + gilded ticks + diamond thumb ----
     Item {
         id: track
         anchors.left: lead.right
@@ -176,7 +177,7 @@ Item {
             radius: 2
             color: slider.cTrack
             border.width: 1
-            border.color: "#3c3022"
+            border.color: "#2b4158"
         }
 
         Rectangle {
@@ -188,8 +189,9 @@ Item {
             width: Math.max(0, thumb.x + thumb.width / 2)
             gradient: Gradient {
                 orientation: Gradient.Horizontal
-                GradientStop { position: 0.0; color: slider.boosted ? slider.cDanger : slider.cAccent }
-                GradientStop { position: 1.0; color: slider.boosted ? "#ff9d8e" : slider.cAccentHi }
+                GradientStop { position: 0.0; color: slider.boosted ? slider.cDanger : "#8f6e45" }
+                GradientStop { position: 0.55; color: slider.boosted ? "#ff9d8e" : slider.cAccent }
+                GradientStop { position: 1.0; color: slider.boosted ? "#ffc1b8" : slider.cAccentHi }
             }
         }
 
@@ -201,9 +203,21 @@ Item {
                 y: 13
                 width: 1
                 height: index % 5 === 0 ? 4 : 2
-                color: (index / 10.0) <= slider.ratio ? slider.cAccent : "#5c4b37"
-                opacity: 0.72
+                color: (index / 10.0) <= slider.ratio ? slider.cAccent : "#334a63"
+                opacity: index % 5 === 0 ? 0.85 : 0.62
             }
+        }
+
+        // Arcane glow dot under the thumb
+        Rectangle {
+            width: 18
+            height: 18
+            radius: 9
+            anchors.verticalCenter: thumb.verticalCenter
+            x: thumb.x + thumb.width / 2 - width / 2
+            color: slider.boosted ? "#26ef7480" : "#2266d9c8"
+            opacity: slider.dragging ? 0.95 : (trackMouse.containsMouse ? 0.65 : 0.35)
+            Behavior on opacity { NumberAnimation { duration: 160 } }
         }
 
         Rectangle {
@@ -214,7 +228,7 @@ Item {
             y: rail.y + rail.height / 2 - height / 2
             x: (track.width - width) * slider.ratio
             rotation: 45
-            color: slider.boosted ? "#ffe4da" : "#fff5d8"
+            color: slider.boosted ? "#ffe0d8" : "#fff6df"
             border.width: 2
             border.color: slider.boosted ? slider.cDanger : slider.cAccent
             scale: slider.dragging ? 1.16 : (trackMouse.containsMouse ? 1.07 : 1.0)

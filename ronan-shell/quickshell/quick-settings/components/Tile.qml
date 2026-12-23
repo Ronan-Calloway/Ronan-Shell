@@ -1,7 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 
-// Compact runic quick-slot tile: dark glass, gold frame, numbered slot badge.
+// Arcane Glass quick-slot tile: deep navy glass, gilded rune frame and arcane gem.
 Rectangle {
     id: tile
 
@@ -13,15 +13,17 @@ Rectangle {
     property bool warn: false
     property int slotIndex: 0
     property string fontFamily: "JetBrainsMono Nerd Font Mono"
-    property color cAccent: "#f5bf56"
-    property color cAccentHi: "#ffe084"
-    property color cInk: "#241a0d"
-    property color cText: "#f3efe2"
-    property color cSub: "#c9bda4"
-    property color cMuted: "#96876f"
-    property color cCard: "#1a1510"
-    property color cCardHover: "#241d16"
-    property color cBorder: "#3f3324"
+    property color cAccent: "#e9c170"
+    property color cAccentHi: "#ffe5a3"
+    property color cArcane: "#66d9c8"
+    property color cArcaneHi: "#b8f5ec"
+    property color cInk: "#09111e"
+    property color cText: "#e8eef5"
+    property color cSub: "#aab8cb"
+    property color cMuted: "#708299"
+    property color cCard: "#111a28"
+    property color cCardHover: "#1b2a3e"
+    property color cBorder: "#26384e"
 
     signal clicked()
     signal secondaryClicked()
@@ -32,17 +34,19 @@ Rectangle {
     implicitWidth: 120
     implicitHeight: 66
     opacity: unavailable ? 0.42 : 1.0
-    radius: 10
-    color: active ? "#2b2115" : (hovered ? cCardHover : cCard)
+    radius: 11
+    color: active
+        ? (hovered ? "#1b3248" : "#172b40")
+        : (hovered ? cCardHover : cCard)
     border.width: 1
     border.color: {
         if (unavailable)
-            return "#2a241c"
+            return "#1a2636"
         if (warn)
-            return "#ccffe084"
+            return "#ccffe5a3"
         if (active)
-            return "#d9f5bf56"
-        return hovered ? "#99b68064" : cBorder
+            return "#d9e9c170"
+        return hovered ? "#99e9c170" : cBorder
     }
     property bool pressed: hover.pressed
     scale: hover.pressed ? 0.955 : 1.0
@@ -53,32 +57,50 @@ Rectangle {
         NumberAnimation { duration: 170; easing.type: Easing.OutBack; easing.overshoot: 1.6 }
     }
 
-    // Soft outer gold halo on active slots
+    // Arcane outer halo on active slots
     Rectangle {
         anchors.fill: parent
         anchors.margins: -2
         radius: tile.radius + 2
         color: "transparent"
         border.width: 1
-        border.color: "#30f5bf56"
+        border.color: "#4066d9c8"
         opacity: tile.active && !tile.unavailable ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
     }
 
-    // Inner warm wash for active / hover
+    // Gold-to-arcane inner sheen
     Rectangle {
         anchors.fill: parent
         radius: tile.radius
-        opacity: tile.active ? 1 : (tile.hovered ? 0.45 : 0)
+        opacity: tile.active ? 1 : (tile.hovered ? 0.5 : 0)
         gradient: Gradient {
-            GradientStop { position: 0.0; color: "#3df5bf56" }
-            GradientStop { position: 0.55; color: "#12f5bf56" }
+            orientation: Gradient.Vertical
+            GradientStop { position: 0.0; color: "#38e9c170" }
+            GradientStop { position: 0.5; color: "#1466d9c8" }
             GradientStop { position: 1.0; color: "#00000000" }
         }
         Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
     }
 
-    // Slot ordinal badge
+    // Arcane bottom hairline on active slots
+    Rectangle {
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 1
+        width: 24
+        height: 1
+        opacity: tile.active && !tile.unavailable ? 0.95 : 0
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
+            GradientStop { position: 0.0; color: "#0066d9c8" }
+            GradientStop { position: 0.5; color: "#ccb8f5ec" }
+            GradientStop { position: 1.0; color: "#0066d9c8" }
+        }
+        Behavior on opacity { NumberAnimation { duration: 180 } }
+    }
+
+    // Runic slot ordinal badge
     Rectangle {
         visible: tile.slotIndex > 0
         anchors.left: parent.left
@@ -87,10 +109,10 @@ Rectangle {
         anchors.topMargin: 5
         width: 15
         height: 15
-        radius: 3
-        color: "#a615100c"
+        radius: 4
+        color: "#d90a1320"
         border.width: 1
-        border.color: tile.active ? "#ccf5bf56" : "#664c3826"
+        border.color: tile.active ? "#cce9c170" : "#55354d67"
         Behavior on border.color { ColorAnimation { duration: 160 } }
         Text {
             anchors.centerIn: parent
@@ -103,18 +125,28 @@ Rectangle {
         }
     }
 
-    // Status diamond
+    // Faceted arcane status gem
     Rectangle {
-        width: 5
-        height: 5
+        width: 6
+        height: 6
         rotation: 45
         anchors.top: parent.top
         anchors.right: parent.right
         anchors.topMargin: 6
         anchors.rightMargin: 6
-        color: tile.warn ? tile.cAccentHi : (tile.active ? tile.cAccent : "#594a36")
+        color: tile.warn
+            ? tile.cAccentHi
+            : (tile.active ? tile.cArcane : "#3e536b")
         opacity: tile.unavailable ? 0.35 : 1
         Behavior on color { ColorAnimation { duration: 160 } }
+
+        Rectangle {
+            anchors.centerIn: parent
+            width: 2
+            height: 2
+            color: "#f2fffc"
+            opacity: tile.warn || tile.active ? 0.9 : 0
+        }
     }
 
     // Main glyph
@@ -155,10 +187,10 @@ Rectangle {
             text: tile.subtitle
             elide: Text.ElideRight
             maximumLineCount: 1
-            color: tile.active ? "#d9bb78" : (tile.warn ? tile.cAccentHi : tile.cSub)
+            color: tile.active ? tile.cArcaneHi : (tile.warn ? tile.cAccentHi : tile.cSub)
             font.family: tile.fontFamily
             font.pixelSize: 7
-            opacity: 0.88
+            opacity: 0.9
             Behavior on color { ColorAnimation { duration: 160 } }
         }
     }
