@@ -56,7 +56,10 @@ def wifi_state(rescan=False):
     active_ssid = ""
     if enabled:
         try:
-            raw = _out(["nmcli", "-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY", "device", "wifi", "list"])
+            cmd = ["nmcli", "-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY", "device", "wifi", "list"]
+            if not rescan:
+                cmd.extend(["--rescan", "no"])
+            raw = _out(cmd)
             for line in raw.splitlines():
                 parts = line.split(":")
                 if len(parts) < 4:
@@ -82,7 +85,26 @@ def wifi_state(rescan=False):
             pass
 
     ordered = sorted(nets.values(), key=lambda x: (0 if x["in_use"] else 1, -x["signal"], x["ssid"].lower()))
-    return {"enabled": enabled, "active_ssid": active_ssid, "networks": ordered[:18]}
+    result = {"enabled": enabled, "active_ssid": active_ssid, "networks": ordered[:18]}
+    cache_path = os.path.join(RUNTIME_DIR, "wifi-cache.json")
+    try:
+        with open(cache_path + ".tmp", "w", encoding="utf-8") as fh:
+            json.dump(result, fh, separators=(",", ":"))
+        os.replace(cache_path + ".tmp", cache_path)
+    except OSError:
+        pass
+    return result
+
+
+def wifi_cached():
+    cache_path = os.path.join(RUNTIME_DIR, "wifi-cache.json")
+    if os.path.isfile(cache_path):
+        try:
+            with open(cache_path, "r", encoding="utf-8") as fh:
+                return json.load(fh)
+        except (OSError, ValueError):
+            pass
+    return wifi_state(rescan=False)
 
 
 def wifi_qr(ssid):
@@ -131,7 +153,13 @@ def main():
     elif cmd == "volume-mute":
         subprocess.run(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"], check=False)
         print(json.dumps(volume_state(), separators=(",", ":")))
+    elif cmd == "wifi-cached":
+        print(json.dumps(wifi_cached(), separators=(",", ":")))
     elif cmd == "wifi-state":
+        print(json.dumps(wifi_state(rescan=False), separators=(",", ":")))
+    elif cmd == "wifi-disconnect" and len(sys.argv) > 2:
+        ssid = sys.argv[2]
+        subprocess.run(["nmcli", "connection", "down", ssid], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         print(json.dumps(wifi_state(rescan=False), separators=(",", ":")))
     elif cmd == "wifi-scan":
         print(json.dumps(wifi_state(rescan=True), separators=(",", ":")))

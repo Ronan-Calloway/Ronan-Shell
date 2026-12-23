@@ -1,5 +1,5 @@
 // Ronan Shell Bar Popups (Quickshell / QtQuick)
-// Compact vertical Volume (0-200%) & Wi-Fi (scan, connect, forget, QR) popups.
+// Compact vertical Volume (0-200%) & full-featured Wi-Fi (scan, connect, disconnect, forget, QR) popups with smooth animations.
 
 import QtQuick
 import QtQuick.Layouts
@@ -55,18 +55,26 @@ ShellRoot {
     }
 
     readonly property color cBgDeep: palColor("surface", "#141210")
+    readonly property color cBgCard: palColor("surface_container", "#1d1a16")
     readonly property color cBgSoft: palColor("surface_container_high", "#2a251e")
     readonly property color cText: palColor("on_surface", "#f5f1e6")
     readonly property color cSub: palColor("on_surface_variant", "#c4bba8")
     readonly property color cAccent: palColor("primary", "#f5bf56")
     readonly property color cOnAccent: palColor("on_primary", "#141210")
+    readonly property color cOutline: palColor("outline", "#524738")
     readonly property color cGreen: "#8db580"
     readonly property color cRed: "#e07a6f"
 
-    readonly property string fSans: "Adwaita Sans"
+    readonly property string fSans: "Adwaita Sans, Noto Sans"
     readonly property string fMono: "JetBrainsMono Nerd Font Mono"
 
+    // ---- Popup visibility & animation states ----
     property string mode: ""    // "" | "volume" | "wifi"
+    property real volAnim: 0.0
+    property bool volClosing: false
+    property real wifiAnim: 0.0
+    property bool wifiClosing: false
+
     property int volPct: 100
     property bool volMuted: false
 
@@ -80,22 +88,68 @@ ShellRoot {
     property string qrSvg: ""
     property string qrPass: ""
 
+    Behavior on volAnim {
+        NumberAnimation {
+            duration: root.volClosing ? 140 : 190
+            easing.type: root.volClosing ? Easing.InCubic : Easing.OutCubic
+        }
+    }
+    onVolAnimChanged: {
+        if (volClosing && volAnim <= 0.01) volClosing = false
+    }
+
+    Behavior on wifiAnim {
+        NumberAnimation {
+            duration: root.wifiClosing ? 140 : 200
+            easing.type: root.wifiClosing ? Easing.InCubic : Easing.OutCubic
+        }
+    }
+    onWifiAnimChanged: {
+        if (wifiClosing && wifiAnim <= 0.01) wifiClosing = false
+    }
+
+    function closeMode(which) {
+        if (which === "volume" || (which === "all" && mode === "volume")) {
+            volClosing = true
+            volAnim = 0.0
+        }
+        if (which === "wifi" || (which === "all" && mode === "wifi")) {
+            wifiClosing = true
+            wifiAnim = 0.0
+        }
+        if (which === "all" || which === mode) {
+            mode = ""
+            qrSvg = ""
+            expandedSsid = ""
+        }
+    }
+
     function handleCommand(raw) {
         if (!raw) return
         const parts = raw.split("|")
         const target = parts[0] || ""
         if (target === "close" || target === root.mode) {
-            root.mode = ""
-            root.qrSvg = ""
-            root.expandedSsid = ""
+            closeMode("all")
             return
         }
+        if (root.mode === "volume" && target !== "volume") {
+            volClosing = true
+            volAnim = 0.0
+        } else if (root.mode === "wifi" && target !== "wifi") {
+            wifiClosing = true
+            wifiAnim = 0.0
+        }
+
         root.mode = target
         root.qrSvg = ""
         root.wifiError = ""
         if (target === "volume") {
+            volClosing = false
+            volAnim = 1.0
             runVol(["volume-state"])
         } else if (target === "wifi") {
+            wifiClosing = false
+            wifiAnim = 1.0
             runWifi(["wifi-state"])
         }
     }
@@ -116,6 +170,17 @@ ShellRoot {
         qrProc.command = ["python3", root.helperPath, "wifi-qr", ssid]
         qrProc.running = false
         qrProc.running = true
+    }
+
+    readonly property var activeNetworkObj: {
+        for (let i = 0; i < wifiList.length; i++) {
+            if (wifiList[i].in_use) return wifiList[i]
+        }
+        return null
+    }
+
+    readonly property var otherNetworks: {
+        return wifiList.filter(n => !n.in_use)
     }
 
     Process {
@@ -180,11 +245,11 @@ ShellRoot {
     // ==================== VERTICAL VOLUME POPUP (MAX 200%) ====================
     PanelWindow {
         id: volWin
-        visible: root.mode === "volume"
+        visible: root.mode === "volume" || root.volClosing
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "ronan-qs-volume-popup"
         exclusionMode: ExclusionMode.Ignore
-        focusable: true
+        WlrLayershell.keyboardFocus: root.mode === "volume" ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         color: "transparent"
 
         implicitWidth: 96
@@ -202,9 +267,13 @@ ShellRoot {
         Rectangle {
             anchors.fill: parent
             radius: 18
-            color: root.withAlpha(root.cBgDeep, 0.94)
+            color: root.withAlpha(root.cBgDeep, 0.90)
             border.width: 1
-            border.color: root.withAlpha(root.cAccent, 0.24)
+            border.color: root.withAlpha(root.cAccent, 0.28)
+            opacity: root.volAnim
+            scale: 0.93 + 0.07 * root.volAnim
+            transformOrigin: Item.Top
+            transform: Translate { y: (1.0 - root.volAnim) * -14 }
 
             ColumnLayout {
                 anchors.fill: parent
@@ -314,18 +383,18 @@ ShellRoot {
         }
     }
 
-    // ==================== WI-FI POPUP (SCAN, CONNECT, FORGET, QR) ====================
+    // ==================== WI-FI POPUP (SCAN, CONNECT, DISCONNECT, FORGET, QR) ====================
     PanelWindow {
         id: wifiWin
-        visible: root.mode === "wifi"
+        visible: root.mode === "wifi" || root.wifiClosing
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "ronan-qs-wifi-popup"
         exclusionMode: ExclusionMode.Ignore
-        focusable: true
+        WlrLayershell.keyboardFocus: root.mode === "wifi" ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         color: "transparent"
 
-        implicitWidth: 320
-        implicitHeight: 420
+        implicitWidth: 360
+        implicitHeight: 480
 
         anchors {
             top: true
@@ -338,15 +407,19 @@ ShellRoot {
 
         Rectangle {
             anchors.fill: parent
-            radius: 18
-            color: root.withAlpha(root.cBgDeep, 0.95)
+            radius: 20
+            color: root.withAlpha(root.cBgDeep, 0.90)
             border.width: 1
-            border.color: root.withAlpha(root.cAccent, 0.24)
+            border.color: root.withAlpha(root.cAccent, 0.28)
+            opacity: root.wifiAnim
+            scale: 0.94 + 0.06 * root.wifiAnim
+            transformOrigin: Item.TopRight
+            transform: Translate { y: (1.0 - root.wifiAnim) * -14 }
 
             ColumnLayout {
                 anchors.fill: parent
                 anchors.margins: 14
-                spacing: 8
+                spacing: 10
 
                 // Header
                 RowLayout {
@@ -359,10 +432,10 @@ ShellRoot {
                         font.pixelSize: 16
                     }
                     Text {
-                        text: "Wi-Fi"
+                        text: "Wi-Fi Networks"
                         color: root.cText
                         font.family: root.fSans
-                        font.pixelSize: 13
+                        font.pixelSize: 14
                         font.weight: Font.DemiBold
                         Layout.fillWidth: true
                     }
@@ -370,12 +443,14 @@ ShellRoot {
                     // Scan button
                     Rectangle {
                         implicitWidth: 56
-                        implicitHeight: 24
+                        implicitHeight: 26
                         radius: 8
                         color: root.cBgSoft
+                        border.width: 1
+                        border.color: root.withAlpha(root.cOutline, 0.5)
                         Text {
                             anchors.centerIn: parent
-                            text: root.wifiScanning ? "..." : "Scan"
+                            text: root.wifiScanning ? "..." : "↻ Scan"
                             color: root.cAccent
                             font.family: root.fSans
                             font.pixelSize: 10
@@ -393,8 +468,8 @@ ShellRoot {
 
                     // Power toggle
                     Rectangle {
-                        implicitWidth: 38
-                        implicitHeight: 24
+                        implicitWidth: 40
+                        implicitHeight: 26
                         radius: 8
                         color: root.wifiEnabled ? root.cAccent : root.cBgSoft
                         Text {
@@ -402,7 +477,7 @@ ShellRoot {
                             text: root.wifiEnabled ? "ON" : "OFF"
                             color: root.wifiEnabled ? root.cOnAccent : root.cSub
                             font.family: root.fMono
-                            font.pixelSize: 9
+                            font.pixelSize: 10
                             font.weight: Font.Bold
                         }
                         MouseArea {
@@ -414,15 +489,15 @@ ShellRoot {
 
                     // Close
                     Rectangle {
-                        implicitWidth: 24
-                        implicitHeight: 24
+                        implicitWidth: 26
+                        implicitHeight: 26
                         radius: 8
                         color: root.cBgSoft
-                        Text { anchors.centerIn: parent; text: "󰅖"; color: root.cSub; font.family: root.fMono; font.pixelSize: 11 }
+                        Text { anchors.centerIn: parent; text: "✕"; color: root.cSub; font.family: root.fSans; font.pixelSize: 11 }
                         MouseArea {
                             anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: root.mode = ""
+                            onClicked: root.closeMode("wifi")
                         }
                     }
                 }
@@ -438,13 +513,142 @@ ShellRoot {
                     wrapMode: Text.WordWrap
                 }
 
+                // Connected Network Highlight Card (Always shows QR & Password / Forget / Disconnect)
+                Rectangle {
+                    Layout.fillWidth: true
+                    visible: root.wifiEnabled && root.activeNetworkObj !== null
+                    radius: 14
+                    color: root.withAlpha(root.cAccent, 0.10)
+                    border.width: 1
+                    border.color: root.withAlpha(root.cAccent, 0.36)
+                    implicitHeight: activeCol.implicitHeight + 20
+
+                    ColumnLayout {
+                        id: activeCol
+                        anchors.fill: parent
+                        anchors.margins: 10
+                        spacing: 8
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+                            Text {
+                                text: "󰤨"
+                                color: root.cAccent
+                                font.family: root.fMono
+                                font.pixelSize: 16
+                            }
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 1
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: root.activeNetworkObj ? root.activeNetworkObj.ssid : ""
+                                    color: root.cText
+                                    font.family: root.fSans
+                                    font.pixelSize: 13
+                                    font.weight: Font.Bold
+                                    elide: Text.ElideRight
+                                }
+                                Text {
+                                    text: root.activeNetworkObj
+                                        ? ("Connected  ·  " + root.activeNetworkObj.signal + "%  ·  " + (root.activeNetworkObj.security || "Open"))
+                                        : ""
+                                    color: root.cGreen
+                                    font.family: root.fMono
+                                    font.pixelSize: 10
+                                }
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 6
+
+                            Rectangle {
+                                Layout.fillWidth: true
+                                implicitHeight: 28
+                                radius: 8
+                                color: root.withAlpha(root.cAccent, 0.22)
+                                border.width: 1
+                                border.color: root.withAlpha(root.cAccent, 0.45)
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "󰐲 QR & Pass"
+                                    color: root.cAccent
+                                    font.family: root.fSans
+                                    font.pixelSize: 11
+                                    font.weight: Font.DemiBold
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        if (root.activeNetworkObj) root.showQr(root.activeNetworkObj.ssid)
+                                    }
+                                }
+                            }
+
+                            Rectangle {
+                                Layout.fillWidth: true
+                                implicitHeight: 28
+                                radius: 8
+                                color: root.withAlpha(root.cRed, 0.16)
+                                border.width: 1
+                                border.color: root.withAlpha(root.cRed, 0.35)
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "Forget"
+                                    color: root.cRed
+                                    font.family: root.fSans
+                                    font.pixelSize: 11
+                                    font.weight: Font.DemiBold
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        if (root.activeNetworkObj) root.runWifi(["wifi-forget", root.activeNetworkObj.ssid])
+                                    }
+                                }
+                            }
+
+                            Rectangle {
+                                Layout.fillWidth: true
+                                implicitHeight: 28
+                                radius: 8
+                                color: root.cBgSoft
+                                border.width: 1
+                                border.color: root.withAlpha(root.cOutline, 0.5)
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "Disconnect"
+                                    color: root.cText
+                                    font.family: root.fSans
+                                    font.pixelSize: 11
+                                    font.weight: Font.DemiBold
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        if (root.activeNetworkObj) root.runWifi(["wifi-disconnect", root.activeNetworkObj.ssid])
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // QR Code View (when requested)
                 Rectangle {
                     Layout.fillWidth: true
                     visible: root.qrSvg.length > 0
-                    radius: 12
-                    color: root.cBgSoft
-                    implicitHeight: qrCol.implicitHeight + 16
+                    radius: 14
+                    color: root.cBgCard
+                    border.width: 1
+                    border.color: root.withAlpha(root.cAccent, 0.35)
+                    implicitHeight: qrCol.implicitHeight + 18
 
                     ColumnLayout {
                         id: qrCol
@@ -455,13 +659,13 @@ ShellRoot {
                             text: "Wi-Fi QR: " + root.qrSsid
                             color: root.cAccent
                             font.family: root.fSans
-                            font.pixelSize: 11
+                            font.pixelSize: 12
                             font.weight: Font.DemiBold
                         }
                         Rectangle {
                             Layout.alignment: Qt.AlignHCenter
-                            width: 148
-                            height: 148
+                            width: 140
+                            height: 140
                             radius: 10
                             color: "#ffffff"
                             Image {
@@ -477,18 +681,28 @@ ShellRoot {
                             text: "Password: " + root.qrPass
                             color: root.cText
                             font.family: root.fMono
-                            font.pixelSize: 10
+                            font.pixelSize: 11
                         }
                         Rectangle {
                             Layout.alignment: Qt.AlignHCenter
-                            implicitWidth: 72
+                            implicitWidth: 82
                             implicitHeight: 24
                             radius: 8
                             color: root.withAlpha(root.cAccent, 0.20)
-                            Text { anchors.centerIn: parent; text: "Tutup QR"; color: root.cAccent; font.family: root.fSans; font.pixelSize: 10 }
+                            Text { anchors.centerIn: parent; text: "Tutup QR"; color: root.cAccent; font.family: root.fSans; font.pixelSize: 10; font.weight: Font.DemiBold }
                             MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.qrSvg = "" }
                         }
                     }
+                }
+
+                // Available Networks Header
+                Text {
+                    visible: root.wifiEnabled
+                    text: "AVAILABLE NETWORKS (" + root.otherNetworks.length + ")"
+                    color: root.cSub
+                    font.family: root.fMono
+                    font.pixelSize: 10
+                    font.weight: Font.Bold
                 }
 
                 // Network List
@@ -497,24 +711,25 @@ ShellRoot {
                     Layout.fillHeight: true
                     clip: true
                     spacing: 5
-                    model: root.wifiList
+                    model: root.wifiEnabled ? root.otherNetworks : []
 
                     delegate: Rectangle {
-                        width: ListView.view.width
+                        required property var modelData
                         readonly property bool expanded: root.expandedSsid === modelData.ssid
-                        implicitHeight: netCol.implicitHeight + 12
-                        radius: 11
-                        color: modelData.in_use ? root.withAlpha(root.cAccent, 0.14) : root.cBgSoft
+                        width: ListView.view.width
+                        implicitHeight: netCol.implicitHeight + 14
+                        radius: 12
+                        color: root.cBgCard
                         border.width: 1
-                        border.color: modelData.in_use ? root.withAlpha(root.cAccent, 0.45) : "transparent"
+                        border.color: expanded ? root.withAlpha(root.cAccent, 0.4) : root.withAlpha(root.cOutline, 0.35)
 
                         ColumnLayout {
                             id: netCol
                             anchors {
                                 left: parent.left
                                 right: parent.right
-                                verticalCenter: parent.verticalCenter
-                                margins: 8
+                                top: parent.top
+                                margins: 9
                             }
                             spacing: 6
 
@@ -523,7 +738,7 @@ ShellRoot {
                                 spacing: 8
                                 Text {
                                     text: modelData.signal >= 70 ? "󰤨" : (modelData.signal >= 40 ? "󰤥" : "󰤟")
-                                    color: modelData.in_use ? root.cAccent : root.cSub
+                                    color: root.cSub
                                     font.family: root.fMono
                                     font.pixelSize: 14
                                 }
@@ -535,33 +750,47 @@ ShellRoot {
                                         text: modelData.ssid
                                         color: root.cText
                                         font.family: root.fSans
-                                        font.pixelSize: 11
-                                        font.weight: modelData.in_use ? Font.Bold : Font.Medium
+                                        font.pixelSize: 12
+                                        font.weight: Font.DemiBold
                                         elide: Text.ElideRight
                                     }
                                     Text {
-                                        text: (modelData.in_use ? "Connected" : (modelData.saved ? "Saved" : (modelData.security || "Open"))) + "  •  " + modelData.signal + "%"
-                                        color: modelData.in_use ? root.cGreen : root.cSub
+                                        text: (modelData.saved ? "Saved" : (modelData.security || "Open")) + "  ·  " + modelData.signal + "%"
+                                        color: modelData.saved ? root.cAccent : root.cSub
                                         font.family: root.fMono
                                         font.pixelSize: 9
                                     }
                                 }
-
-                                MouseArea {
-                                    Layout.fillWidth: true
-                                    Layout.fillHeight: true
-                                    cursorShape: Qt.PointingHandCursor
+                                Rectangle {
+                                    implicitWidth: 64
+                                    implicitHeight: 24
+                                    radius: 8
+                                    color: root.withAlpha(root.cAccent, 0.18)
+                                    border.width: 1
+                                    border.color: root.withAlpha(root.cAccent, 0.35)
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: modelData.saved ? "Connect" : (expanded ? "Batal" : "Connect")
+                                        color: root.cAccent
+                                        font.family: root.fSans
+                                        font.pixelSize: 10
+                                        font.weight: Font.Bold
+                                    }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: {
+                                            if (modelData.saved || (modelData.security || "").length === 0) {
+                                                root.runWifi(["wifi-connect", modelData.ssid, ""])
+                                            } else {
+                                                root.expandedSsid = expanded ? "" : modelData.ssid
+                                            }
+                                        }
+                                    }
                                 }
                             }
 
-                            // Clickable header area
-                            MouseArea {
-                                Layout.fillWidth: true
-                                implicitHeight: 2
-                                visible: false
-                            }
-
-                            // Expanded actions: Connect / Password / Forget / QR
+                            // Expanded actions: Password / Connect / QR / Forget
                             ColumnLayout {
                                 Layout.fillWidth: true
                                 visible: expanded
@@ -570,17 +799,18 @@ ShellRoot {
                                 TextField {
                                     id: pwInput
                                     Layout.fillWidth: true
-                                    visible: !modelData.saved && !modelData.in_use && (modelData.security || "").length > 0
-                                    placeholderText: "Password Wi-Fi..."
+                                    visible: !modelData.saved && (modelData.security || "").length > 0
+                                    placeholderText: "Masukkan password Wi-Fi..."
                                     echoMode: TextInput.Password
                                     color: root.cText
                                     font.family: root.fSans
                                     font.pixelSize: 11
+                                    onAccepted: root.runWifi(["wifi-connect", modelData.ssid, pwInput.text || ""])
                                     background: Rectangle {
-                                        radius: 7
+                                        radius: 8
                                         color: root.cBgDeep
                                         border.width: 1
-                                        border.color: root.withAlpha(root.cAccent, 0.35)
+                                        border.color: root.withAlpha(root.cAccent, 0.45)
                                     }
                                 }
 
@@ -592,9 +822,8 @@ ShellRoot {
                                         Layout.fillWidth: true
                                         implicitHeight: 26
                                         radius: 7
-                                        visible: !modelData.in_use
                                         color: root.cAccent
-                                        Text { anchors.centerIn: parent; text: "Connect"; color: root.cOnAccent; font.family: root.fSans; font.pixelSize: 10; font.weight: Font.Bold }
+                                        Text { anchors.centerIn: parent; text: "Hubungkan"; color: root.cOnAccent; font.family: root.fSans; font.pixelSize: 10; font.weight: Font.Bold }
                                         MouseArea {
                                             anchors.fill: parent
                                             cursorShape: Qt.PointingHandCursor
@@ -606,9 +835,9 @@ ShellRoot {
                                         Layout.fillWidth: true
                                         implicitHeight: 26
                                         radius: 7
-                                        visible: modelData.saved || modelData.in_use
+                                        visible: modelData.saved
                                         color: root.withAlpha(root.cAccent, 0.18)
-                                        Text { anchors.centerIn: parent; text: "QR Code"; color: root.cAccent; font.family: root.fSans; font.pixelSize: 10; font.weight: Font.DemiBold }
+                                        Text { anchors.centerIn: parent; text: "QR & Pass"; color: root.cAccent; font.family: root.fSans; font.pixelSize: 10; font.weight: Font.DemiBold }
                                         MouseArea {
                                             anchors.fill: parent
                                             cursorShape: Qt.PointingHandCursor
@@ -620,9 +849,9 @@ ShellRoot {
                                         Layout.fillWidth: true
                                         implicitHeight: 26
                                         radius: 7
-                                        visible: modelData.saved || modelData.in_use
+                                        visible: modelData.saved
                                         color: root.withAlpha(root.cRed, 0.20)
-                                        Text { anchors.centerIn: parent; text: "Lupakan"; color: root.cRed; font.family: root.fSans; font.pixelSize: 10; font.weight: Font.DemiBold }
+                                        Text { anchors.centerIn: parent; text: "Forget"; color: root.cRed; font.family: root.fSans; font.pixelSize: 10; font.weight: Font.DemiBold }
                                         MouseArea {
                                             anchors.fill: parent
                                             cursorShape: Qt.PointingHandCursor
@@ -640,9 +869,10 @@ ShellRoot {
                             anchors.top: parent.top
                             anchors.left: parent.left
                             anchors.right: parent.right
+                            anchors.rightMargin: 72
                             height: 40
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: root.expandedSsid = (root.expandedSsid === modelData.ssid) ? "" : modelData.ssid
+                            onClicked: root.expandedSsid = expanded ? "" : modelData.ssid
                         }
                     }
                 }
@@ -650,4 +880,3 @@ ShellRoot {
         }
     }
 }
-

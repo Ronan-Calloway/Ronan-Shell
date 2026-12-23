@@ -116,8 +116,11 @@ if [ -f "$qs_app_grid/shell.qml" ] && [ -x /usr/bin/qs ]; then
     start qs-app-grid /usr/bin/qs -p "$qs_app_grid"
 fi
 
-# Resident Fly-Pie daemon: pays GTK/Gdk startup once at login; Alt+Space toggles via SIGUSR1.
-start fly-pie /usr/bin/python3 "$scripts/fly-pie.py" --hidden
+# Quickshell Minimalist Mod+Space Launcher.
+qs_mini_launcher="$HOME/.config/ronan-shell/quickshell/mini-launcher"
+if [ -f "$qs_mini_launcher/shell.qml" ] && [ -x /usr/bin/qs ]; then
+    start qs-mini-launcher /usr/bin/qs -p "$qs_mini_launcher"
+fi
 
 # Zero-CPU Super/Mod tap listener for App Grid.
 if [ -f "$scripts/super-tap-grid.py" ]; then

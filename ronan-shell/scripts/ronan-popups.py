@@ -417,6 +417,19 @@ class PopupDaemon:
         if kind == "launcher":
             tree, all_apps, _ = self._get_cached_menu()
             return self._launcher_mod.Launcher(on_close, tree=tree, precollected_apps=all_apps)
+        if kind == "wifi-popup":
+            toggle_sh = os.path.join(SCRIPTS_DIR, "quickshell-bar-popup.sh")
+            if os.path.exists(toggle_sh):
+                if self._active_popup is not None:
+                    self._close_active(animate=False, update_occlusion=True)
+                subprocess.Popen(
+                    ["/bin/sh", toggle_sh, "wifi"],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    start_new_session=True,
+                )
+                return False
+
         if kind == "cyber-launcher":
             return self._cyber_launcher_mod.CyberLauncher(
                 on_close, precollected_apps=self._get_cyber_apps()
@@ -590,6 +603,45 @@ class PopupDaemon:
                 start_new_session=True,
             )
             return False
+
+        if kind == "launcher":
+            toggle_sh = os.path.join(SCRIPTS_DIR, "quickshell-menu-toggle.sh")
+            if os.path.exists(toggle_sh):
+                if self._active_popup is not None:
+                    self._close_active(animate=False, update_occlusion=True)
+                subprocess.Popen(
+                    ["/bin/sh", toggle_sh, "launcher"],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    start_new_session=True,
+                )
+                return False
+
+        if kind == "wifi-popup":
+            toggle_sh = os.path.join(SCRIPTS_DIR, "quickshell-bar-popup.sh")
+            if os.path.exists(toggle_sh):
+                if self._active_popup is not None:
+                    self._close_active(animate=False, update_occlusion=True)
+                subprocess.Popen(
+                    ["/bin/sh", toggle_sh, "wifi"],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    start_new_session=True,
+                )
+                return False
+
+        if kind == "cyber-launcher":
+            toggle_sh = os.path.join(SCRIPTS_DIR, "quickshell-mini-launcher-toggle.sh")
+            if os.path.exists(toggle_sh):
+                if self._active_popup is not None:
+                    self._close_active(animate=False, update_occlusion=True)
+                subprocess.Popen(
+                    ["/bin/sh", toggle_sh],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    start_new_session=True,
+                )
+                return False
 
         if kind == "quick-settings" and self._use_quickshell_quick_settings():
             if self._active_popup is not None:

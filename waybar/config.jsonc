@@ -231,7 +231,7 @@
     "return-type": "json",
     "restart-interval": 5,
     "on-click": "~/.config/ronan-shell/scripts/quickshell-bar-popup.sh wifi",
-    "on-click-right": "~/.config/ronan-shell/scripts/ronan-ctl toggle wifi-popup"
+    "on-click-right": "~/.config/ronan-shell/scripts/quickshell-bar-popup.sh wifi"
   },
   "custom/profile": {
     "format": " ",
