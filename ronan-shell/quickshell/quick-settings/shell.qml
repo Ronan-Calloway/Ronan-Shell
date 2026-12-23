@@ -1428,7 +1428,7 @@ ShellRoot {
                     GlassCard {
                         id: headerCard
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 68
+                        Layout.preferredHeight: 78
                         opacity: root.opened ? 1 : 0
                         transform: Translate {
                             y: root.opened ? 0 : -8
@@ -1509,7 +1509,7 @@ ShellRoot {
                                     maximumLineCount: 1
                                     color: root.cTextBright
                                     font.family: root.fTitle
-                                    font.pixelSize: 20
+                                    font.pixelSize: 22
                                     font.bold: true
                                     font.letterSpacing: 0.6
                                 }
@@ -1571,30 +1571,30 @@ ShellRoot {
                             // Session actions
                             RowLayout {
                                 Layout.alignment: Qt.AlignVCenter
-                                spacing: 2
+                                spacing: 4
 
                                 RoundIconButton {
-                                    size: 22
+                                    size: 32
                                     glyph: "󰒓"
                                     onClicked: root.openSettings()
                                 }
                                 RoundIconButton {
-                                    size: 22
+                                    size: 32
                                     glyph: "󰌾"
                                     onClicked: root.lockScreen()
                                 }
                                 RoundIconButton {
-                                    size: 22
+                                    size: 32
                                     glyph: "󰍃"
                                     onClicked: root.askPower("logout")
                                 }
                                 RoundIconButton {
-                                    size: 22
+                                    size: 32
                                     glyph: "󰜉"
                                     onClicked: root.askPower("restart")
                                 }
                                 RoundIconButton {
-                                    size: 22
+                                    size: 32
                                     glyph: "󰐥"
                                     dangerous: true
                                     onClicked: root.askPower("shutdown")
