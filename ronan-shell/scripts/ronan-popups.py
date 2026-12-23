@@ -560,8 +560,35 @@ class PopupDaemon:
             return False
         return os.path.exists(os.path.join(SCRIPTS_DIR, "quickshell-quick-settings-toggle.sh"))
 
+    @staticmethod
+    def _use_quickshell_app_grid():
+        backend = os.environ.get("RONAN_APP_GRID_BACKEND", "quickshell").strip()
+        cfg = os.path.expanduser("~/.config/ronan-shell/app-grid-backend")
+        if os.path.isfile(cfg):
+            try:
+                with open(cfg, "r", encoding="utf-8") as fh:
+                    backend = fh.read().strip() or "quickshell"
+            except OSError:
+                pass
+        if backend != "quickshell":
+            return False
+        return os.path.exists(os.path.join(SCRIPTS_DIR, "quickshell-app-grid-toggle.sh"))
+
     def _toggle_popup(self, kind, arg=""):
         if kind not in self.SUPPORTED:
+            return False
+
+        if kind == "app-grid" and self._use_quickshell_app_grid():
+            if self._active_popup is not None:
+                self._close_active(animate=False, update_occlusion=True)
+            toggle_sh = os.path.join(SCRIPTS_DIR, "quickshell-app-grid-toggle.sh")
+            tab = arg if arg in ("home", "hacking", "distrobox", "bsd") else "home"
+            subprocess.Popen(
+                ["/bin/sh", toggle_sh, tab],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            )
             return False
 
         if kind == "quick-settings" and self._use_quickshell_quick_settings():
