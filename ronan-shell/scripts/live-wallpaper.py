@@ -27,10 +27,12 @@ TRANSPARENT_APPS = {
 class LiveWallpaperWindow:
     """Thin controller coordinating native `ronan-live-bg` GPU overlay with smart Niri auto-pause."""
 
-    def __init__(self, audio_provider=None, on_pause_change=None):
+    def __init__(self, audio_provider=None, on_pause_change=None, on_occlusion_change=None):
         self._alive = True
         self._audio_provider = audio_provider
         self._on_pause_change = on_pause_change
+        self._on_occlusion_change = on_occlusion_change
+        self._last_occlusion_cb = None
         self._last_cb_state = None
         self._logical_w = 1536.0
         self._logical_h = 960.0
@@ -277,59 +279,21 @@ class LiveWallpaperWindow:
         return True
 
     def _is_occluded_by_window(self):
+        """Return True when any application window is open on the active workspace.
+
+        Desktop widgets (and their cava audio visualizer) sit on the wallpaper
+        layer, so even a non-maximized app window partially covers them. Treat
+        any normal-sized window on the current workspace as desktop occlusion.
+        """
         if self._active_ws_id is None:
             return False
-        focused_win = self._windows.get(self._focused_id)
-        focused_col = None
-        if focused_win and focused_win.get("workspace_id") == self._active_ws_id:
-            pos = focused_win.get("layout", {}).get("pos_in_scrolling_layout")
-            if isinstance(pos, list) and pos:
-                focused_col = pos[0]
-
-        min_w = self._logical_w * 0.90
-        min_h = self._logical_h * 0.78
-        col_widths = {}
         for win in self._windows.values():
             if win.get("workspace_id") != self._active_ws_id:
                 continue
-            app_id = (win.get("app_id") or "").lower()
-            if app_id in TRANSPARENT_APPS:
-                continue
             layout = win.get("layout") or {}
             sz = layout.get("window_size") or [0, 0]
-            if len(sz) < 2 or sz[1] < min_h:
-                continue
-            pos = layout.get("pos_in_scrolling_layout")
-            col = pos[0] if isinstance(pos, list) and pos else None
-            if sz[0] >= min_w and (
-                win.get("is_focused") or (focused_col is not None and col == focused_col) or focused_win is None
-            ):
+            if len(sz) >= 2 and sz[0] >= 200 and sz[1] >= 200:
                 return True
-            if col is not None:
-                col_widths[col] = max(col_widths.get(col, 0.0), float(sz[0]))
-
-        if col_widths:
-            threshold = self._logical_w * 0.88
-            if focused_col is not None and focused_col in col_widths:
-                total = col_widths[focused_col]
-                c = focused_col - 1
-                while c in col_widths:
-                    total += col_widths[c]
-                    c -= 1
-                c = focused_col + 1
-                while c in col_widths:
-                    total += col_widths[c]
-                    c += 1
-                if total >= threshold:
-                    return True
-            elif focused_win is None:
-                run = 0.0
-                prev_c = None
-                for c in sorted(col_widths):
-                    run = (run + col_widths[c]) if (prev_c is not None and c == prev_c + 1) else col_widths[c]
-                    if run >= threshold:
-                        return True
-                    prev_c = c
         return False
 
     def _evaluate_pause_state(self):
@@ -348,6 +312,15 @@ class LiveWallpaperWindow:
         else:
             reason = "active"
             paused = False
+
+        occluded_now = self._locked or self._is_occluded_by_window()
+        if occluded_now != self._last_occlusion_cb:
+            self._last_occlusion_cb = occluded_now
+            if self._on_occlusion_change is not None:
+                try:
+                    self._on_occlusion_change(occluded_now)
+                except Exception:
+                    pass
 
         self._paused = paused
         self._pause_reason = reason

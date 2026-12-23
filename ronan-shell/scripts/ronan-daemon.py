@@ -119,6 +119,10 @@ class RonanDaemon:
         self._wallpaper_occluded = reason in ("window_occluded", "locked")
         self._apply_desktop_occlusion()
 
+    def _on_window_occlusion_change(self, occluded):
+        self._wallpaper_occluded = bool(occluded)
+        self._apply_desktop_occlusion()
+
     def _apply_desktop_occlusion(self):
         occluded = self._wallpaper_occluded or self._popup_occluded
         if self.left_widgets is not None:
@@ -133,9 +137,11 @@ class RonanDaemon:
             self.live_bg = self._live_bg_mod.LiveWallpaperWindow(
                 audio_provider=self._get_audio_bass,
                 on_pause_change=self._on_desktop_pause_change,
+                on_occlusion_change=self._on_window_occlusion_change,
             )
             st = self.live_bg.status_dict()
             self._on_desktop_pause_change(st.get("paused", False), st.get("reason", "active"))
+            self._on_window_occlusion_change(st.get("paused", False) and st.get("reason") in ("window_occluded", "locked"))
         except Exception as exc:
             sys.stderr.write(f"[ronan-daemon] live-wallpaper init error: {exc}\n")
             self.live_bg = None
