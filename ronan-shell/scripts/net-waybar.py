@@ -246,15 +246,15 @@ def format_payload(state, down_bps=0.0, up_bps=0.0, vertical=False):
 
     if kind == "ethernet":
         if is_no_net:
-            text = "󰈀 !" if vertical else f"󰈀 ! {down_str}"
+            text = "󰈀 !" if vertical else f"󰈀 !  {down_str}"
             status_line = "Terhubung · Tidak ada koneksi internet"
             css_class = "no-internet"
         elif is_portal:
-            text = "󰈀 !" if vertical else f"󰈀 ! {down_str}"
+            text = "󰈀 !" if vertical else f"󰈀 !  {down_str}"
             status_line = "Terhubung · Perlu login jaringan (Captive Portal)"
             css_class = "portal"
         else:
-            text = "󰈀" if vertical else f"󰈀 {down_str}"
+            text = "󰈀" if vertical else f"󰈀  {down_str}"
             status_line = None
             css_class = "ethernet"
         lines = [f"{iface or ssid}: {ip_str}"]
@@ -277,7 +277,7 @@ def format_payload(state, down_bps=0.0, up_bps=0.0, vertical=False):
         css_class = "wifi"
         status_line = None
 
-    text = icon if vertical else f"{icon} {down_str}"
+    text = icon if vertical else f"{icon}  {down_str}"
     lines = [f"{ssid} ({sig}%)"]
     if status_line:
         lines.append(status_line)

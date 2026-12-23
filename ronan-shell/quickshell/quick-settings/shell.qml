@@ -1,5 +1,5 @@
 // Ronan Shell Quick Settings — native Quickshell / QtQuick reimplementation.
-// Golden Glass theme: modern deep-espresso glass + gilded fantasy runes + warm bronze filigree.
+// Modern-elegant theme: flat warm surfaces, soft radius, gold accent.
 //
 // Toggle via:
 //   ~/.config/ronan-shell/scripts/quickshell-quick-settings-toggle.sh [mixer]
@@ -18,33 +18,55 @@ import Quickshell.Widgets
 ShellRoot {
     id: root
 
-    // ---- Golden Glass palette: deep espresso glass, gilded gold, warm bronze ----
-    readonly property color cBgDeep: "#14110b"
-    readonly property color cBgCard: "#241d14"
-    readonly property color cBgCardSoft: "#292116"
-    readonly property color cText: "#f3efe2"
-    readonly property color cTextBright: "#fbf6ea"
-    readonly property color cSub: "#cbbd9f"
-    readonly property color cMuted: "#94835f"
-    readonly property color cAccent: "#e9c170"
-    readonly property color cAccentHi: "#ffe5a3"
-    readonly property color cBronze: "#a98658"
-    readonly property color cGreen: "#a8b87e"
-    readonly property color cRed: "#ef7480"
-    readonly property color cBlue: "#d3a45c"
-    readonly property string fTitle: "Cinzel"
+    // ---- Wallpaper-adaptive modern palette (matches Rayin & Dashboard) ----
+    readonly property string palettePath: homeDir + "/.cache/ronan-shell/wallswitch-palette.json"
+    FileView {
+        id: paletteFile
+        path: root.palettePath
+        watchChanges: true
+        blockLoading: true
+        printErrors: false
+        onFileChanged: reload()
+    }
+    readonly property var pal: {
+        const raw = paletteFile.text()
+        if (!raw || raw.length === 0) return ({})
+        try {
+            const obj = JSON.parse(raw)
+            return (obj && typeof obj === "object") ? obj : ({})
+        } catch (e) { return ({}) }
+    }
+    function palColor(key, fallback) {
+        const v = root.pal ? root.pal[key] : undefined
+        return (typeof v === "string" && v.length > 0) ? v : fallback
+    }
+    readonly property color cBgDeep: palColor("surface", "#141210")
+    readonly property color cBgCard: palColor("surface_container", "#1d1a16")
+    readonly property color cBgCardSoft: palColor("surface_container_high", "#2a251e")
+    readonly property color cBgHover: "#2e2921"
+    readonly property color cText: palColor("on_surface", "#f5f1e6")
+    readonly property color cTextBright: "#faf8f2"
+    readonly property color cSub: palColor("on_surface_variant", "#c4bba8")
+    readonly property color cMuted: "#968c7a"
+    readonly property color cAccent: palColor("primary", "#f5bf56")
+    readonly property color cAccentHi: palColor("tertiary", "#ffe084")
+    readonly property color cBronze: palColor("secondary", "#c9944a")
+    readonly property color cOutline: palColor("outline", "#524738")
+    readonly property color cGreen: "#8db580"
+    readonly property color cRed: "#d46a5f"
+    readonly property color cBlue: "#7a89c2"
+    readonly property string fTitle: "Adwaita Sans, Noto Sans"
+    readonly property string fUi: "Adwaita Sans, Noto Sans"
     readonly property string fMono: "JetBrainsMono Nerd Font Mono"
     readonly property string homeDir: Quickshell.env("HOME") || ""
     readonly property string avatarPath: homeDir + "/.cache/ronan-shell/avatar-circle.png"
     readonly property string ctlPath: homeDir + "/.config/ronan-shell/scripts/ronan-ctl"
     readonly property string lockscreenPath: homeDir + "/.config/ronan-shell/scripts/lockscreen.sh"
 
-    // ---- Caelestia expressive motion tokens ----
-    readonly property int durSpatial: 460
-    readonly property int durFastSpatial: 300
-    readonly property int durEffects: 190
-    readonly property var curveSpatial: [0.38, 1.21, 0.22, 1, 1, 1]
-    readonly property var curveEffects: [0.34, 0.8, 0.34, 1, 1, 1]
+    // ---- Motion tokens ----
+    readonly property int durSpatial: 260
+    readonly property int durFastSpatial: 180
+    readonly property int durEffects: 160
 
     // ---- Panel / page state ----
     property bool opened: false
@@ -59,7 +81,7 @@ ShellRoot {
     property string modalBtn: ""
     property date now: new Date()
 
-    Behavior on reveal { SpatialAnim { duration: 380 } }
+    Behavior on reveal { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
 
     // ---- Fast state (audio, brightness, dnd, dark, power, battery, user) ----
     property string userName: "Ronan Calloway"
@@ -129,18 +151,15 @@ ShellRoot {
     // ---- Small reusable motion components ----
     component SpatialAnim: NumberAnimation {
         duration: root.durSpatial
-        easing.type: Easing.BezierSpline
-        easing.bezierCurve: root.curveSpatial
+        easing.type: Easing.OutCubic
     }
     component FastSpatialAnim: NumberAnimation {
         duration: root.durFastSpatial
-        easing.type: Easing.BezierSpline
-        easing.bezierCurve: root.curveSpatial
+        easing.type: Easing.OutCubic
     }
     component EffectsAnim: NumberAnimation {
         duration: root.durEffects
-        easing.type: Easing.BezierSpline
-        easing.bezierCurve: root.curveEffects
+        easing.type: Easing.OutCubic
     }
     component StaggerEffectsAnim: SequentialAnimation {
         id: stagger
@@ -149,57 +168,16 @@ ShellRoot {
         PauseAnimation { duration: stagger.delayMs }
         NumberAnimation {
             duration: stagger.durMs
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: root.curveEffects
+            easing.type: Easing.OutCubic
         }
     }
 
     component GlassCard: Rectangle {
         id: card
-        radius: 14
-        color: "#f2211b12"
+        radius: 18
+        color: root.cBgCard
         border.width: 1
-        border.color: "#669c7b4f"
-
-        // Deep-glass wash: gilded crown with a cool warm amber undertone
-        Rectangle {
-            anchors.fill: parent
-            radius: card.radius
-            gradient: Gradient {
-                orientation: Gradient.Vertical
-                GradientStop { position: 0.0; color: "#1ce9c170" }
-                GradientStop { position: 0.18; color: "#0fc8955a" }
-                GradientStop { position: 0.58; color: "#00000000" }
-                GradientStop { position: 1.0; color: "#0cc8955a" }
-            }
-        }
-
-        // Inner glass edge
-        Rectangle {
-            anchors.fill: parent
-            anchors.margins: 1
-            radius: card.radius - 1
-            color: "transparent"
-            border.width: 1
-            border.color: "#12ffffff"
-        }
-
-        // Top gilded hairline
-        Rectangle {
-            anchors.top: parent.top
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.topMargin: 1
-            width: parent.width * 0.62
-            height: 1
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0.0; color: "#00e9c170" }
-                GradientStop { position: 0.5; color: "#aae9c170" }
-                GradientStop { position: 1.0; color: "#00e9c170" }
-            }
-            opacity: 0.8
-        }
-
+        border.color: "#3d3327"
     }
 
     component RoundIconButton: Rectangle {
@@ -217,16 +195,12 @@ ShellRoot {
         height: size
         radius: width / 2
         color: mouse.pressed
-            ? (dangerous ? "#40ef7480" : "#40c8955a")
-            : (mouse.containsMouse ? (dangerous ? "#24ef7480" : "#24c8955a") : "#1a261f14")
-        border.width: 1
-        border.color: mouse.containsMouse
-            ? (dangerous ? "#99ef7480" : "#99e9c170")
-            : "#334f3e28"
-        scale: mouse.pressed ? 0.88 : 1.0
+            ? (dangerous ? "#40ef7480" : root.cBgHover)
+            : (mouse.containsMouse ? (dangerous ? "#26ef7480" : root.cBgHover) : "transparent")
+        border.width: 0
+        scale: mouse.pressed ? 0.9 : 1.0
 
         Behavior on color { ColorAnimation { duration: 130 } }
-        Behavior on border.color { ColorAnimation { duration: 130 } }
         Behavior on scale { FastSpatialAnim { duration: 180 } }
 
         Text {
@@ -261,27 +235,21 @@ ShellRoot {
         opacity: active ? 1 : 0.42
         color: primary
             ? (danger ? (mouse.containsMouse ? "#ff8b96" : root.cRed) : (mouse.containsMouse ? root.cAccentHi : root.cAccent))
-            : (mouse.containsMouse ? (danger ? "#26ef7480" : "#22c8955a") : "#2e33281a")
-        border.width: primary ? 0 : 1
-        border.color: mouse.containsMouse
-            ? (danger ? "#99ef7480" : "#99e9c170")
-            : "#3d5a482e"
-        scale: mouse.pressed ? 0.94 : 1.0
+            : (mouse.containsMouse ? (danger ? "#26ef7480" : root.cBgHover) : root.cBgCardSoft)
+        border.width: 0
+        scale: mouse.pressed ? 0.95 : 1.0
 
         Behavior on color { ColorAnimation { duration: 130 } }
-        Behavior on border.color { ColorAnimation { duration: 130 } }
         Behavior on scale { FastSpatialAnim { duration: 180 } }
 
         Text {
             id: pbText
             anchors.centerIn: parent
             text: pb.label
-            color: pb.primary ? "#100d08" : (mouse.containsMouse ? (pb.danger ? root.cRed : root.cAccentHi) : root.cText)
-            font.family: root.fMono
-            font.pixelSize: pb.compact ? 9 : 10
+            color: pb.primary ? "#1c1509" : (mouse.containsMouse ? (pb.danger ? root.cRed : root.cAccentHi) : root.cText)
+            font.family: root.fUi
+            font.pixelSize: pb.compact ? 10 : 11
             font.bold: true
-            font.letterSpacing: 0.6
-            font.capitalization: Font.AllUppercase
             Behavior on color { ColorAnimation { duration: 130 } }
         }
         MouseArea {
@@ -1266,7 +1234,7 @@ ShellRoot {
     }
 
     // =========================================================================
-    // Layer-shell surface: full-screen scrim + compact modern-RPG panel
+    // Layer-shell surface: full-screen scrim + compact modern panel
     // =========================================================================
     PanelWindow {
         id: win
@@ -1293,8 +1261,8 @@ ShellRoot {
             // ---- Backdrop scrim ----
             Rectangle {
                 anchors.fill: parent
-                color: "#000000"
-                opacity: 0.42 * Math.max(0, Math.min(1, root.reveal))
+                color: "#0b0907"
+                opacity: 0.32 * Math.max(0, Math.min(1, root.reveal))
                 MouseArea {
                     anchors.fill: parent
                     onClicked: {
@@ -1303,17 +1271,7 @@ ShellRoot {
                     }
                 }
             }
-            Rectangle {
-                anchors.fill: parent
-                opacity: 0.34 * Math.max(0, Math.min(1, root.reveal))
-                gradient: Gradient {
-                    orientation: Gradient.Vertical
-                    GradientStop { position: 0.0; color: "#00000000" }
-                    GradientStop { position: 1.0; color: "#66080604" }
-                }
-            }
-
-            // ---- Compact golden-glass panel (top-right) ----
+            // ---- Compact panel (top-right) ----
             Rectangle {
                 id: panel
                 width: win.panelW
@@ -1322,44 +1280,14 @@ ShellRoot {
                 anchors.topMargin: 40
                 anchors.right: parent.right
                 anchors.rightMargin: 10
-                radius: 16
-                gradient: Gradient {
-                    orientation: Gradient.Vertical
-                    GradientStop { position: 0.0; color: "#fb211a11" }
-                    GradientStop { position: 0.42; color: "#fb16120c" }
-                    GradientStop { position: 1.0; color: "#fb0e0b07" }
-                }
+                radius: 20
+                color: root.cBgDeep
                 border.width: 1
-                border.color: "#99a98658"
+                border.color: "#3d3327"
                 transformOrigin: Item.TopRight
-                scale: 0.965 + 0.035 * Math.min(1, root.reveal)
+                scale: 0.97 + 0.03 * Math.min(1, root.reveal)
                 opacity: Math.max(0, Math.min(1, root.reveal * 1.25))
-                transform: Translate { y: -16 * (1 - Math.min(1, root.reveal)) }
-
-                // Inner hairline frame
-                Rectangle {
-                    anchors.fill: parent
-                    anchors.margins: 1
-                    radius: panel.radius - 1
-                    color: "transparent"
-                    border.width: 1
-                    border.color: "#24e9c170"
-                }
-
-                // Top accent hairline
-                Rectangle {
-                    anchors.top: parent.top
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.topMargin: 1
-                    width: parent.width * 0.42
-                    height: 1
-                    gradient: Gradient {
-                        orientation: Gradient.Horizontal
-                        GradientStop { position: 0.0; color: "#00e9c170" }
-                        GradientStop { position: 0.5; color: "#aae9c170" }
-                        GradientStop { position: 1.0; color: "#00e9c170" }
-                    }
-                }
+                transform: Translate { y: -12 * (1 - Math.min(1, root.reveal)) }
 
                 // Block clicks from falling through to the backdrop scrim
                 MouseArea {
@@ -1388,11 +1316,11 @@ ShellRoot {
                         transform: Translate {
                             y: root.opened ? 0 : -8
                             Behavior on y {
-                                StaggerEffectsAnim { durMs: 280; delayMs: root.opened ? 10 : 0 }
+                                StaggerEffectsAnim { durMs: 240; delayMs: root.opened ? 10 : 0 }
                             }
                         }
                         Behavior on opacity {
-                            StaggerEffectsAnim { durMs: 220; delayMs: root.opened ? 10 : 0 }
+                            StaggerEffectsAnim { durMs: 200; delayMs: root.opened ? 10 : 0 }
                         }
 
                         RowLayout {
@@ -1414,7 +1342,7 @@ ShellRoot {
                                     width: 38
                                     height: 38
                                     radius: 19
-                                    color: "#2d2518"
+                                    color: root.cBgCardSoft
                                     Item {
                                         implicitWidth: 38
                                         implicitHeight: 38
@@ -1429,10 +1357,10 @@ ShellRoot {
                                         }
                                         Text {
                                             anchors.centerIn: parent
-                                            text: "◆"
+                                            text: "●"
                                             color: root.cAccent
                                             font.family: root.fMono
-                                            font.pixelSize: 15
+                                            font.pixelSize: 13
                                             visible: headerAvatar.status !== Image.Ready
                                         }
                                     }
@@ -1451,10 +1379,9 @@ ShellRoot {
                                     elide: Text.ElideRight
                                     maximumLineCount: 1
                                     color: root.cTextBright
-                                    font.family: root.fTitle
-                                    font.pixelSize: 13
+                                    font.family: root.fUi
+                                    font.pixelSize: 14
                                     font.bold: true
-                                    font.letterSpacing: 0.4
                                 }
                                 RowLayout {
                                     Layout.fillWidth: true
@@ -1474,8 +1401,8 @@ ShellRoot {
                                         elide: Text.ElideRight
                                         maximumLineCount: 1
                                         color: root.cSub
-                                        font.family: root.fMono
-                                        font.pixelSize: 8
+                                        font.family: root.fUi
+                                        font.pixelSize: 10
                                     }
                                 }
                                 RowLayout {
@@ -1492,12 +1419,11 @@ ShellRoot {
                                     }
                                     Rectangle {
                                         Layout.preferredWidth: 44
-                                        Layout.preferredHeight: 5
+                                        Layout.preferredHeight: 6
                                         Layout.alignment: Qt.AlignVCenter
-                                        radius: 2
-                                        color: "#110e09"
-                                        border.width: 1
-                                        border.color: "#59543f28"
+                                        radius: 3
+                                        color: root.cBgCardSoft
+                                        border.width: 0
                                         Rectangle {
                                             anchors.left: parent.left
                                             anchors.leftMargin: 1
@@ -1505,19 +1431,15 @@ ShellRoot {
                                             height: parent.height - 2
                                             width: Math.max(2, (parent.width - 2) * Math.max(0, Math.min(1, root.batteryPct / 100)))
                                             radius: 2
-                                            gradient: Gradient {
-                                                orientation: Gradient.Horizontal
-                                                GradientStop { position: 0.0; color: root.cBronze }
-                                                GradientStop { position: 1.0; color: root.cAccentHi }
-                                            }
+                                            color: root.cAccent
                                             Behavior on width { FastSpatialAnim { duration: 360 } }
                                         }
                                     }
                                     Text {
                                         text: root.batteryPct + "%"
                                         color: root.cText
-                                        font.family: root.fMono
-                                        font.pixelSize: 8
+                                        font.family: root.fUi
+                                        font.pixelSize: 10
                                         font.bold: true
                                         Layout.alignment: Qt.AlignVCenter
                                     }
@@ -1580,9 +1502,9 @@ ShellRoot {
                             x: root.mixerOpen ? -pageHost.width * 0.04 : 0
                             scale: root.mixerOpen ? 0.985 : 1.0
                             transformOrigin: Item.Center
-                            Behavior on opacity { NumberAnimation { duration: 190; easing.type: Easing.OutCubic } }
-                            Behavior on x { SpatialAnim { duration: 320 } }
-                            Behavior on scale { SpatialAnim { duration: 320 } }
+                            Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                            Behavior on x { SpatialAnim { duration: 260 } }
+                            Behavior on scale { SpatialAnim { duration: 260 } }
 
                             ColumnLayout {
                                 id: dashCol
@@ -1600,11 +1522,11 @@ ShellRoot {
                                     transform: Translate {
                                         y: root.opened && !root.mixerOpen ? 0 : 10
                                         Behavior on y {
-                                            StaggerEffectsAnim { durMs: 320; delayMs: root.opened ? 50 : 0 }
+                                            StaggerEffectsAnim { durMs: 200; delayMs: root.opened ? 50 : 0 }
                                         }
                                     }
                                     Behavior on opacity {
-                                        StaggerEffectsAnim { durMs: 240; delayMs: root.opened ? 50 : 0 }
+                                        StaggerEffectsAnim { durMs: 200; delayMs: root.opened ? 50 : 0 }
                                     }
 
                                     ColumnLayout {
@@ -1629,21 +1551,19 @@ ShellRoot {
                                                 id: prevPageBtn
                                                 Layout.preferredWidth: 20
                                                 Layout.preferredHeight: 20
-                                                radius: 6
+                                                radius: 10
                                                 opacity: root.tilePage > 0 ? 1 : 0.32
-                                                color: prevMouse.containsMouse && root.tilePage > 0 ? "#38c8955a" : "#cc241d14"
-                                                border.width: 1
-                                                border.color: prevMouse.containsMouse && root.tilePage > 0 ? "#b3e9c170" : "#59543f28"
+                                                color: prevMouse.containsMouse && root.tilePage > 0 ? root.cBgHover : root.cBgCardSoft
+                                                border.width: 0
                                                 scale: prevMouse.pressed && root.tilePage > 0 ? 0.9 : 1.0
                                                 Behavior on color { ColorAnimation { duration: 120 } }
-                                                Behavior on border.color { ColorAnimation { duration: 120 } }
                                                 Behavior on scale { FastSpatialAnim { duration: 160 } }
                                                 Text {
                                                     anchors.centerIn: parent
                                                     text: "‹"
                                                     color: prevMouse.containsMouse && root.tilePage > 0 ? root.cAccentHi : root.cText
-                                                    font.family: root.fMono
-                                                    font.pixelSize: 11
+                                                    font.family: root.fUi
+                                                    font.pixelSize: 14
                                                     font.bold: true
                                                 }
                                                 MouseArea {
@@ -1667,12 +1587,11 @@ ShellRoot {
                                                         height: 20
                                                         Rectangle {
                                                             anchors.centerIn: parent
-                                                            width: root.tilePage === dotItem.index ? 7 : 4
-                                                            height: width
-                                                            rotation: 45
-                                                            color: root.tilePage === dotItem.index ? root.cAccentHi : "#75623f"
+                                                            width: root.tilePage === dotItem.index ? 16 : 6
+                                                            height: 6
+                                                            radius: 3
+                                                            color: root.tilePage === dotItem.index ? root.cAccent : "#5a4b38"
                                                             Behavior on width { FastSpatialAnim { duration: 220 } }
-                                                            Behavior on height { FastSpatialAnim { duration: 220 } }
                                                             Behavior on color { ColorAnimation { duration: 160 } }
                                                         }
                                                         MouseArea {
@@ -1687,21 +1606,19 @@ ShellRoot {
                                                 id: nextPageBtn
                                                 Layout.preferredWidth: 20
                                                 Layout.preferredHeight: 20
-                                                radius: 6
+                                                radius: 10
                                                 opacity: root.tilePage < 2 ? 1 : 0.32
-                                                color: nextMouse.containsMouse && root.tilePage < 2 ? "#38c8955a" : "#cc241d14"
-                                                border.width: 1
-                                                border.color: nextMouse.containsMouse && root.tilePage < 2 ? "#b3e9c170" : "#59543f28"
+                                                color: nextMouse.containsMouse && root.tilePage < 2 ? root.cBgHover : root.cBgCardSoft
+                                                border.width: 0
                                                 scale: nextMouse.pressed && root.tilePage < 2 ? 0.9 : 1.0
                                                 Behavior on color { ColorAnimation { duration: 120 } }
-                                                Behavior on border.color { ColorAnimation { duration: 120 } }
                                                 Behavior on scale { FastSpatialAnim { duration: 160 } }
                                                 Text {
                                                     anchors.centerIn: parent
                                                     text: "›"
                                                     color: nextMouse.containsMouse && root.tilePage < 2 ? root.cAccentHi : root.cText
-                                                    font.family: root.fMono
-                                                    font.pixelSize: 11
+                                                    font.family: root.fUi
+                                                    font.pixelSize: 14
                                                     font.bold: true
                                                 }
                                                 MouseArea {
@@ -1730,9 +1647,9 @@ ShellRoot {
                                                 x: (0 - root.tilePage) * slotHost.width
                                                 opacity: root.tilePage === 0 ? 1 : 0.25
                                                 scale: root.tilePage === 0 ? 1.0 : 0.965
-                                                Behavior on x { SpatialAnim { duration: 320 } }
-                                                Behavior on opacity { ColorAnimation { duration: 190 } }
-                                                Behavior on scale { SpatialAnim { duration: 320 } }
+                                                Behavior on x { SpatialAnim { duration: 260 } }
+                                                Behavior on opacity { ColorAnimation { duration: 180 } }
+                                                Behavior on scale { SpatialAnim { duration: 260 } }
 
                                                 GridLayout {
                                                     anchors.fill: parent
@@ -1744,7 +1661,6 @@ ShellRoot {
                                                         Layout.fillWidth: true
                                                         Layout.fillHeight: true
                                                         Layout.preferredWidth: 1
-                                                        slotIndex: 1
                                                         icon: root.wifiWarn ? "󰤩" : (root.wifiOn ? "󰤨" : "󰤭")
                                                         title: "Wi-Fi"
                                                         subtitle: root.wifiSubtitleText
@@ -1753,14 +1669,14 @@ ShellRoot {
                                                         unavailable: !root.wifiAvailable
                                                         cAccent: root.cAccent
                                                         cAccentHi: root.cAccentHi
-                                                        cInk: "#15110b"
                                                         cText: root.cText
                                                         cSub: root.cSub
                                                         cMuted: root.cMuted
-                                                        cCard: "#221c12"
-                                                        cCardHover: "#2e2518"
-                                                        cBorder: "#443622"
+                                                        cCard: root.cBgCardSoft
+                                                        cCardHover: "#342b21"
+                                                        cBorder: "#3d3327"
                                                         fontFamily: root.fMono
+                                                        labelFont: root.fUi
                                                         onClicked: root.onWifiClicked()
                                                         onDoubleClicked: root.onWifiDouble()
                                                         onSecondaryClicked: root.onWifiSecondary()
@@ -1769,7 +1685,6 @@ ShellRoot {
                                                         Layout.fillWidth: true
                                                         Layout.fillHeight: true
                                                         Layout.preferredWidth: 1
-                                                        slotIndex: 2
                                                         icon: root.btOn ? "󰂯" : "󰂲"
                                                         title: "Bluetooth"
                                                         subtitle: root.btSubtitleText
@@ -1777,14 +1692,14 @@ ShellRoot {
                                                         unavailable: !root.btAvailable
                                                         cAccent: root.cAccent
                                                         cAccentHi: root.cAccentHi
-                                                        cInk: "#15110b"
                                                         cText: root.cText
                                                         cSub: root.cSub
                                                         cMuted: root.cMuted
-                                                        cCard: "#221c12"
-                                                        cCardHover: "#2e2518"
-                                                        cBorder: "#443622"
+                                                        cCard: root.cBgCardSoft
+                                                        cCardHover: "#342b21"
+                                                        cBorder: "#3d3327"
                                                         fontFamily: root.fMono
+                                                        labelFont: root.fUi
                                                         onClicked: root.onBtClicked()
                                                         onDoubleClicked: root.onBtDouble()
                                                         onSecondaryClicked: root.onBtSecondary()
@@ -1793,28 +1708,26 @@ ShellRoot {
                                                         Layout.fillWidth: true
                                                         Layout.fillHeight: true
                                                         Layout.preferredWidth: 1
-                                                        slotIndex: 3
                                                         icon: root.dndOn ? "󰂛" : "󰂚"
                                                         title: "DND"
                                                         subtitle: root.dndOn ? "Silent" : "Normal"
                                                         active: root.dndOn
                                                         cAccent: root.cAccent
                                                         cAccentHi: root.cAccentHi
-                                                        cInk: "#15110b"
                                                         cText: root.cText
                                                         cSub: root.cSub
                                                         cMuted: root.cMuted
-                                                        cCard: "#221c12"
-                                                        cCardHover: "#2e2518"
-                                                        cBorder: "#443622"
+                                                        cCard: root.cBgCardSoft
+                                                        cCardHover: "#342b21"
+                                                        cBorder: "#3d3327"
                                                         fontFamily: root.fMono
+                                                        labelFont: root.fUi
                                                         onClicked: root.toggleDnd()
                                                     }
                                                     Tile {
                                                         Layout.fillWidth: true
                                                         Layout.fillHeight: true
                                                         Layout.preferredWidth: 1
-                                                        slotIndex: 4
                                                         icon: root.micMuted ? "󰍭" : "󰍬"
                                                         title: "Mic"
                                                         subtitle: root.micMuted ? "Muted" : "Active"
@@ -1822,56 +1735,54 @@ ShellRoot {
                                                         unavailable: !root.micAvailable
                                                         cAccent: root.cAccent
                                                         cAccentHi: root.cAccentHi
-                                                        cInk: "#15110b"
                                                         cText: root.cText
                                                         cSub: root.cSub
                                                         cMuted: root.cMuted
-                                                        cCard: "#221c12"
-                                                        cCardHover: "#2e2518"
-                                                        cBorder: "#443622"
+                                                        cCard: root.cBgCardSoft
+                                                        cCardHover: "#342b21"
+                                                        cBorder: "#3d3327"
                                                         fontFamily: root.fMono
+                                                        labelFont: root.fUi
                                                         onClicked: root.toggleMic()
                                                     }
                                                     Tile {
                                                         Layout.fillWidth: true
                                                         Layout.fillHeight: true
                                                         Layout.preferredWidth: 1
-                                                        slotIndex: 5
                                                         icon: root.powerIcon
                                                         title: "Power"
                                                         subtitle: root.powerSubtitle
                                                         active: root.powerMode === "performance"
                                                         cAccent: root.cAccent
                                                         cAccentHi: root.cAccentHi
-                                                        cInk: "#15110b"
                                                         cText: root.cText
                                                         cSub: root.cSub
                                                         cMuted: root.cMuted
-                                                        cCard: "#221c12"
-                                                        cCardHover: "#2e2518"
-                                                        cBorder: "#443622"
+                                                        cCard: root.cBgCardSoft
+                                                        cCardHover: "#342b21"
+                                                        cBorder: "#3d3327"
                                                         fontFamily: root.fMono
+                                                        labelFont: root.fUi
                                                         onClicked: root.cyclePowerMode()
                                                     }
                                                     Tile {
                                                         Layout.fillWidth: true
                                                         Layout.fillHeight: true
                                                         Layout.preferredWidth: 1
-                                                        slotIndex: 6
                                                         icon: "󰄀"
                                                         title: "Capture"
                                                         subtitle: "Region"
                                                         active: false
                                                         cAccent: root.cAccent
                                                         cAccentHi: root.cAccentHi
-                                                        cInk: "#15110b"
                                                         cText: root.cText
                                                         cSub: root.cSub
                                                         cMuted: root.cMuted
-                                                        cCard: "#221c12"
-                                                        cCardHover: "#2e2518"
-                                                        cBorder: "#443622"
+                                                        cCard: root.cBgCardSoft
+                                                        cCardHover: "#342b21"
+                                                        cBorder: "#3d3327"
                                                         fontFamily: root.fMono
+                                                        labelFont: root.fUi
                                                         onClicked: root.takeScreenshot()
                                                     }
                                                 }
@@ -1885,9 +1796,9 @@ ShellRoot {
                                                 x: (1 - root.tilePage) * slotHost.width
                                                 opacity: root.tilePage === 1 ? 1 : 0.25
                                                 scale: root.tilePage === 1 ? 1.0 : 0.965
-                                                Behavior on x { SpatialAnim { duration: 320 } }
-                                                Behavior on opacity { ColorAnimation { duration: 190 } }
-                                                Behavior on scale { SpatialAnim { duration: 320 } }
+                                                Behavior on x { SpatialAnim { duration: 260 } }
+                                                Behavior on opacity { ColorAnimation { duration: 180 } }
+                                                Behavior on scale { SpatialAnim { duration: 260 } }
 
                                                 GridLayout {
                                                     anchors.fill: parent
@@ -1899,7 +1810,6 @@ ShellRoot {
                                                         Layout.fillWidth: true
                                                         Layout.fillHeight: true
                                                         Layout.preferredWidth: 1
-                                                        slotIndex: 1
                                                         icon: root.airplaneOn ? "󰀝" : "󰀞"
                                                         title: "Airplane"
                                                         subtitle: root.airplaneOn ? "On" : "Off"
@@ -1907,21 +1817,20 @@ ShellRoot {
                                                         unavailable: !root.wifiAvailable && !root.btAvailable
                                                         cAccent: root.cAccent
                                                         cAccentHi: root.cAccentHi
-                                                        cInk: "#15110b"
                                                         cText: root.cText
                                                         cSub: root.cSub
                                                         cMuted: root.cMuted
-                                                        cCard: "#221c12"
-                                                        cCardHover: "#2e2518"
-                                                        cBorder: "#443622"
+                                                        cCard: root.cBgCardSoft
+                                                        cCardHover: "#342b21"
+                                                        cBorder: "#3d3327"
                                                         fontFamily: root.fMono
+                                                        labelFont: root.fUi
                                                         onClicked: root.toggleAirplane()
                                                     }
                                                     Tile {
                                                         Layout.fillWidth: true
                                                         Layout.fillHeight: true
                                                         Layout.preferredWidth: 1
-                                                        slotIndex: 2
                                                         icon: "󰀃"
                                                         title: "Hotspot"
                                                         subtitle: root.hotspotOn ? "Active" : (root.wifiHasDevice ? "Off" : "Unavailable")
@@ -1929,42 +1838,40 @@ ShellRoot {
                                                         unavailable: !root.wifiHasDevice
                                                         cAccent: root.cAccent
                                                         cAccentHi: root.cAccentHi
-                                                        cInk: "#15110b"
                                                         cText: root.cText
                                                         cSub: root.cSub
                                                         cMuted: root.cMuted
-                                                        cCard: "#221c12"
-                                                        cCardHover: "#2e2518"
-                                                        cBorder: "#443622"
+                                                        cCard: root.cBgCardSoft
+                                                        cCardHover: "#342b21"
+                                                        cBorder: "#3d3327"
                                                         fontFamily: root.fMono
+                                                        labelFont: root.fUi
                                                         onClicked: root.toggleHotspot()
                                                     }
                                                     Tile {
                                                         Layout.fillWidth: true
                                                         Layout.fillHeight: true
                                                         Layout.preferredWidth: 1
-                                                        slotIndex: 3
                                                         icon: "󰅶"
                                                         title: "Awake"
                                                         subtitle: root.awakeOn ? "On" : "Off"
                                                         active: root.awakeOn
                                                         cAccent: root.cAccent
                                                         cAccentHi: root.cAccentHi
-                                                        cInk: "#15110b"
                                                         cText: root.cText
                                                         cSub: root.cSub
                                                         cMuted: root.cMuted
-                                                        cCard: "#221c12"
-                                                        cCardHover: "#2e2518"
-                                                        cBorder: "#443622"
+                                                        cCard: root.cBgCardSoft
+                                                        cCardHover: "#342b21"
+                                                        cBorder: "#3d3327"
                                                         fontFamily: root.fMono
+                                                        labelFont: root.fUi
                                                         onClicked: root.toggleAwake()
                                                     }
                                                     Tile {
                                                         Layout.fillWidth: true
                                                         Layout.fillHeight: true
                                                         Layout.preferredWidth: 1
-                                                        slotIndex: 4
                                                         icon: "󰔎"
                                                         title: "Dark"
                                                         subtitle: root.darkOn ? "On" : "Off"
@@ -1972,21 +1879,20 @@ ShellRoot {
                                                         unavailable: !root.darkAvailable
                                                         cAccent: root.cAccent
                                                         cAccentHi: root.cAccentHi
-                                                        cInk: "#15110b"
                                                         cText: root.cText
                                                         cSub: root.cSub
                                                         cMuted: root.cMuted
-                                                        cCard: "#221c12"
-                                                        cCardHover: "#2e2518"
-                                                        cBorder: "#443622"
+                                                        cCard: root.cBgCardSoft
+                                                        cCardHover: "#342b21"
+                                                        cBorder: "#3d3327"
                                                         fontFamily: root.fMono
+                                                        labelFont: root.fUi
                                                         onClicked: root.toggleDark()
                                                     }
                                                     Tile {
                                                         Layout.fillWidth: true
                                                         Layout.fillHeight: true
                                                         Layout.preferredWidth: 1
-                                                        slotIndex: 5
                                                         icon: "󰖔"
                                                         title: "Night Light"
                                                         subtitle: !root.nlAvailable ? "Unavailable" : (root.nlOn ? "On" : "Off")
@@ -1994,21 +1900,20 @@ ShellRoot {
                                                         unavailable: !root.nlAvailable
                                                         cAccent: root.cAccent
                                                         cAccentHi: root.cAccentHi
-                                                        cInk: "#15110b"
                                                         cText: root.cText
                                                         cSub: root.cSub
                                                         cMuted: root.cMuted
-                                                        cCard: "#221c12"
-                                                        cCardHover: "#2e2518"
-                                                        cBorder: "#443622"
+                                                        cCard: root.cBgCardSoft
+                                                        cCardHover: "#342b21"
+                                                        cBorder: "#3d3327"
                                                         fontFamily: root.fMono
+                                                        labelFont: root.fUi
                                                         onClicked: root.toggleNightLight()
                                                     }
                                                     Tile {
                                                         Layout.fillWidth: true
                                                         Layout.fillHeight: true
                                                         Layout.preferredWidth: 1
-                                                        slotIndex: 6
                                                         icon: "󰑋"
                                                         title: "Record"
                                                         subtitle: !root.recAvailable ? "Unavailable" : (root.recOn ? "Recording" : "Ready")
@@ -2016,14 +1921,14 @@ ShellRoot {
                                                         unavailable: !root.recAvailable
                                                         cAccent: root.cAccent
                                                         cAccentHi: root.cAccentHi
-                                                        cInk: "#15110b"
                                                         cText: root.cText
                                                         cSub: root.cSub
                                                         cMuted: root.cMuted
-                                                        cCard: "#221c12"
-                                                        cCardHover: "#2e2518"
-                                                        cBorder: "#443622"
+                                                        cCard: root.cBgCardSoft
+                                                        cCardHover: "#342b21"
+                                                        cBorder: "#3d3327"
                                                         fontFamily: root.fMono
+                                                        labelFont: root.fUi
                                                         onClicked: root.toggleRec()
                                                     }
                                                 }
@@ -2037,9 +1942,9 @@ ShellRoot {
                                                 x: (2 - root.tilePage) * slotHost.width
                                                 opacity: root.tilePage === 2 ? 1 : 0.25
                                                 scale: root.tilePage === 2 ? 1.0 : 0.965
-                                                Behavior on x { SpatialAnim { duration: 320 } }
-                                                Behavior on opacity { ColorAnimation { duration: 190 } }
-                                                Behavior on scale { SpatialAnim { duration: 320 } }
+                                                Behavior on x { SpatialAnim { duration: 260 } }
+                                                Behavior on opacity { ColorAnimation { duration: 180 } }
+                                                Behavior on scale { SpatialAnim { duration: 260 } }
 
                                                 GridLayout {
                                                     anchors.fill: parent
@@ -2051,7 +1956,6 @@ ShellRoot {
                                                         Layout.fillWidth: true
                                                         Layout.fillHeight: true
                                                         Layout.preferredWidth: 1
-                                                        slotIndex: 1
                                                         icon: "󰖂"
                                                         title: "VPN"
                                                         subtitle: root.vpnSubtitle
@@ -2059,21 +1963,20 @@ ShellRoot {
                                                         unavailable: !root.vpnAvailable
                                                         cAccent: root.cAccent
                                                         cAccentHi: root.cAccentHi
-                                                        cInk: "#15110b"
                                                         cText: root.cText
                                                         cSub: root.cSub
                                                         cMuted: root.cMuted
-                                                        cCard: "#221c12"
-                                                        cCardHover: "#2e2518"
-                                                        cBorder: "#443622"
+                                                        cCard: root.cBgCardSoft
+                                                        cCardHover: "#342b21"
+                                                        cBorder: "#3d3327"
                                                         fontFamily: root.fMono
+                                                        labelFont: root.fUi
                                                         onClicked: root.toggleVpn()
                                                     }
                                                     Tile {
                                                         Layout.fillWidth: true
                                                         Layout.fillHeight: true
                                                         Layout.preferredWidth: 1
-                                                        slotIndex: 2
                                                         icon: "󰀂"
                                                         title: "Mobile"
                                                         subtitle: root.hasModem ? "Ready" : "No SIM"
@@ -2081,20 +1984,19 @@ ShellRoot {
                                                         unavailable: true
                                                         cAccent: root.cAccent
                                                         cAccentHi: root.cAccentHi
-                                                        cInk: "#15110b"
                                                         cText: root.cText
                                                         cSub: root.cSub
                                                         cMuted: root.cMuted
-                                                        cCard: "#221c12"
-                                                        cCardHover: "#2e2518"
-                                                        cBorder: "#443622"
+                                                        cCard: root.cBgCardSoft
+                                                        cCardHover: "#342b21"
+                                                        cBorder: "#3d3327"
                                                         fontFamily: root.fMono
+                                                        labelFont: root.fUi
                                                     }
                                                     Tile {
                                                         Layout.fillWidth: true
                                                         Layout.fillHeight: true
                                                         Layout.preferredWidth: 1
-                                                        slotIndex: 3
                                                         icon: "󰑵"
                                                         title: "Rotate"
                                                         subtitle: root.hasIio ? "On" : "Unavailable"
@@ -2102,20 +2004,19 @@ ShellRoot {
                                                         unavailable: true
                                                         cAccent: root.cAccent
                                                         cAccentHi: root.cAccentHi
-                                                        cInk: "#15110b"
                                                         cText: root.cText
                                                         cSub: root.cSub
                                                         cMuted: root.cMuted
-                                                        cCard: "#221c12"
-                                                        cCardHover: "#2e2518"
-                                                        cBorder: "#443622"
+                                                        cCard: root.cBgCardSoft
+                                                        cCardHover: "#342b21"
+                                                        cBorder: "#3d3327"
                                                         fontFamily: root.fMono
+                                                        labelFont: root.fUi
                                                     }
                                                     Tile {
                                                         Layout.fillWidth: true
                                                         Layout.fillHeight: true
                                                         Layout.preferredWidth: 1
-                                                        slotIndex: 4
                                                         icon: "󰍷"
                                                         title: "NFC"
                                                         subtitle: root.hasNfc ? "Ready" : "Unavailable"
@@ -2123,20 +2024,19 @@ ShellRoot {
                                                         unavailable: true
                                                         cAccent: root.cAccent
                                                         cAccentHi: root.cAccentHi
-                                                        cInk: "#15110b"
                                                         cText: root.cText
                                                         cSub: root.cSub
                                                         cMuted: root.cMuted
-                                                        cCard: "#221c12"
-                                                        cCardHover: "#2e2518"
-                                                        cBorder: "#443622"
+                                                        cCard: root.cBgCardSoft
+                                                        cCardHover: "#342b21"
+                                                        cBorder: "#3d3327"
                                                         fontFamily: root.fMono
+                                                        labelFont: root.fUi
                                                     }
                                                     Tile {
                                                         Layout.fillWidth: true
                                                         Layout.fillHeight: true
                                                         Layout.preferredWidth: 1
-                                                        slotIndex: 5
                                                         icon: "󰉋"
                                                         title: "Flashlight"
                                                         subtitle: root.hasTorch ? "Ready" : "Unavailable"
@@ -2144,20 +2044,19 @@ ShellRoot {
                                                         unavailable: true
                                                         cAccent: root.cAccent
                                                         cAccentHi: root.cAccentHi
-                                                        cInk: "#15110b"
                                                         cText: root.cText
                                                         cSub: root.cSub
                                                         cMuted: root.cMuted
-                                                        cCard: "#221c12"
-                                                        cCardHover: "#2e2518"
-                                                        cBorder: "#443622"
+                                                        cCard: root.cBgCardSoft
+                                                        cCardHover: "#342b21"
+                                                        cBorder: "#3d3327"
                                                         fontFamily: root.fMono
+                                                        labelFont: root.fUi
                                                     }
                                                     Tile {
                                                         Layout.fillWidth: true
                                                         Layout.fillHeight: true
                                                         Layout.preferredWidth: 1
-                                                        slotIndex: 6
                                                         icon: "󰍎"
                                                         title: "Location"
                                                         subtitle: "Unavailable"
@@ -2165,14 +2064,14 @@ ShellRoot {
                                                         unavailable: true
                                                         cAccent: root.cAccent
                                                         cAccentHi: root.cAccentHi
-                                                        cInk: "#15110b"
                                                         cText: root.cText
                                                         cSub: root.cSub
                                                         cMuted: root.cMuted
-                                                        cCard: "#221c12"
-                                                        cCardHover: "#2e2518"
-                                                        cBorder: "#443622"
+                                                        cCard: root.cBgCardSoft
+                                                        cCardHover: "#342b21"
+                                                        cBorder: "#3d3327"
                                                         fontFamily: root.fMono
+                                                        labelFont: root.fUi
                                                     }
                                                 }
                                             }
@@ -2186,9 +2085,9 @@ ShellRoot {
                                             PillSlider {
                                                 id: volSlider
                                                 Layout.fillWidth: true
-                                                Layout.preferredHeight: 34
+                                                Layout.preferredHeight: 38
                                                 icon: root.volMuted ? "󰝟" : "󰕾"
-                                                label: "VOL"
+                                                label: "Volume"
                                                 from: 0
                                                 to: 200
                                                 step: 1
@@ -2198,14 +2097,15 @@ ShellRoot {
                                                 available: root.volAvailable
                                                 interactiveIcon: true
                                                 showExpand: true
-                                                showTicks: true
+                                                showTicks: false
                                                 cAccent: root.cAccent
                                                 cAccentHi: root.cAccentHi
                                                 cDanger: root.cRed
                                                 cText: root.cText
                                                 cSub: root.cSub
-                                                cTrack: "#261f15"
+                                                cTrack: root.cBgCardSoft
                                                 fontFamily: root.fMono
+                                                labelFont: root.fUi
                                                 onMoved: (v) => root.onVolumeMoved(v)
                                                 onCommitted: (v) => root.onVolumeCommitted(v)
                                                 onIconClicked: root.toggleMute()
@@ -2215,9 +2115,9 @@ ShellRoot {
                                             PillSlider {
                                                 id: briSlider
                                                 Layout.fillWidth: true
-                                                Layout.preferredHeight: 34
+                                                Layout.preferredHeight: 38
                                                 icon: "󰃠"
-                                                label: "BRI"
+                                                label: "Brightness"
                                                 from: 5
                                                 to: 100
                                                 step: 1
@@ -2227,14 +2127,15 @@ ShellRoot {
                                                 available: root.briAvailable
                                                 interactiveIcon: false
                                                 showExpand: false
-                                                showTicks: true
+                                                showTicks: false
                                                 cAccent: root.cAccent
                                                 cAccentHi: root.cAccentHi
                                                 cDanger: root.cRed
                                                 cText: root.cText
                                                 cSub: root.cSub
-                                                cTrack: "#261f15"
+                                                cTrack: root.cBgCardSoft
                                                 fontFamily: root.fMono
+                                                labelFont: root.fUi
                                                 onMoved: (v) => {
                                                     if (root.briAvailable)
                                                         root.briPct = Math.round(v)
@@ -2255,7 +2156,7 @@ ShellRoot {
                                     transform: Translate {
                                         y: root.opened && !root.mixerOpen ? 0 : 12
                                         Behavior on y {
-                                            StaggerEffectsAnim { durMs: 320; delayMs: root.opened ? 100 : 0 }
+                                            StaggerEffectsAnim { durMs: 200; delayMs: root.opened ? 90 : 0 }
                                         }
                                     }
                                     Behavior on opacity {
@@ -2277,10 +2178,9 @@ ShellRoot {
 
                                             ClippingWrapperRectangle {
                                                 anchors.fill: parent
-                                                radius: 7
-                                                color: "#261f15"
-                                                border.width: 1
-                                                border.color: root.hasMedia ? "#66c8955a" : "#443622"
+                                                radius: 12
+                                                color: root.cBgCardSoft
+                                                border.width: 0
                                                 Item {
                                                     implicitWidth: 40
                                                     implicitHeight: 40
@@ -2296,9 +2196,9 @@ ShellRoot {
                                                     Text {
                                                         anchors.centerIn: parent
                                                         text: root.hasMedia ? "♪" : "󰝚"
-                                                        color: root.hasMedia ? root.cAccentHi : root.cMuted
+                                                        color: root.hasMedia ? root.cAccent : root.cMuted
                                                         font.family: root.fMono
-                                                        font.pixelSize: 15
+                                                        font.pixelSize: 17
                                                         visible: mediaArtImg.status !== Image.Ready
                                                     }
                                                 }
@@ -2311,12 +2211,11 @@ ShellRoot {
                                             spacing: 1
 
                                             Text {
-                                                text: "NOW PLAYING"
+                                                text: "Now playing"
                                                 color: root.cAccent
-                                                font.family: root.fMono
-                                                font.pixelSize: 8
+                                                font.family: root.fUi
+                                                font.pixelSize: 10
                                                 font.bold: true
-                                                font.letterSpacing: 1.2
                                             }
                                             Text {
                                                 Layout.fillWidth: true
@@ -2324,8 +2223,8 @@ ShellRoot {
                                                 elide: Text.ElideRight
                                                 maximumLineCount: 1
                                                 color: root.cText
-                                                font.family: root.fMono
-                                                font.pixelSize: 11
+                                                font.family: root.fUi
+                                                font.pixelSize: 13
                                                 font.bold: true
                                             }
                                             Text {
@@ -2334,8 +2233,8 @@ ShellRoot {
                                                 elide: Text.ElideRight
                                                 maximumLineCount: 1
                                                 color: root.cSub
-                                                font.family: root.fMono
-                                                font.pixelSize: 9
+                                                font.family: root.fUi
+                                                font.pixelSize: 11
                                             }
                                         }
 
@@ -2351,9 +2250,9 @@ ShellRoot {
                                                 onClicked: root.mediaAction("previous")
                                             }
                                             RoundIconButton {
-                                                size: 30
+                                                size: 32
                                                 glyph: root.mediaStatus === "Playing" ? "󰏤" : "󰐊"
-                                                glyphColor: root.cAccentHi
+                                                glyphColor: root.cAccent
                                                 onClicked: root.mediaAction("play-pause")
                                             }
                                             RoundIconButton {
@@ -2375,7 +2274,7 @@ ShellRoot {
                                     transform: Translate {
                                         y: root.opened && !root.mixerOpen ? 0 : 12
                                         Behavior on y {
-                                            StaggerEffectsAnim { durMs: 320; delayMs: root.opened ? 140 : 0 }
+                                            StaggerEffectsAnim { durMs: 200; delayMs: root.opened ? 130 : 0 }
                                         }
                                     }
                                     Behavior on opacity {
@@ -2398,37 +2297,26 @@ ShellRoot {
                                             spacing: 5
 
                                             Text {
-                                                text: "NOTIFICATIONS"
+                                                text: "Notifications"
                                                 color: root.cAccent
-                                                font.family: root.fMono
-                                                font.pixelSize: 9
+                                                font.family: root.fUi
+                                                font.pixelSize: 12
                                                 font.bold: true
-                                                font.letterSpacing: 1.4
                                                 Layout.alignment: Qt.AlignVCenter
                                             }
                                             Rectangle {
-                                                Layout.preferredWidth: 4
-                                                Layout.preferredHeight: 4
-                                                rotation: 45
-                                                color: root.cBronze
-                                                opacity: 0.85
-                                                Layout.alignment: Qt.AlignVCenter
-                                            }
-                                            Rectangle {
-                                                Layout.preferredWidth: notifBadgeText.implicitWidth + 9
-                                                Layout.preferredHeight: 15
-                                                radius: 4
-                                                color: "#1b160e"
-                                                border.width: 1
-                                                border.color: "#59543f28"
+                                                Layout.preferredWidth: notifBadgeText.implicitWidth + 12
+                                                Layout.preferredHeight: 16
+                                                radius: 8
+                                                color: root.cBgCardSoft
                                                 Layout.alignment: Qt.AlignVCenter
                                                 Text {
                                                     id: notifBadgeText
                                                     anchors.centerIn: parent
                                                     text: String(notifModel.count)
                                                     color: root.cText
-                                                    font.family: root.fMono
-                                                    font.pixelSize: 8
+                                                    font.family: root.fUi
+                                                    font.pixelSize: 9
                                                     font.bold: true
                                                 }
                                             }
@@ -2444,9 +2332,9 @@ ShellRoot {
                                         Rectangle {
                                             Layout.fillWidth: true
                                             Layout.preferredHeight: 1
-                                            Layout.topMargin: 5
-                                            Layout.bottomMargin: 1
-                                            color: "#2e4a3a25"
+                                            Layout.topMargin: 4
+                                            Layout.bottomMargin: 2
+                                            color: "#1f2b231b"
                                         }
 
                                         ListView {
@@ -2458,6 +2346,23 @@ ShellRoot {
                                             spacing: 0
                                             model: notifModel
                                             boundsBehavior: Flickable.StopAtBounds
+
+                                            add: Transition {
+                                                NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 200; easing.type: Easing.OutCubic }
+                                                NumberAnimation { property: "scale"; from: 0.97; to: 1; duration: 200; easing.type: Easing.OutCubic }
+                                            }
+                                            addDisplaced: Transition {
+                                                NumberAnimation { property: "y"; duration: 200; easing.type: Easing.OutCubic }
+                                            }
+                                            remove: Transition {
+                                                NumberAnimation { property: "opacity"; to: 0; duration: 160; easing.type: Easing.OutCubic }
+                                            }
+                                            removeDisplaced: Transition {
+                                                NumberAnimation { property: "y"; duration: 200; easing.type: Easing.OutCubic }
+                                            }
+                                            displaced: Transition {
+                                                NumberAnimation { property: "y"; duration: 200; easing.type: Easing.OutCubic }
+                                            }
 
                                             delegate: NotifCard {
                                                 id: notifDelegate
@@ -2500,6 +2405,7 @@ ShellRoot {
                                                 cSub: root.cSub
                                                 cDanger: root.cRed
                                                 fontFamily: root.fMono
+                                                labelFont: root.fUi
                                                 onDismissed: root.dismissNotif(notifDelegate.notifId)
                                                 onReplied: (text) => root.replyNotif(notifDelegate.notifId, text)
                                                 onActionClicked: (key) => root.notifAction(notifDelegate.notifId, key)
@@ -2518,18 +2424,16 @@ ShellRoot {
                                                 Rectangle {
                                                     Layout.preferredWidth: 6
                                                     Layout.preferredHeight: 6
-                                                    rotation: 45
-                                                    color: "transparent"
-                                                    border.width: 1
-                                                    border.color: "#66806a44"
+                                                    radius: 3
+                                                    color: "#5a4b38"
                                                     Layout.alignment: Qt.AlignVCenter
                                                 }
                                                 Text {
                                                     Layout.fillWidth: true
                                                     text: "All quiet — no notifications"
                                                     color: root.cMuted
-                                                    font.family: root.fMono
-                                                    font.pixelSize: 8
+                                                    font.family: root.fUi
+                                                    font.pixelSize: 10
                                                     Layout.alignment: Qt.AlignVCenter
                                                 }
                                             }
@@ -2551,9 +2455,9 @@ ShellRoot {
                             x: root.mixerOpen ? 0 : pageHost.width * 0.04
                             scale: root.mixerOpen ? 1.0 : 0.985
                             transformOrigin: Item.Center
-                            Behavior on opacity { NumberAnimation { duration: 190; easing.type: Easing.OutCubic } }
-                            Behavior on x { SpatialAnim { duration: 320 } }
-                            Behavior on scale { SpatialAnim { duration: 320 } }
+                            Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                            Behavior on x { SpatialAnim { duration: 260 } }
+                            Behavior on scale { SpatialAnim { duration: 260 } }
 
                             ColumnLayout {
                                 id: mixerCol
@@ -2577,12 +2481,11 @@ ShellRoot {
                                         Layout.alignment: Qt.AlignVCenter
                                         spacing: 0
                                         Text {
-                                            text: "AUDIO MIXER"
-                                            color: root.cAccentHi
-                                            font.family: root.fTitle
-                                            font.pixelSize: 14
+                                            text: "Audio Mixer"
+                                            color: root.cTextBright
+                                            font.family: root.fUi
+                                            font.pixelSize: 16
                                             font.bold: true
-                                            font.letterSpacing: 0.8
                                         }
                                         Text {
                                             Layout.fillWidth: true
@@ -2590,8 +2493,8 @@ ShellRoot {
                                             elide: Text.ElideRight
                                             maximumLineCount: 1
                                             color: root.cSub
-                                            font.family: root.fMono
-                                            font.pixelSize: 8
+                                            font.family: root.fUi
+                                            font.pixelSize: 10
                                         }
                                     }
                                     RoundIconButton {
@@ -2638,19 +2541,11 @@ ShellRoot {
                                             spacing: 5
 
                                             Text {
-                                                text: "SYSTEM AUDIO"
+                                                text: "System Audio"
                                                 color: root.cAccent
-                                                font.family: root.fMono
-                                                font.pixelSize: 8
+                                                font.family: root.fUi
+                                                font.pixelSize: 12
                                                 font.bold: true
-                                                font.letterSpacing: 1.4
-                                            }
-                                            Rectangle {
-                                                Layout.preferredWidth: 4
-                                                Layout.preferredHeight: 4
-                                                rotation: 45
-                                                color: root.cBronze
-                                                opacity: 0.85
                                             }
                                             Item { Layout.fillWidth: true }
                                         }
@@ -2658,7 +2553,7 @@ ShellRoot {
                                         Rectangle {
                                             Layout.fillWidth: true
                                             Layout.preferredHeight: 1
-                                            color: "#2e4a3a25"
+                                            color: "#1f2b231b"
                                         }
 
                                         MixerRow {
@@ -2676,6 +2571,7 @@ ShellRoot {
                                             cText: root.cText
                                             cSub: root.cSub
                                             fontFamily: root.fMono
+                                            labelFont: root.fUi
                                             onMoved: (v) => root.setMixerOut(v)
                                             onCommitted: (v) => root.commitMixerOut(v)
                                             onMuteToggled: root.toggleMixerOutMute()
@@ -2684,7 +2580,7 @@ ShellRoot {
                                         Rectangle {
                                             Layout.fillWidth: true
                                             Layout.preferredHeight: 1
-                                            color: "#244a3a25"
+                                            color: "#1f2b231b"
                                         }
 
                                         MixerRow {
@@ -2702,6 +2598,7 @@ ShellRoot {
                                             cText: root.cText
                                             cSub: root.cSub
                                             fontFamily: root.fMono
+                                            labelFont: root.fUi
                                             onMoved: (v) => root.setMixerMic(v)
                                             onCommitted: (v) => root.commitMixerMic(v)
                                             onMuteToggled: root.toggleMixerMicMute()
@@ -2729,25 +2626,17 @@ ShellRoot {
                                             spacing: 5
 
                                             Text {
-                                                text: "APPLICATION STREAMS"
+                                                text: "Application Streams"
                                                 color: root.cAccent
-                                                font.family: root.fMono
-                                                font.pixelSize: 8
+                                                font.family: root.fUi
+                                                font.pixelSize: 12
                                                 font.bold: true
-                                                font.letterSpacing: 1.4
-                                            }
-                                            Rectangle {
-                                                Layout.preferredWidth: 4
-                                                Layout.preferredHeight: 4
-                                                rotation: 45
-                                                color: root.cBronze
-                                                opacity: 0.85
                                             }
                                             Text {
                                                 text: String(mixerApps.count)
                                                 color: root.cMuted
-                                                font.family: root.fMono
-                                                font.pixelSize: 8
+                                                font.family: root.fUi
+                                                font.pixelSize: 10
                                                 font.bold: true
                                             }
                                             Item { Layout.fillWidth: true }
@@ -2756,7 +2645,7 @@ ShellRoot {
                                         Rectangle {
                                             Layout.fillWidth: true
                                             Layout.preferredHeight: 1
-                                            color: "#2e4a3a25"
+                                            color: "#1f2b231b"
                                         }
 
                                         ListView {
@@ -2780,8 +2669,8 @@ ShellRoot {
 
                                                 width: mixerList.width
                                                 height: appRow.implicitHeight + 8
-                                                radius: 5
-                                                color: appHover.hovered ? "#12e9c170" : "transparent"
+                                                radius: 12
+                                                color: appHover.hovered ? root.cBgCardSoft : "transparent"
                                                 Behavior on color { ColorAnimation { duration: 140 } }
 
                                                 HoverHandler { id: appHover }
@@ -2811,6 +2700,7 @@ ShellRoot {
                                                         cText: root.cText
                                                         cSub: root.cSub
                                                         fontFamily: root.fMono
+                                                        labelFont: root.fUi
                                                         onMoved: (v) => mixerApps.setProperty(appCard.index, "pct", Math.round(v))
                                                         onCommitted: (v) => {
                                                             const iv = Math.max(0, Math.min(200, Math.round(v)))
@@ -2836,7 +2726,7 @@ ShellRoot {
                                                     anchors.leftMargin: 2
                                                     anchors.rightMargin: 2
                                                     height: 1
-                                                    color: "#244a3a25"
+                                                    color: "#1f2b231b"
                                                 }
                                             }
                                         }
@@ -2861,8 +2751,8 @@ ShellRoot {
                                                     Layout.fillWidth: true
                                                     text: root.mixerLoading ? "Loading audio streams..." : "No active application streams"
                                                     color: root.cSub
-                                                    font.family: root.fMono
-                                                    font.pixelSize: 9
+                                                    font.family: root.fUi
+                                                    font.pixelSize: 11
                                                     elide: Text.ElideRight
                                                     maximumLineCount: 1
                                                     Layout.alignment: Qt.AlignVCenter
@@ -2881,7 +2771,7 @@ ShellRoot {
                     id: modalLayer
                     anchors.fill: parent
                     radius: panel.radius
-                    color: "#d40d0a06"
+                    color: "#d40a0806"
                     opacity: root.modalOpen ? 1 : 0
                     visible: opacity > 0.001
                     Behavior on opacity { EffectsAnim { duration: 180 } }
@@ -2896,55 +2786,14 @@ ShellRoot {
                         width: Math.min(300, modalLayer.width - 40)
                         height: modalCol.implicitHeight + 30
                         anchors.centerIn: parent
-                        radius: 14
-                        color: "#fb211a11"
+                        radius: 18
+                        color: root.cBgCard
                         border.width: 1
-                        border.color: root.modalKind === "shutdown" ? "#99ef7480" : "#b3e9c170"
+                        border.color: root.modalKind === "shutdown" ? "#99ef7480" : "#3d3327"
                         scale: root.modalOpen ? 1.0 : 0.9
                         opacity: root.modalOpen ? 1.0 : 0.0
                         Behavior on scale { SpatialAnim { duration: 280 } }
                         Behavior on opacity { EffectsAnim { duration: 160 } }
-
-                        Rectangle {
-                            anchors.left: parent.left
-                            anchors.top: parent.top
-                            anchors.leftMargin: 8
-                            anchors.topMargin: 8
-                            width: 10
-                            height: 1
-                            color: "#b3f0d9a4"
-                            opacity: 0.7
-                        }
-                        Rectangle {
-                            anchors.left: parent.left
-                            anchors.top: parent.top
-                            anchors.leftMargin: 8
-                            anchors.topMargin: 8
-                            width: 1
-                            height: 10
-                            color: "#b3f0d9a4"
-                            opacity: 0.7
-                        }
-                        Rectangle {
-                            anchors.right: parent.right
-                            anchors.bottom: parent.bottom
-                            anchors.rightMargin: 8
-                            anchors.bottomMargin: 8
-                            width: 10
-                            height: 1
-                            color: "#b3f0d9a4"
-                            opacity: 0.7
-                        }
-                        Rectangle {
-                            anchors.right: parent.right
-                            anchors.bottom: parent.bottom
-                            anchors.rightMargin: 8
-                            anchors.bottomMargin: 8
-                            width: 1
-                            height: 10
-                            color: "#b3f0d9a4"
-                            opacity: 0.7
-                        }
 
                         ColumnLayout {
                             id: modalCol
@@ -2962,7 +2811,7 @@ ShellRoot {
 
                                 Text {
                                     text: root.modalIcon
-                                    color: root.modalKind === "shutdown" ? root.cRed : root.cAccentHi
+                                    color: root.modalKind === "shutdown" ? root.cRed : root.cAccent
                                     font.family: root.fMono
                                     font.pixelSize: 20
                                 }
@@ -2970,18 +2819,17 @@ ShellRoot {
                                     Layout.fillWidth: true
                                     text: root.modalTitle
                                     wrapMode: Text.WordWrap
-                                    color: root.modalKind === "shutdown" ? root.cRed : root.cAccentHi
-                                    font.family: root.fTitle
-                                    font.pixelSize: 14
+                                    color: root.modalKind === "shutdown" ? root.cRed : root.cTextBright
+                                    font.family: root.fUi
+                                    font.pixelSize: 15
                                     font.bold: true
-                                    font.letterSpacing: 0.5
                                 }
                             }
 
                             Rectangle {
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: 1
-                                color: "#2e4a3a25"
+                                color: "#1f2b231b"
                             }
 
                             Text {
@@ -2989,8 +2837,8 @@ ShellRoot {
                                 text: root.modalMsg
                                 wrapMode: Text.WordWrap
                                 color: root.cSub
-                                font.family: root.fMono
-                                font.pixelSize: 10
+                                font.family: root.fUi
+                                font.pixelSize: 11
                                 lineHeight: 1.2
                             }
 

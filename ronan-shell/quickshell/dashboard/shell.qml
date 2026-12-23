@@ -1,6 +1,6 @@
 // Ronan Shell Dashboard (Quickshell / QtQuick)
 // Architecture, layout, 4-tab Flickable structure & expressive animations follow Caelestia Shell,
-// styled with the Rayin RPG · Golden Glass theme.
+// styled with a modern, wallpaper-adaptive Material-like theme.
 //
 // Toggle via:
 //   ~/.config/ronan-shell/scripts/quickshell-dashboard-toggle.sh
@@ -19,32 +19,84 @@ import Quickshell.Widgets
 ShellRoot {
     id: root
 
-    // ---- Rayin RPG · Golden Glass palette ----
-    readonly property color cBgDeep: "#16120e"
-    readonly property color cBgCard: "#241d16"
-    readonly property color cBgCardSoft: "#2b231b"
-    readonly property color cText: "#f3efe2"
-    readonly property color cTextBright: "#faf8f2"
-    readonly property color cSub: "#c9bda4"
-    readonly property color cMuted: "#96876f"
-    readonly property color cAccent: "#f5bf56"
-    readonly property color cBronze: "#b68064"
-    readonly property color cGreen: "#8db580"
-    readonly property color cRed: "#d46a5f"
-    readonly property color cBlue: "#7a89c2"
-    readonly property string fTitle: "Cinzel"
+    // ---- Wallpaper-adaptive palette (Material-like, from wallswitch) ----
+    readonly property string palettePath: Quickshell.env("HOME") + "/.cache/ronan-shell/wallswitch-palette.json"
+
+    FileView {
+        id: paletteFile
+        path: root.palettePath
+        watchChanges: true
+        blockLoading: true
+        printErrors: false
+        onFileChanged: reload()
+    }
+
+    readonly property var pal: {
+        const raw = paletteFile.text()
+        if (!raw || raw.length === 0)
+            return ({})
+        try {
+            const obj = JSON.parse(raw)
+            return (obj && typeof obj === "object") ? obj : ({})
+        } catch (e) {
+            return ({})
+        }
+    }
+
+    function palColor(key, fallback) {
+        const v = root.pal ? root.pal[key] : undefined
+        return (typeof v === "string" && v.length > 0) ? v : fallback
+    }
+
+    // Linear mix: t = 0 -> a, t = 1 -> b
+    function mixColor(a, b, t) {
+        return Qt.rgba(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, a.a + (b.a - a.a) * t)
+    }
+
+    function withAlpha(c, alpha) {
+        return Qt.rgba(c.r, c.g, c.b, alpha)
+    }
+
+    readonly property color cBgDeep: palColor("surface", "#141210")
+    readonly property color cBgCard: palColor("surface_container", "#1d1a16")
+    readonly property color cBgCardSoft: palColor("surface_container_high", "#2a251e")
+    readonly property color cText: palColor("on_surface", "#f5f1e6")
+    readonly property color cTextBright: cText
+    readonly property color cSub: palColor("on_surface_variant", "#c4bba8")
+    readonly property color cMuted: mixColor(cSub, cBgDeep, 0.42)
+    readonly property color cAccent: palColor("primary", "#f5bf56")
+    readonly property color cOnAccent: palColor("on_primary", "#141210")
+    readonly property color cBronze: palColor("secondary", "#c9944a")
+    readonly property color cTertiary: palColor("tertiary", "#ffe084")
+    readonly property color cOutline: palColor("outline", "#524738")
+    // Semantic status colors (not part of the wallpaper palette)
+    readonly property color cGreen: mixColor(cTertiary, "#8db580", 0.55)
+    readonly property color cRed: "#e07a6f"
+    readonly property color cBlue: cOutline
+
+    // Derived surface / state tones (all reactive to the palette above)
+    readonly property color cBorder: withAlpha(cOutline, 0.42)
+    readonly property color cBorderStrong: withAlpha(cAccent, 0.55)
+    readonly property color cTrack: mixColor(cBgCardSoft, cOutline, 0.18)
+    readonly property color cHover: withAlpha(cText, 0.07)
+    readonly property color cAccentSoft: withAlpha(cAccent, 0.16)
+    readonly property color cAccentSoftStrong: withAlpha(cAccent, 0.32)
+    readonly property color cSecondarySoft: withAlpha(cBronze, 0.20)
+    readonly property color cScrim: withAlpha(cBgDeep, 0.72)
+
+    readonly property string fSans: "Adwaita Sans"
     readonly property string fMono: "JetBrainsMono Nerd Font Mono"
     readonly property string avatarCirclePath: Quickshell.env("HOME") + "/.cache/ronan-shell/avatar-circle.png"
     readonly property string ctlPath: Quickshell.env("HOME") + "/.config/ronan-shell/scripts/ronan-ctl"
     readonly property string userName: "Ronan Calloway"
     readonly property var localeId: Qt.locale("id_ID")
 
-    // ---- Caelestia expressive animation tokens ----
-    readonly property int durSpatial: 500
-    readonly property int durFastSpatial: 350
-    readonly property int durEffects: 200
-    readonly property var curveSpatial: [0.38, 1.21, 0.22, 1, 1, 1]
-    readonly property var curveEffects: [0.34, 0.8, 0.34, 1, 1, 1]
+    // ---- Motion tokens ----
+    readonly property int durSpatial: 280
+    readonly property int durFastSpatial: 200
+    readonly property int durEffects: 160
+    readonly property var curveSpatial: [0.33, 1, 0.68, 1, 1, 1]
+    readonly property var curveEffects: [0.25, 0.46, 0.45, 0.94, 1, 1]
 
     property bool opened: false
     property int currentTab: 0
@@ -465,7 +517,7 @@ ShellRoot {
         }
     }
 
-    // ---- Reusable expressive Caelestia animations ----
+    // ---- Reusable motion primitives ----
     component SpatialAnim: NumberAnimation {
         duration: root.durSpatial
         easing.type: Easing.BezierSpline
@@ -477,35 +529,57 @@ ShellRoot {
         easing.bezierCurve: root.curveEffects
     }
 
-    // ---- Reusable RPG bento card ----
-    component RpgCard: Rectangle {
+    // ---- Animated value readout ----
+    component NumAnim: NumberAnimation {
+        duration: 420
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: root.curveSpatial
+    }
+
+    // ---- Flat layered card ----
+    component DashCard: Rectangle {
         id: card
         property string title: ""
         property string glyph: ""
-        property int padding: 14
+        property int padding: 16
         property bool clickable: false
+        property int entryDelay: 0
+        property real appear: 0
         signal clicked()
         default property alias content: body.data
-        radius: 20
-        color: cardHover.containsMouse && clickable ? "#f02c231a" : "#e8241d16"
+        radius: 22
+        color: cardHover.containsMouse && clickable ? root.mixColor(root.cBgCard, root.cBgCardSoft, 0.85) : root.cBgCard
         border.width: 1
-        border.color: cardHover.containsMouse && clickable ? "#99f5bf56" : "#5cb68064"
-        Behavior on color { ColorAnimation { duration: 150 } }
-        Behavior on border.color { ColorAnimation { duration: 150 } }
+        border.color: cardHover.containsMouse && clickable ? root.cBorderStrong : root.cBorder
+        Behavior on color { ColorAnimation { duration: 160 } }
+        Behavior on border.color { ColorAnimation { duration: 160 } }
 
-        Rectangle {
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: parent.top
-            anchors.leftMargin: 18
-            anchors.rightMargin: 18
-            anchors.topMargin: 1
-            height: 1
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0.0; color: "#00f5bf56" }
-                GradientStop { position: 0.5; color: "#77f5bf56" }
-                GradientStop { position: 1.0; color: "#00f5bf56" }
+        opacity: appear
+        transform: Translate { y: (1 - card.appear) * 12 }
+
+        SequentialAnimation {
+            id: entryAnim
+            PauseAnimation { duration: card.entryDelay }
+            NumberAnimation {
+                target: card
+                property: "appear"
+                from: 0
+                to: 1
+                duration: root.durSpatial
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: root.curveSpatial
+            }
+        }
+
+        Component.onCompleted: entryAnim.start()
+
+        Connections {
+            target: root
+            function onOpenedChanged() {
+                if (root.opened) {
+                    card.appear = 0
+                    entryAnim.restart()
+                }
             }
         }
 
@@ -528,17 +602,17 @@ ShellRoot {
                 spacing: 6
                 Text {
                     text: card.glyph
-                    color: root.cAccent
+                    color: root.cSub
                     font.family: root.fMono
                     font.pixelSize: 12
                 }
                 Text {
-                    text: card.title.toUpperCase()
-                    color: root.cAccent
-                    font.family: root.fTitle
-                    font.pixelSize: 11
-                    font.bold: true
-                    font.letterSpacing: 1.4
+                    text: card.title
+                    color: root.cSub
+                    font.family: root.fSans
+                    font.pixelSize: 12
+                    font.weight: Font.DemiBold
+                    font.letterSpacing: 0.3
                 }
                 Item { Layout.fillWidth: true }
             }
@@ -551,17 +625,17 @@ ShellRoot {
         }
     }
 
-    // ---- Circular RPG progress arc (supports full ring or Caelestia media sweep) ----
+    // ---- Circular progress arc (full ring or media sweep) ----
     component ArcProgress: Item {
         id: arc
         property real ratio: 0
         property real shown: Math.max(0, Math.min(1, ratio))
         property color arcColor: root.cAccent
-        property color trackColor: "#3a2f25"
+        property color trackColor: root.cTrack
         property int strokeWidth: 5
         property real startAngle: -90
         property real sweepAngle: 359.9
-        Behavior on shown { SpatialAnim { duration: 450 } }
+        Behavior on shown { NumberAnimation { duration: 450; easing.type: Easing.BezierSpline; easing.bezierCurve: root.curveSpatial } }
 
         Shape {
             anchors.fill: parent
@@ -598,8 +672,8 @@ ShellRoot {
         }
     }
 
-    // ---- Round RPG button ----
-    component RpgRoundButton: Rectangle {
+    // ---- Round icon button ----
+    component RoundButton: Rectangle {
         id: btn
         property string glyph: ""
         property int size: 36
@@ -607,21 +681,21 @@ ShellRoot {
         width: size
         height: size
         radius: size / 2
-        color: hover.pressed ? "#55f5bf56" : (hover.containsMouse ? "#38f5bf56" : "#8a16120e")
+        color: hover.pressed ? root.cAccentSoftStrong : (hover.containsMouse ? root.cAccentSoft : root.cBgCardSoft)
         border.width: 1
-        border.color: hover.containsMouse ? "#ccf5bf56" : "#66b68064"
-        scale: hover.pressed ? 0.92 : 1.0
+        border.color: hover.containsMouse ? root.cBorderStrong : root.cBorder
+        scale: hover.pressed ? 0.94 : 1.0
         Behavior on color { ColorAnimation { duration: 120 } }
         Behavior on border.color { ColorAnimation { duration: 120 } }
-        Behavior on scale { SpatialAnim { duration: 220 } }
+        Behavior on scale { SpatialAnim { duration: 200 } }
 
         Text {
             anchors.centerIn: parent
             text: btn.glyph
-            color: root.cAccent
+            color: hover.containsMouse ? root.cAccent : root.cText
             font.family: root.fMono
             font.pixelSize: Math.round(btn.size * 0.36)
-            font.bold: true
+            Behavior on color { ColorAnimation { duration: 120 } }
         }
         MouseArea {
             id: hover
@@ -655,7 +729,7 @@ ShellRoot {
         anchors.right: true
         color: "transparent"
         exclusiveZone: 0
-        WlrLayershell.namespace: "ronan-rpg-dashboard"
+        WlrLayershell.namespace: "ronan-dashboard"
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.exclusionMode: ExclusionMode.Ignore
         WlrLayershell.keyboardFocus: root.opened ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
@@ -676,8 +750,8 @@ ShellRoot {
             // Dim scrim; click outside closes the drawer
             Rectangle {
                 anchors.fill: parent
-                color: "#000000"
-                opacity: root.opened ? 0.36 : 0
+                color: root.cScrim
+                opacity: root.opened ? 1 : 0
                 Behavior on opacity { EffectsAnim {} }
 
                 MouseArea {
@@ -686,7 +760,7 @@ ShellRoot {
                 }
             }
 
-            // ---- Caelestia Wrapper: top-anchored slide-down drawer ----
+            // ---- Top-anchored slide-down drawer ----
             Item {
                 id: drawerWrapper
 
@@ -695,48 +769,35 @@ ShellRoot {
 
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.top: parent.top
-                anchors.topMargin: 8 + (-height - 24) * offsetScale
-                width: contentBox.width + 24
-                height: contentBox.height + 22
+                anchors.topMargin: 10 + (-height - 24) * offsetScale
+                width: contentBox.width + 32
+                height: contentBox.height + 24
                 opacity: Math.max(0, 1 - offsetScale)
 
-                // Golden Glass drawer shell
+                // Flat layered drawer surface
                 Rectangle {
                     id: drawerBg
                     anchors.fill: parent
-                    radius: 26
-                    gradient: Gradient {
-                        GradientStop { position: 0.0; color: "#f5262019" }
-                        GradientStop { position: 0.55; color: "#f51a1510" }
-                        GradientStop { position: 1.0; color: "#f5130f0c" }
-                    }
-                    border.width: 1.5
-                    border.color: "#88f5bf56"
+                    radius: 24
+                    color: root.cBgDeep
+                    border.width: 1
+                    border.color: root.cBorder
+                    antialiasing: true
 
                     // Prevent clicks inside drawer from closing
                     MouseArea { anchors.fill: parent }
 
-                    // Inner bronze filigree border
-                    Rectangle {
-                        anchors.fill: parent
-                        anchors.margins: 5
-                        radius: 21
-                        color: "transparent"
-                        border.width: 1
-                        border.color: "#2eb68064"
-                    }
-
-                    // ---- Caelestia Content: Tabs + Flickable Horizontal Pages ----
+                    // ---- Content: Tabs + Flickable Horizontal Pages ----
                     ColumnLayout {
                         id: contentBox
                         anchors.centerIn: parent
-                        spacing: 10
+                        spacing: 12
 
-                        // ---- Caelestia Tabs.qml ----
+                        // ---- Tabs ----
                         Item {
                             id: tabsHeader
                             Layout.preferredWidth: viewWrapper.width
-                            Layout.preferredHeight: tabRow.implicitHeight + 10
+                            Layout.preferredHeight: tabRow.implicitHeight + 6
 
                             property int tabCount: 4
                             readonly property var tabDefs: [
@@ -762,39 +823,41 @@ ShellRoot {
 
                                         Layout.fillWidth: true
                                         Layout.preferredWidth: 1
-                                        implicitHeight: 36
+                                        implicitHeight: 34
 
                                         Rectangle {
                                             anchors.fill: parent
-                                            anchors.leftMargin: 6
-                                            anchors.rightMargin: 6
+                                            anchors.leftMargin: 4
+                                            anchors.rightMargin: 4
                                             radius: 12
                                             color: tabMouse.containsMouse
-                                                ? (active ? "#26f5bf56" : "#18f3efe2")
-                                                : (active ? "#16f5bf56" : "transparent")
-                                            Behavior on color { ColorAnimation { duration: 140 } }
+                                                ? (active ? root.cAccentSoft : root.cHover)
+                                                : (active ? root.cAccentSoft : "transparent")
+                                            border.width: active ? 1 : 0
+                                            border.color: active ? root.withAlpha(root.cAccent, 0.28) : "transparent"
+                                            Behavior on color { ColorAnimation { duration: 160 } }
+                                            Behavior on border.color { ColorAnimation { duration: 160 } }
                                         }
 
-                                        Column {
+                                        Row {
                                             anchors.centerIn: parent
-                                            spacing: 1
+                                            spacing: 6
                                             Text {
-                                                anchors.horizontalCenter: parent.horizontalCenter
+                                                anchors.verticalCenter: parent.verticalCenter
                                                 text: modelData.icon
                                                 color: active ? root.cAccent : root.cMuted
                                                 font.family: root.fMono
-                                                font.pixelSize: 15
-                                                Behavior on color { ColorAnimation { duration: 140 } }
+                                                font.pixelSize: 13
+                                                Behavior on color { ColorAnimation { duration: 160 } }
                                             }
                                             Text {
-                                                anchors.horizontalCenter: parent.horizontalCenter
+                                                anchors.verticalCenter: parent.verticalCenter
                                                 text: modelData.label
-                                                color: active ? root.cAccent : root.cSub
-                                                font.family: root.fTitle
-                                                font.pixelSize: 11
-                                                font.bold: active
-                                                font.letterSpacing: 0.9
-                                                Behavior on color { ColorAnimation { duration: 140 } }
+                                                color: active ? root.cText : root.cSub
+                                                font.family: root.fSans
+                                                font.pixelSize: 12
+                                                font.weight: active ? Font.DemiBold : Font.Normal
+                                                Behavior on color { ColorAnimation { duration: 160 } }
                                             }
                                         }
 
@@ -815,36 +878,36 @@ ShellRoot {
                                 }
                             }
 
-                            // Sliding gold indicator bar (Caelestia Tabs.qml)
+                            // Sliding indicator bar
                             Item {
                                 id: tabIndicatorWrap
                                 anchors.top: tabRow.bottom
-                                anchors.topMargin: 5
-                                width: Math.max(48, (tabsHeader.width / 4) * 0.48)
-                                height: 3
+                                anchors.topMargin: 2
+                                width: Math.max(40, (tabsHeader.width / 4) * 0.34)
+                                height: 2
                                 x: (tabsHeader.width / 4) * root.currentTab + ((tabsHeader.width / 4) - width) / 2
                                 Behavior on x { SpatialAnim {} }
                                 Behavior on width { SpatialAnim {} }
 
                                 Rectangle {
                                     anchors.fill: parent
-                                    radius: 2
+                                    radius: 1
                                     color: root.cAccent
                                 }
                             }
 
-                            // Separator line
+                            // Hairline separator
                             Rectangle {
                                 anchors.top: tabIndicatorWrap.bottom
-                                anchors.topMargin: 2
+                                anchors.topMargin: 6
                                 anchors.left: parent.left
                                 anchors.right: parent.right
                                 height: 1
-                                color: "#4db68064"
+                                color: root.cBorder
                             }
                         }
 
-                        // ---- Caelestia ClipRect + Flickable ----
+                        // ---- Clip + Flickable pages ----
                         Item {
                             id: viewWrapper
                             clip: true
@@ -887,8 +950,11 @@ ShellRoot {
                                         delegate: Loader {
                                             required property int index
                                             required property var modelData
+                                            readonly property bool isCurrent: root.currentTab === index
                                             sourceComponent: modelData
                                             active: true
+                                            opacity: isCurrent ? 1 : 0.0
+                                            Behavior on opacity { NumberAnimation { duration: root.durFastSpatial; easing.type: Easing.OutCubic } }
                                         }
                                     }
                                 }
@@ -916,7 +982,7 @@ ShellRoot {
                 columnSpacing: 10
 
                 // Row 0, Col 0..1: SmallWeather (click -> Weather tab)
-                RpgCard {
+                DashCard {
                     Layout.row: 0
                     Layout.column: 0
                     Layout.columnSpan: 2
@@ -925,6 +991,7 @@ ShellRoot {
                     padding: 12
                     clickable: true
                     onClicked: root.currentTab = 3
+                    entryDelay: 0
 
                     RowLayout {
                         anchors.fill: parent
@@ -945,7 +1012,7 @@ ShellRoot {
                             Text {
                                 text: root.weatherTemp.length > 0 ? root.weatherTemp + "°C" : "--°C"
                                 color: root.cTextBright
-                                font.family: root.fTitle
+                                font.family: root.fSans
                                 font.pixelSize: 22
                                 font.bold: true
                             }
@@ -953,7 +1020,7 @@ ShellRoot {
                                 Layout.fillWidth: true
                                 text: root.weatherDesc.length > 0 ? root.weatherDesc : "Cuaca belum dimuat"
                                 color: root.cSub
-                                font.family: root.fTitle
+                                font.family: root.fSans
                                 font.pixelSize: 11
                                 elide: Text.ElideRight
                                 maximumLineCount: 2
@@ -963,7 +1030,7 @@ ShellRoot {
                                 Layout.fillWidth: true
                                 text: (root.weatherLoc || "wttr.in") + " · klik detail"
                                 color: root.cMuted
-                                font.family: root.fTitle
+                                font.family: root.fSans
                                 font.pixelSize: 9
                                 elide: Text.ElideRight
                             }
@@ -972,13 +1039,14 @@ ShellRoot {
                 }
 
                 // Row 0, Col 2..4: User Profile (Caelestia User.qml)
-                RpgCard {
+                DashCard {
                     Layout.row: 0
                     Layout.column: 2
                     Layout.columnSpan: 3
                     Layout.preferredWidth: 310
                     Layout.preferredHeight: 114
                     padding: 12
+                    entryDelay: 40
 
                     RowLayout {
                         anchors.fill: parent
@@ -992,7 +1060,7 @@ ShellRoot {
                             Rectangle {
                                 anchors.fill: parent
                                 radius: width / 2
-                                color: "#3316120e"
+                                color: root.cBgCardSoft
                             }
                             Image {
                                 id: avatarImg
@@ -1006,7 +1074,7 @@ ShellRoot {
                             }
                             Text {
                                 anchors.centerIn: parent
-                                text: "◆"
+                                text: "◉"
                                 color: root.cAccent
                                 font.family: root.fMono
                                 font.pixelSize: 26
@@ -1016,8 +1084,8 @@ ShellRoot {
                                 anchors.fill: parent
                                 radius: width / 2
                                 color: "transparent"
-                                border.width: 2
-                                border.color: "#ccf5bf56"
+                                border.width: 1
+                                border.color: root.cBorderStrong
                             }
                         }
 
@@ -1030,7 +1098,7 @@ ShellRoot {
                                 Layout.fillWidth: true
                                 text: root.userName
                                 color: root.cTextBright
-                                font.family: root.fTitle
+                                font.family: root.fSans
                                 font.pixelSize: 16
                                 font.bold: true
                                 elide: Text.ElideRight
@@ -1039,7 +1107,7 @@ ShellRoot {
                                 Layout.fillWidth: true
                                 text: "niri · " + root.osName
                                 color: root.cSub
-                                font.family: root.fTitle
+                                font.family: root.fSans
                                 font.pixelSize: 11
                                 elide: Text.ElideRight
                             }
@@ -1047,9 +1115,9 @@ ShellRoot {
                                 width: upTxt.implicitWidth + 18
                                 height: 22
                                 radius: 11
-                                color: "#26b68064"
+                                color: root.cSecondarySoft
                                 border.width: 1
-                                border.color: "#59b68064"
+                                border.color: root.cBorder
                                 Text {
                                     id: upTxt
                                     anchors.centerIn: parent
@@ -1064,12 +1132,13 @@ ShellRoot {
                 }
 
                 // Row 1, Col 0: Vertical DateTime (Caelestia DateTime.qml)
-                RpgCard {
+                DashCard {
                     Layout.row: 1
                     Layout.column: 0
                     Layout.preferredWidth: 92
                     Layout.preferredHeight: 196
                     padding: 6
+                    entryDelay: 80
 
                     Column {
                         anchors.centerIn: parent
@@ -1084,10 +1153,11 @@ ShellRoot {
                         }
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
-                            text: "◆"
-                            color: root.cAccent
+                            text: ":"
+                            color: root.cMuted
                             font.family: root.fMono
-                            font.pixelSize: 7
+                            font.pixelSize: 16
+                            font.bold: true
                         }
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
@@ -1099,10 +1169,11 @@ ShellRoot {
                         }
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
-                            text: "◆"
-                            color: root.cAccent
+                            text: ":"
+                            color: root.cMuted
                             font.family: root.fMono
-                            font.pixelSize: 7
+                            font.pixelSize: 16
+                            font.bold: true
                         }
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
@@ -1116,13 +1187,13 @@ ShellRoot {
                             anchors.horizontalCenter: parent.horizontalCenter
                             width: 52
                             height: 1
-                            color: "#66b68064"
+                            color: root.cBorder
                         }
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: root.dayName
                             color: root.cSub
-                            font.family: root.fTitle
+                            font.family: root.fSans
                             font.pixelSize: 10
                             font.bold: true
                         }
@@ -1137,13 +1208,14 @@ ShellRoot {
                 }
 
                 // Row 1, Col 1..3: Calendar (Caelestia Calendar.qml)
-                RpgCard {
+                DashCard {
                     Layout.row: 1
                     Layout.column: 1
                     Layout.columnSpan: 3
                     Layout.preferredWidth: 336
                     Layout.preferredHeight: 196
                     padding: 10
+                    entryDelay: 120
 
                     ColumnLayout {
                         anchors.fill: parent
@@ -1151,7 +1223,7 @@ ShellRoot {
 
                         RowLayout {
                             Layout.fillWidth: true
-                            RpgRoundButton { glyph: "◀"; size: 24; onClicked: root.prevMonth() }
+                            RoundButton { glyph: "◀"; size: 24; onClicked: root.prevMonth() }
                             Item {
                                 Layout.fillWidth: true
                                 height: 24
@@ -1159,18 +1231,17 @@ ShellRoot {
                                     anchors.centerIn: parent
                                     text: root.calTitle
                                     color: root.cAccent
-                                    font.family: root.fTitle
+                                    font.family: root.fSans
                                     font.pixelSize: 12
                                     font.bold: true
-                                    font.letterSpacing: 1.2
-                                }
+                                                                    }
                                 MouseArea {
                                     anchors.fill: parent
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: root.resetMonth()
                                 }
                             }
-                            RpgRoundButton { glyph: "▶"; size: 24; onClicked: root.nextMonth() }
+                            RoundButton { glyph: "▶"; size: 24; onClicked: root.nextMonth() }
                         }
 
                         DayOfWeekRow {
@@ -1182,7 +1253,7 @@ ShellRoot {
                                 horizontalAlignment: Text.AlignHCenter
                                 text: model.shortName
                                 color: (model.day === 0 || model.day === 6) ? root.cBronze : root.cSub
-                                font.family: root.fTitle
+                                font.family: root.fSans
                                 font.pixelSize: 10
                                 font.bold: true
                             }
@@ -1207,9 +1278,9 @@ ShellRoot {
                                         width: 20
                                         height: 20
                                         radius: 10
-                                        color: dayCell.model.today ? "#38f5bf56" : "transparent"
+                                        color: dayCell.model.today ? root.cAccentSoft : "transparent"
                                         border.width: dayCell.model.today ? 1 : 0
-                                        border.color: "#ccf5bf56"
+                                        border.color: root.cBorderStrong
                                         Text {
                                             anchors.centerIn: parent
                                             text: "" + dayCell.model.day
@@ -1228,7 +1299,7 @@ ShellRoot {
                 }
 
                 // Row 1, Col 4: Resources (Caelestia Resources.qml, click -> Performance tab)
-                RpgCard {
+                DashCard {
                     Layout.row: 1
                     Layout.column: 4
                     Layout.preferredWidth: 92
@@ -1236,6 +1307,7 @@ ShellRoot {
                     padding: 6
                     clickable: true
                     onClicked: root.currentTab = 2
+                    entryDelay: 160
 
                     ColumnLayout {
                         anchors.centerIn: parent
@@ -1272,7 +1344,7 @@ ShellRoot {
                                         anchors.horizontalCenter: parent.horizontalCenter
                                         text: modelData.label
                                         color: root.cSub
-                                        font.family: root.fTitle
+                                        font.family: root.fSans
                                         font.pixelSize: 8
                                         font.bold: true
                                     }
@@ -1283,13 +1355,14 @@ ShellRoot {
                 }
 
                 // Row 0..1, Col 5: Mini Media (Caelestia dash/Media.qml with arc progress around cover)
-                RpgCard {
+                DashCard {
                     Layout.row: 0
                     Layout.column: 5
                     Layout.rowSpan: 2
                     Layout.preferredWidth: 188
                     Layout.preferredHeight: 320
                     padding: 12
+                    entryDelay: 200
 
                     ColumnLayout {
                         anchors.fill: parent
@@ -1315,9 +1388,9 @@ ShellRoot {
                                 width: 106
                                 height: 106
                                 radius: 53
-                                color: "#3316120e"
+                                color: root.cBgCardSoft
                                 border.width: 1
-                                border.color: "#66b68064"
+                                border.color: root.cBorder
 
                                 Item {
                                     implicitWidth: 106
@@ -1353,7 +1426,7 @@ ShellRoot {
                             Layout.fillWidth: true
                             text: root.hasMedia ? (root.mediaTitle || "Tanpa judul") : "Tidak ada media"
                             color: root.cAccent
-                            font.family: root.fTitle
+                            font.family: root.fSans
                             font.pixelSize: 13
                             font.bold: true
                             horizontalAlignment: Text.AlignHCenter
@@ -1363,7 +1436,7 @@ ShellRoot {
                             Layout.fillWidth: true
                             text: root.hasMedia ? (root.mediaAlbum || "–") : "Putar musik untuk kontrol"
                             color: root.cMuted
-                            font.family: root.fTitle
+                            font.family: root.fSans
                             font.pixelSize: 10
                             horizontalAlignment: Text.AlignHCenter
                             elide: Text.ElideRight
@@ -1372,7 +1445,7 @@ ShellRoot {
                             Layout.fillWidth: true
                             text: root.hasMedia ? (root.mediaArtist || "–") : ""
                             color: root.cSub
-                            font.family: root.fTitle
+                            font.family: root.fSans
                             font.pixelSize: 11
                             horizontalAlignment: Text.AlignHCenter
                             elide: Text.ElideRight
@@ -1383,15 +1456,15 @@ ShellRoot {
                         RowLayout {
                             Layout.alignment: Qt.AlignHCenter
                             spacing: 8
-                            RpgRoundButton {
+                            RoundButton {
                                 glyph: "◀◀"; size: 30; enabled: root.hasMedia; opacity: root.hasMedia ? 1 : 0.4
                                 onClicked: root.mediaCmd("previous")
                             }
-                            RpgRoundButton {
+                            RoundButton {
                                 glyph: root.mediaStatus === "Playing" ? "❚❚" : "▶"; size: 38; enabled: root.hasMedia; opacity: root.hasMedia ? 1 : 0.4
                                 onClicked: root.mediaCmd("play-pause")
                             }
-                            RpgRoundButton {
+                            RoundButton {
                                 glyph: "▶▶"; size: 30; enabled: root.hasMedia; opacity: root.hasMedia ? 1 : 0.4
                                 onClicked: root.mediaCmd("next")
                             }
@@ -1408,7 +1481,7 @@ ShellRoot {
     Component {
         id: tabMedia
         Item {
-            implicitWidth: 780
+            implicitWidth: 720
             implicitHeight: 280
 
             RowLayout {
@@ -1416,8 +1489,8 @@ ShellRoot {
                 spacing: 14
 
                 // Left: CoverVisualiser (radial animated bars + circular cover)
-                RpgCard {
-                    Layout.preferredWidth: 204
+                DashCard {
+                    Layout.preferredWidth: 196
                     Layout.fillHeight: true
                     padding: 8
 
@@ -1469,9 +1542,9 @@ ShellRoot {
                             width: 122
                             height: 122
                             radius: 61
-                            color: "#3316120e"
-                            border.width: 2
-                            border.color: root.mediaStatus === "Playing" ? root.cAccent : "#66b68064"
+                            color: root.cBgCardSoft
+                            border.width: 1
+                            border.color: root.mediaStatus === "Playing" ? root.cAccent : root.cBorder
 
                             Item {
                                 implicitWidth: 122
@@ -1499,8 +1572,8 @@ ShellRoot {
                 }
 
                 // Middle: Details + Seekable Progress + Controls
-                RpgCard {
-                    Layout.preferredWidth: 266
+                DashCard {
+                    Layout.preferredWidth: 260
                     Layout.fillHeight: true
                     title: "Now Playing"
                     glyph: "♪"
@@ -1510,29 +1583,11 @@ ShellRoot {
                         anchors.fill: parent
                         spacing: 10
 
-                        Rectangle {
-                            width: statusLbl.implicitWidth + 18
-                            height: 22
-                            radius: 11
-                            color: root.mediaStatus === "Playing" ? "#33f5bf56" : "#26b68064"
-                            border.width: 1
-                            border.color: root.mediaStatus === "Playing" ? root.cAccent : "#66b68064"
-                            Text {
-                                id: statusLbl
-                                anchors.centerIn: parent
-                                text: root.hasMedia ? (root.mediaStatus || "Ready") : "Idle"
-                                color: root.mediaStatus === "Playing" ? root.cAccent : root.cSub
-                                font.family: root.fMono
-                                font.pixelSize: 10
-                                font.bold: true
-                            }
-                        }
-
                         Text {
                             Layout.fillWidth: true
                             text: root.hasMedia ? (root.mediaTitle || "Tanpa Judul") : "Tidak ada media yang sedang diputar"
                             color: root.cTextBright
-                            font.family: root.fTitle
+                            font.family: root.fSans
                             font.pixelSize: 16
                             font.bold: true
                             maximumLineCount: 2
@@ -1543,7 +1598,7 @@ ShellRoot {
                             Layout.fillWidth: true
                             text: root.hasMedia ? ((root.mediaArtist || "Unknown Artist") + (root.mediaAlbum ? "  ·  " + root.mediaAlbum : "")) : "Buka Spotify / YouTube / player MPRIS lainnya"
                             color: root.cSub
-                            font.family: root.fTitle
+                            font.family: root.fSans
                             font.pixelSize: 12
                             elide: Text.ElideRight
                         }
@@ -1560,9 +1615,9 @@ ShellRoot {
                                 Layout.fillWidth: true
                                 height: 7
                                 radius: 4
-                                color: "#3a2f25"
+                                color: root.cTrack
                                 border.width: 1
-                                border.color: "#44b68064"
+                                border.color: root.cBorder
                                 Rectangle {
                                     width: parent.width * root.mediaRatio
                                     height: parent.height
@@ -1598,15 +1653,15 @@ ShellRoot {
                         RowLayout {
                             Layout.alignment: Qt.AlignLeft
                             spacing: 10
-                            RpgRoundButton {
+                            RoundButton {
                                 glyph: "◀◀"; size: 34; enabled: root.hasMedia; opacity: root.hasMedia ? 1 : 0.4
                                 onClicked: root.mediaCmd("previous")
                             }
-                            RpgRoundButton {
+                            RoundButton {
                                 glyph: root.mediaStatus === "Playing" ? "❚❚" : "▶"; size: 42; enabled: root.hasMedia; opacity: root.hasMedia ? 1 : 0.4
                                 onClicked: root.mediaCmd("play-pause")
                             }
-                            RpgRoundButton {
+                            RoundButton {
                                 glyph: "▶▶"; size: 34; enabled: root.hasMedia; opacity: root.hasMedia ? 1 : 0.4
                                 onClicked: root.mediaCmd("next")
                             }
@@ -1614,8 +1669,8 @@ ShellRoot {
                     }
                 }
 
-                // Right: Real-Time Synced Lyrics (LRCLIB)
-                RpgCard {
+                // Right: Lyrics (LRCLIB)
+                DashCard {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     padding: 14
@@ -1635,50 +1690,20 @@ ShellRoot {
                                 font.pixelSize: 12
                             }
                             Text {
-                                text: "LYRICS"
+                                text: "Lyrics"
                                 color: root.cAccent
                                 font.family: root.fMono
                                 font.pixelSize: 10
                                 font.bold: true
-                                font.letterSpacing: 1.5
                             }
                             Item { Layout.fillWidth: true }
-                            Rectangle {
-                                width: lrcBadge.implicitWidth + 14
-                                height: 20
-                                radius: 10
-                                color: root.lyricsMode === "synced" ? "#2ef5bf56" : "#22b68064"
-                                border.width: 1
-                                border.color: root.lyricsMode === "synced" ? "#88f5bf56" : "#44b68064"
-                                Text {
-                                    id: lrcBadge
-                                    anchors.centerIn: parent
-                                    text: {
-                                        if (root.lyricsMode === "synced")
-                                            return "SINKRON" + (root.lyricsCached ? " · CACHE" : "")
-                                        if (root.lyricsMode === "plain")
-                                            return "PLAIN" + (root.lyricsCached ? " · CACHE" : "")
-                                        if (root.lyricsMode === "loading")
-                                            return "MEMUAT..."
-                                        if (root.lyricsMode === "error")
-                                            return "GAGAL"
-                                        if (root.lyricsMode === "empty")
-                                            return "TIDAK ADA"
-                                        return "LRCLIB"
-                                    }
-                                    color: root.lyricsMode === "synced" ? root.cAccent : root.cSub
-                                    font.family: root.fMono
-                                    font.pixelSize: 9
-                                    font.bold: true
-                                }
-                            }
                             Rectangle {
                                 width: 22
                                 height: 22
                                 radius: 11
-                                color: reloadHover.containsMouse ? "#3df5bf56" : "#22b68064"
+                                color: reloadHover.containsMouse ? root.cAccentSoftStrong : root.cSecondarySoft
                                 border.width: 1
-                                border.color: reloadHover.containsMouse ? root.cAccent : "#44b68064"
+                                border.color: reloadHover.containsMouse ? root.cAccent : root.cBorder
                                 visible: root.hasMedia
                                 Text {
                                     anchors.centerIn: parent
@@ -1766,8 +1791,8 @@ ShellRoot {
                                         anchors.rightMargin: 4
                                         text: lrcRow.modelData.text || "♪"
                                         wrapMode: Text.WordWrap
-                                        font.family: root.fTitle
-                                        font.pixelSize: lrcRow.isActive ? 13 : 11
+                                        font.family: root.fSans
+                                        font.pixelSize: lrcRow.isActive ? 12 : 10
                                         font.bold: lrcRow.isActive
                                         color: lrcRow.isActive ? root.cAccent : (lrcRow.isPast ? root.cMuted : root.cSub)
                                         opacity: lrcRow.isActive ? 1.0 : (lrcRow.isPast ? 0.45 : 0.68)
@@ -1807,15 +1832,15 @@ ShellRoot {
                                     wrapMode: Text.WordWrap
                                     text: {
                                         if (root.lyricsMode === "loading")
-                                            return "Mencari lirik sinkron..."
+                                            return "Memuat lirik..."
                                         if (root.lyricsMode === "error")
-                                            return "Gagal memuat lirik dari LRCLIB"
+                                            return "Gagal memuat lirik"
                                         if (root.lyricsMode === "empty")
-                                            return "Lirik belum tersedia di LRCLIB"
-                                        return "Putar lagu untuk memuat lirik real-time"
+                                            return "Lirik tidak tersedia"
+                                        return "Putar lagu untuk menampilkan lirik"
                                     }
                                     color: root.cText
-                                    font.family: root.fTitle
+                                    font.family: root.fSans
                                     font.pixelSize: 12
                                     font.bold: true
                                 }
@@ -1855,7 +1880,7 @@ ShellRoot {
                     spacing: 10
 
                     // CPU HeroCard
-                    RpgCard {
+                    DashCard {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 136
                         padding: 14
@@ -1869,9 +1894,9 @@ ShellRoot {
                                 Layout.fillHeight: true
                                 spacing: 4
                                 Text {
-                                    text: "⚡ CPU"
+                                    text: "⚡  CPU"
                                     color: root.cAccent
-                                    font.family: root.fTitle
+                                    font.family: root.fSans
                                     font.pixelSize: 16
                                     font.bold: true
                                 }
@@ -1921,7 +1946,7 @@ ShellRoot {
                     }
 
                     // Memory HeroCard
-                    RpgCard {
+                    DashCard {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 136
                         padding: 14
@@ -1935,9 +1960,9 @@ ShellRoot {
                                 Layout.fillHeight: true
                                 spacing: 4
                                 Text {
-                                    text: "◈ MEMORY"
+                                    text: "◈  Memory"
                                     color: root.cBronze
-                                    font.family: root.fTitle
+                                    font.family: root.fSans
                                     font.pixelSize: 16
                                     font.bold: true
                                 }
@@ -1992,7 +2017,7 @@ ShellRoot {
                     spacing: 12
 
                     // StorageCard
-                    RpgCard {
+                    DashCard {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         title: "Storage (/)"
@@ -2013,7 +2038,7 @@ ShellRoot {
                                 Layout.fillWidth: true
                                 height: 8
                                 radius: 4
-                                color: "#3a2f25"
+                                color: root.cTrack
                                 Rectangle {
                                     width: parent.width * Math.max(0, Math.min(1, root.diskRatio))
                                     height: parent.height
@@ -2033,10 +2058,10 @@ ShellRoot {
                     }
 
                     // Network / System Card
-                    RpgCard {
+                    DashCard {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        title: "Network & Realm"
+                        title: "Network"
                         glyph: "◎"
                         padding: 14
 
@@ -2071,7 +2096,7 @@ ShellRoot {
                     }
 
                     // BatteryTank (Caelestia BatteryTank.qml)
-                    RpgCard {
+                    DashCard {
                         Layout.preferredWidth: 190
                         Layout.fillHeight: true
                         title: "Power"
@@ -2086,9 +2111,9 @@ ShellRoot {
                                 width: 34
                                 Layout.fillHeight: true
                                 radius: 10
-                                color: "#3a2f25"
+                                color: root.cTrack
                                 border.width: 1
-                                border.color: "#66b68064"
+                                border.color: root.cBorder
                                 clip: true
 
                                 Rectangle {
@@ -2116,7 +2141,7 @@ ShellRoot {
                                     Layout.fillWidth: true
                                     text: root.hasBattery ? (root.batteryStatus || "Battery") : "Plugged in"
                                     color: root.cSub
-                                    font.family: root.fTitle
+                                    font.family: root.fSans
                                     font.pixelSize: 11
                                     elide: Text.ElideRight
                                 }
@@ -2149,14 +2174,14 @@ ShellRoot {
                         Text {
                             text: root.weatherLoc || "Lokasi belum tersedia"
                             color: root.cTextBright
-                            font.family: root.fTitle
+                            font.family: root.fSans
                             font.pixelSize: 22
                             font.bold: true
                         }
                         Text {
                             text: root.dateText
                             color: root.cSub
-                            font.family: root.fTitle
+                            font.family: root.fSans
                             font.pixelSize: 11
                         }
                     }
@@ -2164,18 +2189,18 @@ ShellRoot {
                     Row {
                         spacing: 18
                         Column {
-                            Text { text: "☀ Sunrise"; color: root.cMuted; font.family: root.fTitle; font.pixelSize: 10 }
+                            Text { text: "☀ Sunrise"; color: root.cMuted; font.family: root.fSans; font.pixelSize: 10 }
                             Text { text: root.weatherSunrise || "–"; color: root.cAccent; font.family: root.fMono; font.pixelSize: 12; font.bold: true }
                         }
                         Column {
-                            Text { text: "☾ Sunset"; color: root.cMuted; font.family: root.fTitle; font.pixelSize: 10 }
+                            Text { text: "☾ Sunset"; color: root.cMuted; font.family: root.fSans; font.pixelSize: 10 }
                             Text { text: root.weatherSunset || "–"; color: root.cBronze; font.family: root.fMono; font.pixelSize: 12; font.bold: true }
                         }
                     }
                 }
 
                 // Big hero weather banner
-                RpgCard {
+                DashCard {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 90
                     padding: 12
@@ -2195,14 +2220,14 @@ ShellRoot {
                             Text {
                                 text: root.weatherTemp.length > 0 ? root.weatherTemp + "°C" : "--°C"
                                 color: root.cTextBright
-                                font.family: root.fTitle
+                                font.family: root.fSans
                                 font.pixelSize: 32
                                 font.bold: true
                             }
                             Text {
                                 text: root.weatherDesc || "Tidak ada data cuaca"
                                 color: root.cSub
-                                font.family: root.fTitle
+                                font.family: root.fSans
                                 font.pixelSize: 13
                             }
                         }
@@ -2222,7 +2247,7 @@ ShellRoot {
                             { label: "Pressure", val: root.weatherPressure ? root.weatherPressure + " hPa" : "–" },
                             { label: "AQI", val: root.weatherAqi || "–" }
                         ]
-                        delegate: RpgCard {
+                        delegate: DashCard {
                             required property var modelData
                             Layout.fillWidth: true
                             Layout.preferredHeight: 62
@@ -2234,7 +2259,7 @@ ShellRoot {
                                     anchors.horizontalCenter: parent.horizontalCenter
                                     text: modelData.label
                                     color: root.cMuted
-                                    font.family: root.fTitle
+                                    font.family: root.fSans
                                     font.pixelSize: 10
                                 }
                                 Text {
@@ -2251,7 +2276,7 @@ ShellRoot {
                 }
 
                 // 5-day forecast strip
-                RpgCard {
+                DashCard {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     padding: 10
@@ -2273,7 +2298,7 @@ ShellRoot {
                                         anchors.horizontalCenter: parent.horizontalCenter
                                         text: modelData.label
                                         color: root.cSub
-                                        font.family: root.fTitle
+                                        font.family: root.fSans
                                         font.pixelSize: 10
                                         font.bold: true
                                     }

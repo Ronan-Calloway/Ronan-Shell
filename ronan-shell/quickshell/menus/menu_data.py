@@ -1,0 +1,833 @@
+#!/usr/bin/env python3
+"""Hierarchical JSON menu builder for Ronan Shell Quickshell Menus.
+
+Produces exact XDG/GMenu & container hierarchies matching the original Python
+launchers (`launcher.py`, `kali-launcher.py`, `db-launcher.py`, `nix-launcher.py`,
+`bsd-launcher.py`) with resolved `file://` icon paths and no empty directories.
+"""
+import glob
+import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+
+HOME = os.path.expanduser("~")
+CACHE_DIR = os.path.join(HOME, ".cache", "ronan-shell")
+
+for _p in (
+    "/home/ronancalloway/Ronan-Shell-Modern/ronan-shell/scripts",
+    os.path.join(HOME, ".config", "ronan-shell", "scripts"),
+):
+    if os.path.isdir(_p) and _p not in sys.path:
+        sys.path.insert(0, _p)
+
+import gi
+
+gi.require_version("Gio", "2.0")
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gio, GLib, Gtk
+
+import ronan_common
+
+try:
+    Gtk.init_check([])
+except Exception:
+    pass
+
+_ICON_THEME = Gtk.IconTheme.get_default()
+_ICON_CACHE = {}
+_FIELD_CODE_RE = re.compile(r"\s+%[fFuUdDnNickvm]")
+_KALI_GENERIC_LOGO = os.path.join(HOME, ".config", "ronan-shell", "assets", "kali-logo.svg")
+
+_KALI_SUBCAT_ICONS = [
+    ("01", "edit-find"),
+    ("02", "security-high"),
+    ("03", "applications-internet"),
+    ("04", "drive-multidisk"),
+    ("05", "dialog-password"),
+    ("06", "network-wireless"),
+    ("07", "applications-engineering"),
+    ("08", "system-run"),
+    ("09", "network-wired"),
+    ("10", "network-server"),
+    ("11", "drive-harddisk"),
+    ("12", "x-office-document"),
+    ("13", "system-users"),
+    ("14", "preferences-system"),
+    ("15", "applications-other"),
+    ("web", "applications-internet"),
+    ("cms", "internet-web-browser"),
+    ("proxy", "network-workgroup"),
+    ("proxies", "network-workgroup"),
+    ("crawler", "edit-find"),
+    ("shell", "utilities-terminal"),
+    ("fuzzer", "utilities-terminal"),
+    ("scanner", "security-medium"),
+    ("dns", "network-server"),
+    ("osint", "edit-find"),
+    ("ssl", "security-high"),
+    ("smb", "folder-remote"),
+    ("snmp", "network-wired"),
+    ("voip", "audio-headset"),
+    ("wireless", "network-wireless"),
+    ("bluetooth", "bluetooth"),
+    ("rfid", "media-flash"),
+    ("password", "dialog-password"),
+    ("hash", "dialog-password"),
+    ("database", "drive-multidisk"),
+    ("sql", "drive-multidisk"),
+    ("forensic", "drive-harddisk"),
+    ("reverse", "applications-engineering"),
+    ("debug", "applications-development"),
+    ("exploit", "system-run"),
+    ("sniff", "network-wired"),
+    ("spoof", "network-wired"),
+    ("report", "x-office-document"),
+]
+
+
+def _kali_fallback_icon(label, is_dir=False, parent_icon=""):
+    low = (label or "").lower()
+    # Try matching the tool/category name directly in the system icon theme first
+    if not is_dir:
+        for cand in (low, low.replace(" ", "-"), low.split()[0] if low.split() else ""):
+            if cand and not cand.startswith("kali-"):
+                uri = _lookup_icon_name(cand)
+                if uri:
+                    return uri
+    for key, icon_name in _KALI_SUBCAT_ICONS:
+        if key in low:
+            uri = _lookup_icon_name(icon_name)
+            if uri:
+                return uri
+    if is_dir:
+        return _lookup_icon_name("folder-visiting") or _lookup_icon_name("folder")
+    if parent_icon:
+        return parent_icon
+    return _lookup_icon_name("utilities-terminal") or _lookup_icon_name("application-x-executable")
+
+
+def _clean_exec(raw):
+    if not raw:
+        return ""
+    return _FIELD_CODE_RE.sub("", raw).strip()
+
+
+def _to_file_uri(path):
+    if not path:
+        return ""
+    if path.startswith("file://"):
+        return path
+    return "file://" + path
+
+
+def _lookup_icon_name(name, size=24):
+    if not name:
+        return ""
+    if name in _ICON_CACHE:
+        return _ICON_CACHE[name]
+    if os.path.isabs(name) and os.path.isfile(name):
+        uri = _to_file_uri(name)
+        _ICON_CACHE[name] = uri
+        return uri
+    uri = ""
+    if _ICON_THEME is not None:
+        try:
+            info = _ICON_THEME.lookup_icon(
+                name,
+                size,
+                Gtk.IconLookupFlags.FORCE_SIZE,
+            )
+            if info is not None:
+                fn = info.get_filename()
+                if fn and os.path.isfile(fn):
+                    uri = _to_file_uri(fn)
+        except Exception:
+            pass
+    _ICON_CACHE[name] = uri
+    return uri
+
+
+def _resolve_icon(gicon_or_name, size=24):
+    if not gicon_or_name:
+        return ""
+    if isinstance(gicon_or_name, str):
+        return _lookup_icon_name(gicon_or_name, size=size)
+
+    try:
+        key = gicon_or_name.to_string() or repr(gicon_or_name)
+    except Exception:
+        key = repr(gicon_or_name)
+    cache_key = ("gicon", key, size)
+    if cache_key in _ICON_CACHE:
+        return _ICON_CACHE[cache_key]
+
+    uri = ""
+    if isinstance(gicon_or_name, Gio.FileIcon):
+        try:
+            fp = gicon_or_name.get_file().get_path()
+            if fp and os.path.isfile(fp):
+                uri = _to_file_uri(fp)
+        except Exception:
+            pass
+
+    if not uri and _ICON_THEME is not None:
+        try:
+            info = _ICON_THEME.lookup_by_gicon(
+                gicon_or_name,
+                size,
+                Gtk.IconLookupFlags.FORCE_SIZE,
+            )
+            if info is not None:
+                fn = info.get_filename()
+                if fn and os.path.isfile(fn):
+                    uri = _to_file_uri(fn)
+        except Exception:
+            pass
+
+    if not uri and isinstance(gicon_or_name, Gio.ThemedIcon):
+        for n in gicon_or_name.get_names() or []:
+            uri = _lookup_icon_name(n, size=size)
+            if uri:
+                break
+
+    if not uri and isinstance(key, str) and os.path.isabs(key) and os.path.isfile(key):
+        uri = _to_file_uri(key)
+
+    _ICON_CACHE[cache_key] = uri
+    return uri
+
+
+def _prune(items):
+    out = []
+    for it in items:
+        if it.get("type") == "dir":
+            kids = _prune(it.get("children", []))
+            if kids:
+                it = dict(it)
+                it["children"] = kids
+                it["count"] = len(kids)
+                out.append(it)
+        else:
+            out.append(it)
+    return out
+
+
+def _app_node_from_gio(app_info, fallback_glyph="󰣆", sub_override="", kali_parent_icon=""):
+    name = app_info.get_display_name() or app_info.get_name() or ""
+    raw_exec = ""
+    if hasattr(app_info, "get_string"):
+        try:
+            raw_exec = app_info.get_string("Exec") or ""
+        except Exception:
+            raw_exec = ""
+    if not raw_exec and hasattr(app_info, "get_commandline"):
+        raw_exec = app_info.get_commandline() or ""
+    exec_cmd = _clean_exec(raw_exec)
+    if not name or not exec_cmd:
+        return None
+    terminal = False
+    if hasattr(app_info, "get_boolean"):
+        try:
+            terminal = bool(app_info.get_boolean("Terminal"))
+        except Exception:
+            terminal = False
+    sub = sub_override or (app_info.get_description() or "")
+    gicon = app_info.get_icon()
+    icon_path = _resolve_icon(gicon)
+    if icon_path == _to_file_uri(_KALI_GENERIC_LOGO) and name not in ("Kali Linux Terminal", "Sync Kali Tools Menu"):
+        icon_path = _kali_fallback_icon(name + " " + sub, is_dir=False, parent_icon=kali_parent_icon)
+    if not icon_path:
+        icon_path = _resolve_icon("application-x-executable")
+    return {
+        "type": "app",
+        "label": name,
+        "sub": sub,
+        "icon_path": icon_path,
+        "glyph": fallback_glyph,
+        "exec": exec_cmd,
+        "terminal": terminal,
+    }
+
+
+def _walk_gmenu_directory(directory, fallback_glyph="󰣆", in_kali=False, parent_kali_icon=""):
+    dirs = []
+    apps = []
+    for is_dir, item in ronan_common.iter_children(directory):
+        if item is None:
+            continue
+        if is_dir:
+            dname = item.get_name() or "Category"
+            is_kali_root = dname == "Kali Linux"
+            next_in_kali = in_kali or is_kali_root
+            icon_path = _resolve_icon(item.get_icon()) or _resolve_icon("folder")
+            if in_kali and icon_path == _to_file_uri(_KALI_GENERIC_LOGO):
+                icon_path = _kali_fallback_icon(dname, is_dir=True, parent_icon=parent_kali_icon)
+            next_parent_icon = icon_path if (in_kali and icon_path != _to_file_uri(_KALI_GENERIC_LOGO)) else parent_kali_icon
+            children = _walk_gmenu_directory(
+                item,
+                fallback_glyph=fallback_glyph,
+                in_kali=next_in_kali,
+                parent_kali_icon=next_parent_icon,
+            )
+            if not children:
+                continue
+            dirs.append({
+                "type": "dir",
+                "label": dname,
+                "icon_path": icon_path,
+                "glyph": "󰉋",
+                "children": children,
+                "count": len(children),
+            })
+        else:
+            node = _app_node_from_gio(
+                item,
+                fallback_glyph=fallback_glyph,
+                kali_parent_icon=parent_kali_icon if in_kali else "",
+            )
+            if node is not None:
+                apps.append(node)
+    return dirs + apps
+
+
+def _build_launcher(tree):
+    root = tree.get_root_directory()
+    items = _walk_gmenu_directory(root) if root is not None else []
+    items = _prune(items)
+    items.sort(key=lambda x: (0 if x.get("label") == "Kali Linux" else 1))
+
+    # Integrate all Distrobox containers and NixOS actions right below BlackArch
+    extra_cats = []
+    db_data = _build_db(tree)
+    if db_data.get("items"):
+        db_icon = (
+            _resolve_icon("virt-manager")
+            or _resolve_icon("utilities-terminal")
+            or _resolve_icon("folder")
+        )
+        extra_cats.append({
+            "type": "dir",
+            "label": "Distrobox",
+            "icon_path": db_icon,
+            "glyph": "󰆦",
+            "children": db_data["items"],
+            "count": len(db_data["items"]),
+        })
+
+    nix_data = _build_nix()
+    if nix_data.get("items"):
+        nix_icon = (
+            _resolve_icon("distributor-logo-nixos")
+            or _resolve_icon("nix-snowflake")
+            or _resolve_icon("utilities-terminal")
+        )
+        extra_cats.append({
+            "type": "dir",
+            "label": "NixOS",
+            "icon_path": nix_icon,
+            "glyph": "",
+            "children": nix_data["items"],
+            "count": len(nix_data["items"]),
+        })
+
+    if extra_cats:
+        insert_idx = next(
+            (i + 1 for i, item in enumerate(items) if item.get("label") == "BlackArch"),
+            next((i + 1 for i, item in enumerate(items) if item.get("label") == "Kali Linux"), 0),
+        )
+        items[insert_idx:insert_idx] = extra_cats
+
+    blackarch_red = os.path.join(HOME, ".config", "ronan-shell", "assets", "blackarch-logo-red.png")
+    blackarch_svg = "/usr/share/icons/Papirus/64x64/apps/distributor-logo-blackarch.svg"
+    ba_icon = (
+        _to_file_uri(blackarch_red) if os.path.isfile(blackarch_red)
+        else (_to_file_uri(blackarch_svg) if os.path.isfile(blackarch_svg) else _resolve_icon("distributor-logo-blackarch"))
+    )
+    return {
+        "kind": "launcher",
+        "title": "Applications",
+        "icon_path": ba_icon or _resolve_icon("distributor-logo-archlinux") or _resolve_icon("start-here"),
+        "glyph": "󰣇",
+        "items": items,
+    }
+
+
+def _build_kali(tree):
+    root = tree.get_root_directory()
+    kali_dir = None
+    if root is not None:
+        for is_dir, item in ronan_common.iter_children(root):
+            if is_dir and item is not None and (item.get_name() or "") == "Kali Linux":
+                kali_dir = item
+                break
+    items = _walk_gmenu_directory(kali_dir, fallback_glyph="", in_kali=True) if kali_dir is not None else []
+    kali_logo = os.path.join(HOME, ".config", "ronan-shell", "assets", "kali-logo.svg")
+    return {
+        "kind": "kali-launcher",
+        "title": "Kali Linux Tools",
+        "icon_path": _to_file_uri(kali_logo) if os.path.isfile(kali_logo) else _resolve_icon("kali-menu"),
+        "glyph": "",
+        "items": _prune(items),
+    }
+
+
+def _load_db_list():
+    cache_path = os.path.join(CACHE_DIR, "db-list-cache.json")
+    try:
+        with open(cache_path, "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+        if isinstance(data, list):
+            return data
+    except (OSError, ValueError):
+        pass
+    return []
+
+
+def _convert_host_subdir_to_nodes(sub, is_root_flag=False):
+    kids = []
+    for s in sub.get("subdirs", []):
+        skids = _convert_host_subdir_to_nodes(s)
+        if skids:
+            kids.append({
+                "type": "dir",
+                "label": s.get("name", "Category"),
+                "icon_path": _resolve_icon(s.get("icon")) or _resolve_icon("folder"),
+                "glyph": "󰉋",
+                "children": skids,
+                "count": len(skids),
+            })
+    for typ, item in sub.get("apps", []):
+        if typ == "gio":
+            node = _app_node_from_gio(item, fallback_glyph="󰆦")
+            if node is not None:
+                kids.append(node)
+    return kids
+
+
+def _build_db(tree):
+    dbs = _load_db_list()
+    names_low = {db["name"].lower(): db["name"] for db in dbs if db.get("name")}
+    by_db = {db["name"]: {"subdirs": [], "apps": []} for db in dbs if db.get("name")}
+
+    def convert_menu_dir(directory):
+        node = {"name": directory.get_name() or "Category", "icon": directory.get_icon(), "subdirs": [], "apps": []}
+        for is_dir, item in ronan_common.iter_children(directory):
+            if item is None:
+                continue
+            if is_dir:
+                sub = convert_menu_dir(item)
+                if sub["subdirs"] or sub["apps"]:
+                    node["subdirs"].append(sub)
+            else:
+                node["apps"].append(("gio", item))
+        return node
+
+    root = tree.get_root_directory()
+    if root is not None:
+        for is_dir, item in ronan_common.iter_children(root):
+            if not is_dir or item is None:
+                continue
+            dname = (item.get_name() or "").lower()
+            norm = dname.replace(" ", "")
+            target = names_low.get(dname) or names_low.get(norm)
+            if target:
+                converted = convert_menu_dir(item)
+                by_db[target]["subdirs"].extend(converted["subdirs"])
+                by_db[target]["apps"].extend(converted["apps"])
+
+    # Scan ~/.local/share/applications/*.desktop for `distrobox enter <name>`
+    local_apps_dir = os.path.join(HOME, ".local", "share", "applications")
+    for path in sorted(glob.glob(os.path.join(local_apps_dir, "*.desktop"))):
+        try:
+            app = Gio.DesktopAppInfo.new_from_filename(path)
+        except Exception:
+            app = None
+        if app is None:
+            continue
+        raw_exec = app.get_string("Exec") if hasattr(app, "get_string") else ""
+        if not raw_exec or "distrobox" not in raw_exec:
+            continue
+        norm_exec = " ".join(raw_exec.split())
+        for db in dbs:
+            cname = db.get("name", "")
+            if not cname:
+                continue
+            if re.search(rf"distrobox[- ]enter (?:-n |--name )?{re.escape(cname)}(?: |$)", norm_exec):
+                existing = {
+                    (a[1].get_display_name() or a[1].get_name()).lower()
+                    for a in by_db[cname]["apps"]
+                    if a[0] == "gio"
+                }
+                aname = (app.get_display_name() or app.get_name() or "").lower()
+                if aname and aname not in existing:
+                    by_db[cname]["apps"].append(("gio", app))
+                break
+
+    kitty = shutil.which("kitty") or "kitty"
+    items = []
+    for db in dbs:
+        cname = db.get("name", "")
+        if not cname:
+            continue
+        up = bool(db.get("up", False))
+        is_root = bool(db.get("root", False))
+        status = db.get("status", "Stopped")
+        icon = db.get("icon") or "󰆦"
+        enter_flags = "--root " if is_root else ""
+
+        children = [
+            {
+                "type": "app",
+                "label": f"Open {cname} Terminal",
+                "sub": status,
+                "icon_path": _resolve_icon("utilities-terminal"),
+                "glyph": "󰆍",
+                "exec": f"{shlex.quote(kitty)} -e distrobox enter {enter_flags}{shlex.quote(cname)}",
+                "terminal": False,
+            },
+        ]
+
+        # Build host-exported tree nodes (same hierarchy as db-launcher)
+        host_entry = by_db.get(cname, {"subdirs": [], "apps": []})
+        seen_names = set()
+        for sub in host_entry["subdirs"]:
+            skids = _convert_host_subdir_to_nodes(sub)
+            if skids:
+                children.append({
+                    "type": "dir",
+                    "label": sub["name"],
+                    "icon_path": _resolve_icon(sub.get("icon")) or _resolve_icon("folder"),
+                    "glyph": "󰉋",
+                    "children": skids,
+                    "count": len(skids),
+                })
+                for k in skids:
+                    if k.get("type") == "app":
+                        seen_names.add(k["label"].lower())
+
+        for _typ, app_info in host_entry["apps"]:
+            node = _app_node_from_gio(app_info, fallback_glyph="󰣆")
+            if node and node["label"].lower() not in seen_names:
+                seen_names.add(node["label"].lower())
+                children.append(node)
+
+        # Merge cached container apps if not already present
+        app_cache = os.path.join(CACHE_DIR, "db-cache", f"{cname}.json")
+        if os.path.isfile(app_cache):
+            try:
+                with open(app_cache, "r", encoding="utf-8") as fh:
+                    capps = json.load(fh) or []
+                grouped = {}
+                for a in capps:
+                    aname = a.get("name") or a.get("label") or ""
+                    aexec = _clean_exec(a.get("exec", ""))
+                    if not aname or not aexec or aname.lower() in seen_names:
+                        continue
+                    seen_names.add(aname.lower())
+                    cat = a.get("category") or "Other"
+                    cmd = aexec if "distrobox" in aexec else f"distrobox enter {enter_flags}{shlex.quote(cname)} -- {aexec}"
+                    grouped.setdefault(cat, []).append({
+                        "type": "app",
+                        "label": aname,
+                        "sub": cat,
+                        "icon_path": _resolve_icon(a.get("icon")) or _resolve_icon("application-x-executable"),
+                        "glyph": "󰣆",
+                        "exec": cmd,
+                        "terminal": bool(a.get("terminal", False)),
+                    })
+                for cat in sorted(grouped):
+                    cat_apps = sorted(grouped[cat], key=lambda x: x["label"].lower())
+                    children.append({
+                        "type": "dir",
+                        "label": cat,
+                        "icon_path": _resolve_icon("folder"),
+                        "glyph": "󰉋",
+                        "children": cat_apps,
+                        "count": len(cat_apps),
+                    })
+            except (OSError, ValueError):
+                pass
+
+        if up:
+            children.append({
+                "type": "app",
+                "label": f"Stop {cname}",
+                "sub": "Stop running container",
+                "icon_path": _resolve_icon("process-stop"),
+                "glyph": "󰓛",
+                "exec": f"distrobox stop --yes {shlex.quote(cname)}",
+                "terminal": False,
+            })
+        else:
+            children.append({
+                "type": "app",
+                "label": f"Start {cname}",
+                "sub": "Boot container shell",
+                "icon_path": _resolve_icon("media-playback-start"),
+                "glyph": "󰐊",
+                "exec": f"{shlex.quote(kitty)} -e distrobox enter {enter_flags}{shlex.quote(cname)}",
+                "terminal": False,
+            })
+
+        cname_low = cname.lower()
+        db_icon_name = (
+            "distributor-logo-ubuntu" if "ubuntu" in cname_low
+            else "distributor-logo-fedora" if ("fedora" in cname_low or "blue" in cname_low)
+            else "distributor-logo-opensuse" if "suse" in cname_low
+            else "distributor-logo-almalinux" if "alma" in cname_low
+            else "utilities-terminal"
+        )
+        items.append({
+            "type": "dir",
+            "label": cname,
+            "sub": status,
+            "icon_path": _resolve_icon(db_icon_name) or _resolve_icon("utilities-terminal"),
+            "glyph": icon,
+            "children": children,
+            "count": len(children),
+        })
+
+    return {
+        "kind": "db-launcher",
+        "title": "Distrobox Containers",
+        "icon_path": "",
+        "glyph": "󰆦",
+        "items": _prune(items),
+    }
+
+
+def _build_nix():
+    running = False
+    if shutil.which("machinectl"):
+        try:
+            res = subprocess.run(
+                ["machinectl", "show", "nixos", "--property=State"],
+                capture_output=True, text=True, timeout=2,
+            )
+            running = "State=running" in res.stdout
+        except (OSError, subprocess.SubprocessError):
+            pass
+
+    kitty = shutil.which("kitty") or "kitty"
+    items = [
+        {
+            "type": "app",
+            "label": "NixOS Root Shell" if running else "Start NixOS & Shell",
+            "sub": "Running · machinectl shell" if running else "Stopped · systemd-nspawn",
+            "icon_path": _resolve_icon("utilities-terminal"),
+            "glyph": "",
+            "exec": (
+                f"{shlex.quote(kitty)} -e sh -lc 'machinectl shell root@nixos /bin/sh -lc \"exec bash -i\" || sudo machinectl shell root@nixos /bin/sh -lc \"exec bash -i\"'"
+                if running
+                else f"{shlex.quote(kitty)} -e sh -lc 'sudo machinectl start nixos && sleep 1 && sudo machinectl shell root@nixos /bin/sh -lc \"exec bash -i\"'"
+            ),
+            "terminal": False,
+        },
+        {
+            "type": "app",
+            "label": "nixos-rebuild switch",
+            "sub": "Rebuild NixOS configuration",
+            "icon_path": _resolve_icon("system-software-update"),
+            "glyph": "󰒓",
+            "exec": f"{shlex.quote(kitty)} -e sh -lc 'sudo machinectl shell root@nixos /bin/sh -lc \"nixos-rebuild switch; read -p Done _\"'",
+            "terminal": False,
+        },
+        {
+            "type": "app",
+            "label": "Scan / Open NixApps Manager",
+            "sub": "Refresh NixOS desktop apps cache",
+            "icon_path": _resolve_icon("view-refresh"),
+            "glyph": "↻",
+            "exec": f"python3 {shlex.quote(os.path.join(HOME, '.config/ronan-shell/scripts/nix-launcher.py'))} --standalone",
+            "terminal": False,
+        },
+    ]
+
+    nix_apps_path = os.path.join(CACHE_DIR, "nix-apps.json")
+    if os.path.isfile(nix_apps_path):
+        try:
+            with open(nix_apps_path, "r", encoding="utf-8") as fh:
+                napps = json.load(fh) or []
+            grouped = {}
+            for a in napps:
+                aname = a.get("name", "")
+                aexec = _clean_exec(a.get("exec", ""))
+                if not aname or not aexec:
+                    continue
+                cat = a.get("category") or "Applications"
+                if a.get("terminal"):
+                    cmd = f"{shlex.quote(kitty)} -e sh -lc 'machinectl shell root@nixos /bin/sh -lc {shlex.quote(aexec)}'"
+                else:
+                    wdisp = os.environ.get("WAYLAND_DISPLAY", "wayland-1")
+                    disp = os.environ.get("DISPLAY", ":0")
+                    cmd = f"machinectl shell --setenv=WAYLAND_DISPLAY={shlex.quote(wdisp)} --setenv=DISPLAY={shlex.quote(disp)} root@nixos /bin/sh -lc {shlex.quote(aexec)}"
+                grouped.setdefault(cat, []).append({
+                    "type": "app",
+                    "label": aname,
+                    "sub": cat,
+                    "icon_path": _resolve_icon(a.get("icon")) or _resolve_icon("application-x-executable"),
+                    "glyph": "",
+                    "exec": cmd,
+                    "terminal": False,
+                })
+            if grouped:
+                for cat in sorted(grouped):
+                    c_apps = sorted(grouped[cat], key=lambda x: x["label"].lower())
+                    items.append({
+                        "type": "dir",
+                        "label": cat,
+                        "icon_path": _resolve_icon("folder"),
+                        "glyph": "󰉋",
+                        "children": c_apps,
+                        "count": len(c_apps),
+                    })
+        except (OSError, ValueError):
+            pass
+
+    if running:
+        items.append({
+            "type": "app",
+            "label": "Poweroff NixOS",
+            "sub": "Stop nixos container",
+            "icon_path": _resolve_icon("system-shutdown"),
+            "glyph": "󰐥",
+            "exec": "pkexec machinectl poweroff nixos",
+            "terminal": False,
+        })
+
+    return {
+        "kind": "nix-launcher",
+        "title": "NixOS",
+        "icon_path": _resolve_icon("nix-snowflake"),
+        "glyph": "",
+        "items": _prune(items),
+    }
+
+
+def _resolve_bsd_icon(icon_name):
+    if icon_name:
+        bsd_icon_dir = os.path.join(CACHE_DIR, "bsd-icons")
+        for ext in ("", ".png", ".svg", ".xpm"):
+            cand = os.path.join(bsd_icon_dir, icon_name + ext)
+            if os.path.isfile(cand):
+                return _to_file_uri(cand)
+        uri = _resolve_icon(icon_name)
+        if uri:
+            return uri
+    return _resolve_icon("application-x-executable")
+
+
+def _build_bsd():
+    items = []
+    inst_path = os.path.join(CACHE_DIR, "bsd-cache", "instances.json")
+    instances = []
+    try:
+        with open(inst_path, "r", encoding="utf-8") as fh:
+            instances = json.load(fh) or []
+    except (OSError, ValueError):
+        instances = []
+
+    bsdctl = os.path.join(HOME, ".local", "bin", "bsdctl")
+    kitty = shutil.which("kitty") or "kitty"
+    for inst in instances:
+        name = inst.get("name", "default")
+        running = bool(inst.get("running", False))
+        state = inst.get("state", "Stopped")
+        children = [
+            {
+                "type": "app",
+                "label": f"SSH Shell ({name})",
+                "sub": inst.get("ssh", "FreeBSD shell"),
+                "icon_path": _resolve_icon("utilities-terminal"),
+                "glyph": "󰆍",
+                "exec": f"{shlex.quote(kitty)} -e {shlex.quote(bsdctl)} shell {shlex.quote(name)}",
+                "terminal": False,
+            },
+        ]
+        apps_path = os.path.join(CACHE_DIR, "bsd-cache", f"{name}.json")
+        if os.path.isfile(apps_path):
+            try:
+                with open(apps_path, "r", encoding="utf-8") as fh:
+                    apps = json.load(fh) or []
+                grouped = {}
+                for a in apps:
+                    aname = a.get("name", "")
+                    aexec = _clean_exec(a.get("exec", ""))
+                    if not aname or not aexec:
+                        continue
+                    cat = a.get("category") or "Other"
+                    grouped.setdefault(cat, []).append({
+                        "type": "app",
+                        "label": aname,
+                        "sub": cat,
+                        "icon_path": _resolve_bsd_icon(a.get("icon", "")),
+                        "glyph": "",
+                        "exec": f"{shlex.quote(bsdctl)} gui {shlex.quote(name)} -- {aexec}",
+                        "terminal": False,
+                    })
+                for cat in sorted(grouped):
+                    cat_apps = sorted(grouped[cat], key=lambda x: x["label"].lower())
+                    children.append({
+                        "type": "dir",
+                        "label": cat,
+                        "icon_path": _resolve_icon("folder"),
+                        "glyph": "󰉋",
+                        "children": cat_apps,
+                        "count": len(cat_apps),
+                    })
+            except (OSError, ValueError):
+                pass
+        children.append({
+            "type": "app",
+            "label": f"{'Stop' if running else 'Start'} {name}",
+            "sub": f"State: {state}",
+            "icon_path": _resolve_icon("process-stop" if running else "media-playback-start"),
+            "glyph": "󰓛" if running else "󰐊",
+            "exec": f"{shlex.quote(bsdctl)} {'stop' if running else 'start'} {shlex.quote(name)}",
+            "terminal": False,
+        })
+        items.append({
+            "type": "dir",
+            "label": f"{name}*" if inst.get("default") else name,
+            "sub": state,
+            "icon_path": _resolve_icon("distributor-logo-freebsd"),
+            "glyph": "",
+            "children": children,
+            "count": len(children),
+        })
+
+    return {
+        "kind": "bsd-launcher",
+        "title": "FreeBSD VMs",
+        "icon_path": _resolve_icon("distributor-logo-freebsd"),
+        "glyph": "",
+        "items": _prune(items),
+    }
+
+
+def main():
+    kind = sys.argv[1] if len(sys.argv) > 1 else "launcher"
+    if kind in ("launcher", "kali-launcher", "db-launcher"):
+        tree = ronan_common.load_menu()
+    else:
+        tree = None
+
+    if kind == "db-launcher":
+        data = _build_db(tree)
+    elif kind == "nix-launcher":
+        data = _build_nix()
+    elif kind == "bsd-launcher":
+        data = _build_bsd()
+    elif kind == "kali-launcher":
+        data = _build_kali(tree)
+    else:
+        data = _build_launcher(tree)
+    print(json.dumps(data, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()

@@ -3566,13 +3566,14 @@ def render_waybar_css(theme, bar_pos="top", bar_opacity=0.78, plugin_bar_modules
     if not vertical:
         for tpl in (
             os.path.expanduser("~/.config/waybar/style.rpg.css"),
+            "/home/ronancalloway/Ronan-Shell-Modern/waybar/style.css",
             "/home/ronancalloway/Ronan-Shell-Workspace/waybar/style.css",
         ):
             try:
                 if os.path.isfile(tpl) and os.path.realpath(tpl) != os.path.realpath(os.path.expanduser("~/.config/waybar/style.css")):
                     with open(tpl, "r", encoding="utf-8") as fh:
                         raw = fh.read()
-                    if "Rounded Horizontal Bar" in raw:
+                    if ("Modern Notch Bar" in raw or "Rounded Horizontal Bar" in raw):
                         alpha = max(0.35, min(0.98, float(bar_opacity)))
                         raw = raw.replace("rgba(18, 14, 11, 0.94)", f"rgba(18, 14, 11, {alpha:.2f})")
                         acc = t.get("accent") or "#f5bf56"

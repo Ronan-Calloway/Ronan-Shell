@@ -1,0 +1,954 @@
+// Ronan Shell Modern Hierarchical Popup Menus (Quickshell / QtQuick)
+// Unified cascading menus for: Apps, DB (Distrobox), Nix, BSD, Kali
+// - Exact XDG/GMenu & container hierarchies with real app/category icons
+// - Pure cascading floating boxes: NO empty placeholder columns!
+// - Supports up to 3 cascading submenu levels + live search + user/power footer
+
+import QtQuick
+import QtQuick.Layouts
+import Quickshell
+import Quickshell.Io
+import Quickshell.Wayland
+import Quickshell.Widgets
+
+ShellRoot {
+    id: root
+
+    readonly property string homeDir: Quickshell.env("HOME") || ""
+    readonly property string palettePath: homeDir + "/.cache/ronan-shell/wallswitch-palette.json"
+    readonly property string avatarPath: homeDir + "/.cache/ronan-shell/avatar-circle.png"
+    readonly property string lockscriptPath: homeDir + "/.config/ronan-shell/scripts/lockscreen.sh"
+    readonly property string userName: "Ronan Calloway"
+
+    FileView {
+        id: paletteFile
+        path: root.palettePath
+        watchChanges: true
+        blockLoading: true
+        printErrors: false
+        onFileChanged: reload()
+    }
+
+    readonly property var pal: {
+        const raw = paletteFile.text()
+        if (!raw || raw.length === 0) return ({})
+        try {
+            const obj = JSON.parse(raw)
+            return (obj && typeof obj === "object") ? obj : ({})
+        } catch (e) { return ({}) }
+    }
+
+    function palColor(key, fallback) {
+        const v = root.pal ? root.pal[key] : undefined
+        return (typeof v === "string" && v.length > 0) ? v : fallback
+    }
+
+    function withAlpha(c, a) {
+        return Qt.rgba(c.r, c.g, c.b, a)
+    }
+
+    // ---- Modern Warm Obsidian & Amber Glass palette ----
+    readonly property color cBgDeep: palColor("surface", "#141210")
+    readonly property color cBgCard: palColor("surface_container", "#1d1a16")
+    readonly property color cBgSoft: palColor("surface_container_high", "#2a251e")
+    readonly property color cHover: "#2e2921"
+    readonly property color cText: palColor("on_surface", "#f5f1e6")
+    readonly property color cSub: palColor("on_surface_variant", "#c4bba8")
+    readonly property color cMuted: "#968c7a"
+    readonly property color cAccent: palColor("primary", "#f5bf56")
+    readonly property color cOnAccent: palColor("on_primary", "#141210")
+    readonly property color cOutline: palColor("outline", "#524738")
+    readonly property color cRed: "#d46a5f"
+
+    readonly property string fSans: "Adwaita Sans, Noto Sans"
+    readonly property string fMono: "JetBrainsMono Nerd Font Mono"
+
+    // ---- Menu state ----
+    property bool opened: false
+    property string activeKind: "launcher"
+    property string menuTitle: "Applications"
+    property string menuGlyph: "󰣇"
+    property string menuIconPath: ""
+    property bool loadingMenu: false
+    property var menuCache: ({})
+    property var rootItems: []
+
+    property var sub1Items: []
+    property string sub1Title: ""
+    property string sub1IconPath: ""
+    property int sub1ParentIdx: -1
+    property int sub1AnchorY: 0
+
+    property var sub2Items: []
+    property string sub2Title: ""
+    property string sub2IconPath: ""
+    property int sub2ParentIdx: -1
+    property int sub2AnchorY: 0
+
+    property var sub3Items: []
+    property string sub3Title: ""
+    property string sub3IconPath: ""
+    property int sub3ParentIdx: -1
+    property int sub3AnchorY: 0
+
+    property string searchQuery: ""
+
+    function defaultMetaFor(kind) {
+        if (kind === "kali-launcher") return { title: "Kali Linux Tools", glyph: "" }
+        if (kind === "db-launcher") return { title: "Distrobox Containers", glyph: "󰆦" }
+        if (kind === "nix-launcher") return { title: "NixOS", glyph: "" }
+        if (kind === "bsd-launcher") return { title: "FreeBSD VMs", glyph: "" }
+        return { title: "Applications", glyph: "󰣇" }
+    }
+
+    readonly property var filteredRoot: {
+        const q = searchQuery.trim().toLowerCase()
+        if (!q) return rootItems
+        const hits = []
+        function walk(list, prefix) {
+            for (let i = 0; i < list.length; i++) {
+                const it = list[i]
+                if (it.type === "dir") {
+                    walk(it.children || [], prefix ? (prefix + " › " + it.label) : it.label)
+                } else {
+                    const hay = ((it.label || "") + " " + (it.sub || "") + " " + prefix).toLowerCase()
+                    if (hay.indexOf(q) !== -1) {
+                        hits.push({
+                            type: "app",
+                            label: it.label,
+                            sub: prefix || it.sub || "",
+                            icon_path: it.icon_path || "",
+                            glyph: it.glyph || "󰣆",
+                            exec: it.exec || "",
+                            terminal: !!it.terminal
+                        })
+                    }
+                }
+            }
+        }
+        walk(rootItems, "")
+        return hits.slice(0, 80)
+    }
+
+    function applyMenuPayload(kind, obj) {
+        if (!obj) return
+        if (root.activeKind === kind) {
+            root.menuTitle = obj.title || root.defaultMetaFor(kind).title
+            root.menuGlyph = obj.glyph || root.defaultMetaFor(kind).glyph
+            root.menuIconPath = obj.icon_path || ""
+            root.rootItems = obj.items || []
+            root.loadingMenu = false
+            root.clearSub1()
+        }
+    }
+
+    function loadKind(kind, backgroundOnly) {
+        if (!backgroundOnly && root.menuCache[kind]) {
+            root.applyMenuPayload(kind, root.menuCache[kind])
+        }
+        if (backgroundOnly) {
+            bgProc.targetKind = kind
+            bgProc.command = ["python3", Quickshell.shellPath("menu_data.py"), kind]
+            bgProc.running = false
+            bgProc.running = true
+        } else {
+            dataProc.targetKind = kind
+            dataProc.command = ["python3", Quickshell.shellPath("menu_data.py"), kind]
+            dataProc.running = false
+            dataProc.running = true
+        }
+    }
+
+    function openMenu(kind) {
+        const k = kind || "launcher"
+        if (opened && activeKind === k) {
+            closeMenu()
+            return
+        }
+        activeKind = k
+        searchQuery = ""
+        clearSub1()
+        if (menuCache[k]) {
+            applyMenuPayload(k, menuCache[k])
+        } else {
+            const meta = defaultMetaFor(k)
+            menuTitle = meta.title
+            menuGlyph = meta.glyph
+            menuIconPath = ""
+            rootItems = []
+            loadingMenu = true
+        }
+        opened = true
+        loadKind(k, false)
+    }
+
+    function closeMenu() {
+        opened = false
+        clearSub1()
+        searchQuery = ""
+    }
+
+    function clearSub1() {
+        sub1Items = []
+        sub1Title = ""
+        sub1IconPath = ""
+        sub1ParentIdx = -1
+        clearSub2()
+    }
+
+    function clearSub2() {
+        sub2Items = []
+        sub2Title = ""
+        sub2IconPath = ""
+        sub2ParentIdx = -1
+        clearSub3()
+    }
+
+    function clearSub3() {
+        sub3Items = []
+        sub3Title = ""
+        sub3IconPath = ""
+        sub3ParentIdx = -1
+    }
+
+    function launchItem(item) {
+        if (!item || !item.exec) return
+        const cmd = item.terminal
+            ? ["kitty", "-e", "sh", "-c", item.exec]
+            : ["sh", "-c", "nohup " + item.exec + " >/dev/null 2>&1 &"]
+        launchProc.command = cmd
+        launchProc.running = false
+        launchProc.running = true
+        closeMenu()
+    }
+
+    function runPowerAction(cmdArr) {
+        launchProc.command = cmdArr
+        launchProc.running = false
+        launchProc.running = true
+        closeMenu()
+    }
+
+    IpcHandler {
+        target: "menus"
+        function toggle(kind: string): void {
+            root.openMenu(kind || "launcher")
+        }
+        function showMenu(kind: string): void {
+            if (root.opened && root.activeKind === kind) return
+            root.openMenu(kind || "launcher")
+        }
+        function hide(): void {
+            root.closeMenu()
+        }
+        function isOpen(): string {
+            return root.opened ? "1" : "0"
+        }
+    }
+
+    // Pre-warm all 5 menu caches sequentially on separate bgProc so interactive clicks never collide
+    property int prewarmStep: 0
+    Timer {
+        interval: 450
+        running: true
+        repeat: true
+        onTriggered: {
+            const order = ["launcher", "kali-launcher", "db-launcher", "nix-launcher", "bsd-launcher"]
+            if (root.prewarmStep >= order.length) {
+                running = false
+                return
+            }
+            if (!bgProc.running) {
+                root.loadKind(order[root.prewarmStep], true)
+                root.prewarmStep++
+            }
+        }
+    }
+
+    Process {
+        id: dataProc
+        property string targetKind: "launcher"
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const obj = JSON.parse(text)
+                    const nextCache = Object.assign({}, root.menuCache)
+                    nextCache[dataProc.targetKind] = obj
+                    root.menuCache = nextCache
+                    root.applyMenuPayload(dataProc.targetKind, obj)
+                } catch (e) {
+                    if (dataProc.targetKind === root.activeKind && !root.menuCache[dataProc.targetKind]) {
+                        root.rootItems = []
+                        root.loadingMenu = false
+                    }
+                }
+            }
+        }
+    }
+
+    Process {
+        id: bgProc
+        property string targetKind: "launcher"
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const obj = JSON.parse(text)
+                    const nextCache = Object.assign({}, root.menuCache)
+                    nextCache[bgProc.targetKind] = obj
+                    root.menuCache = nextCache
+                    if (root.opened && root.activeKind === bgProc.targetKind) {
+                        root.applyMenuPayload(bgProc.targetKind, obj)
+                    }
+                } catch (e) {}
+            }
+        }
+    }
+
+    Process {
+        id: launchProc
+    }
+
+    component PowerBtn: Rectangle {
+        id: pbtn
+        property string glyph: ""
+        property bool danger: false
+        signal triggered()
+
+        width: 34
+        height: 34
+        radius: 10
+        color: pMouse.containsMouse
+            ? (danger ? root.withAlpha(root.cRed, 0.24) : root.cHover)
+            : root.cBgSoft
+        border.width: 1
+        border.color: pMouse.containsMouse
+            ? (danger ? root.withAlpha(root.cRed, 0.65) : root.withAlpha(root.cAccent, 0.50))
+            : root.withAlpha(root.cOutline, 0.35)
+
+        Behavior on color { ColorAnimation { duration: 120 } }
+        Behavior on border.color { ColorAnimation { duration: 120 } }
+
+        Text {
+            anchors.centerIn: parent
+            text: pbtn.glyph
+            color: pMouse.containsMouse ? (pbtn.danger ? root.cRed : root.cAccent) : root.cSub
+            font.family: root.fMono
+            font.pixelSize: 15
+        }
+
+        MouseArea {
+            id: pMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: pbtn.triggered()
+        }
+    }
+
+    // ---- Reusable modern cascading menu card ----
+    component MenuBox: Rectangle {
+        id: box
+        property string headerTitle: ""
+        property string headerGlyph: ""
+        property string headerIconPath: ""
+        property var items: []
+        property int activeIdx: -1
+        property bool showSearch: false
+        property bool showFooter: false
+        property bool isLoading: false
+        property bool shown: false
+        signal itemHovered(int idx, var item, real rowY)
+        signal itemClicked(int idx, var item, real rowY)
+
+        width: showFooter ? 324 : 258
+        height: Math.min(showFooter ? 520 : 500, mainRow.implicitHeight + 16)
+        radius: 15
+        color: root.withAlpha(root.cBgDeep, 0.95)
+        border.width: 1
+        border.color: root.withAlpha(root.cAccent, 0.22)
+        clip: true
+        visible: opacity > 0.01
+
+        opacity: shown ? 1 : 0
+        scale: shown ? 1 : 0.96
+        transformOrigin: Item.TopLeft
+
+        Behavior on opacity { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+        Behavior on scale { NumberAnimation { duration: 165; easing.type: Easing.OutCubic } }
+
+        // Subtle top gold sheen
+        Rectangle {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.leftMargin: 16
+            anchors.rightMargin: 16
+            anchors.topMargin: 1
+            height: 1
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: "#00f5bf56" }
+                GradientStop { position: 0.5; color: "#66f5bf56" }
+                GradientStop { position: 1.0; color: "#00f5bf56" }
+            }
+        }
+
+        RowLayout {
+            id: mainRow
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.margins: 8
+            spacing: 8
+
+            // ---- Left vertical rail (emblem + quick tools + power buttons + crisp circular avatar) ----
+            Rectangle {
+                Layout.preferredWidth: 50
+                Layout.fillHeight: true
+                Layout.minimumHeight: 410
+                radius: 12
+                color: root.cBgCard
+                border.width: 1
+                border.color: root.withAlpha(root.cOutline, 0.32)
+                visible: box.showFooter
+
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.topMargin: 10
+                    anchors.bottomMargin: 10
+                    spacing: 7
+
+                    // Top menu emblem (BlackArch / Kali / DB / Nix / BSD)
+                    Item {
+                        Layout.alignment: Qt.AlignHCenter
+                        Layout.preferredWidth: 26
+                        Layout.preferredHeight: 26
+                        Image {
+                            id: railImg
+                            anchors.fill: parent
+                            source: box.headerIconPath
+                            sourceSize: Qt.size(52, 52)
+                            mipmap: true
+                            smooth: true
+                            asynchronous: true
+                            visible: status === Image.Ready
+                        }
+                        Text {
+                            anchors.centerIn: parent
+                            text: box.headerGlyph
+                            color: root.cAccent
+                            font.family: root.fMono
+                            font.pixelSize: 18
+                            visible: railImg.status !== Image.Ready
+                        }
+                    }
+
+                    Rectangle {
+                        Layout.alignment: Qt.AlignHCenter
+                        width: 26
+                        height: 1
+                        color: root.withAlpha(root.cOutline, 0.35)
+                    }
+
+                    // Quick utility shortcuts
+                    PowerBtn {
+                        Layout.alignment: Qt.AlignHCenter
+                        glyph: "󰆍"
+                        onTriggered: root.runPowerAction(["kitty"])
+                    }
+                    PowerBtn {
+                        Layout.alignment: Qt.AlignHCenter
+                        glyph: "󰉋"
+                        onTriggered: root.runPowerAction(["sh", "-c", "xdg-open ~ >/dev/null 2>&1 &"])
+                    }
+                    PowerBtn {
+                        Layout.alignment: Qt.AlignHCenter
+                        glyph: "󰒓"
+                        onTriggered: root.runPowerAction([root.homeDir + "/.config/ronan-shell/scripts/ronan-ctl", "toggle", "ronan-settings"])
+                    }
+
+                    Item { Layout.fillHeight: true }
+
+                    // Vertical power stack
+                    PowerBtn {
+                        Layout.alignment: Qt.AlignHCenter
+                        glyph: "󰐥"
+                        danger: true
+                        onTriggered: root.runPowerAction(["systemctl", "poweroff"])
+                    }
+                    PowerBtn {
+                        Layout.alignment: Qt.AlignHCenter
+                        glyph: "󰜉"
+                        onTriggered: root.runPowerAction(["systemctl", "reboot"])
+                    }
+                    PowerBtn {
+                        Layout.alignment: Qt.AlignHCenter
+                        glyph: "󰍃"
+                        onTriggered: root.runPowerAction(["niri", "msg", "action", "quit", "--skip-confirmation"])
+                    }
+                    PowerBtn {
+                        Layout.alignment: Qt.AlignHCenter
+                        glyph: "󰌾"
+                        onTriggered: root.runPowerAction(["sh", "-c", root.lockscriptPath])
+                    }
+
+                    Rectangle {
+                        Layout.alignment: Qt.AlignHCenter
+                        width: 26
+                        height: 1
+                        color: root.withAlpha(root.cOutline, 0.35)
+                    }
+
+                    // Crisp high-res circular user avatar (512px source decoded at exact physical DPI, no mipmap blur)
+                    Rectangle {
+                        Layout.alignment: Qt.AlignHCenter
+                        Layout.preferredWidth: 38
+                        Layout.preferredHeight: 38
+                        radius: 19
+                        color: root.cBgSoft
+                        border.width: 1
+                        border.color: root.withAlpha(root.cAccent, 0.78)
+                        Image {
+                            anchors.fill: parent
+                            anchors.margins: 1
+                            source: "file://" + root.avatarPath
+                            fillMode: Image.PreserveAspectFit
+                            sourceSize.width: Math.max(32, Math.round(width * (Screen.devicePixelRatio || 1)))
+                            sourceSize.height: Math.max(32, Math.round(height * (Screen.devicePixelRatio || 1)))
+                            mipmap: false
+                            smooth: true
+                            asynchronous: true
+                        }
+                    }
+                }
+            }
+
+            ColumnLayout {
+                id: col
+                Layout.fillWidth: true
+                Layout.alignment: Qt.AlignTop
+                spacing: 5
+
+            // Header
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.leftMargin: 6
+                Layout.rightMargin: 6
+                Layout.topMargin: 2
+                Layout.bottomMargin: 2
+                spacing: 8
+                visible: box.headerTitle.length > 0
+
+                Item {
+                    Layout.preferredWidth: 17
+                    Layout.preferredHeight: 17
+                    Image {
+                        id: hdrImg
+                        anchors.fill: parent
+                        source: box.headerIconPath
+                        sourceSize: Qt.size(17, 17)
+                        smooth: true
+                        asynchronous: true
+                        visible: status === Image.Ready
+                    }
+                    Text {
+                        anchors.centerIn: parent
+                        text: box.headerGlyph
+                        color: root.cAccent
+                        font.family: root.fMono
+                        font.pixelSize: 13
+                        visible: hdrImg.status !== Image.Ready
+                    }
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: box.headerTitle
+                    color: root.cText
+                    font.family: root.fSans
+                    font.pixelSize: 12
+                    font.bold: true
+                    elide: Text.ElideRight
+                }
+                Rectangle {
+                    width: countLbl.implicitWidth + 12
+                    height: 18
+                    radius: 9
+                    color: root.cBgCard
+                    border.width: 1
+                    border.color: root.withAlpha(root.cOutline, 0.35)
+                    Text {
+                        id: countLbl
+                        anchors.centerIn: parent
+                        text: box.isLoading ? "..." : box.items.length
+                        color: root.cSub
+                        font.family: root.fMono
+                        font.pixelSize: 9
+                        font.bold: true
+                    }
+                }
+            }
+
+            // Optional search box (root only)
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 32
+                radius: 9
+                color: root.cBgCard
+                border.width: 1
+                border.color: searchInput.activeFocus ? root.withAlpha(root.cAccent, 0.65) : root.withAlpha(root.cOutline, 0.35)
+                visible: box.showSearch
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 9
+                    anchors.rightMargin: 9
+                    spacing: 6
+                    Text {
+                        text: "󰍉"
+                        color: searchInput.activeFocus ? root.cAccent : root.cMuted
+                        font.family: root.fMono
+                        font.pixelSize: 12
+                    }
+                    TextInput {
+                        id: searchInput
+                        Layout.fillWidth: true
+                        color: root.cText
+                        font.family: root.fSans
+                        font.pixelSize: 11
+                        clip: true
+                        selectByMouse: true
+                        onTextChanged: {
+                            root.searchQuery = text
+                            if (text.trim().length > 0) root.clearSub1()
+                        }
+                        Connections {
+                            target: root
+                            function onOpenedChanged() {
+                                if (root.opened && box.showSearch) {
+                                    searchInput.text = ""
+                                    searchInput.forceActiveFocus()
+                                }
+                            }
+                            function onActiveKindChanged() {
+                                if (box.showSearch) searchInput.text = ""
+                            }
+                        }
+                        Text {
+                            anchors.fill: parent
+                            text: "Cari aplikasi atau perintah..."
+                            color: root.cMuted
+                            font: parent.font
+                            visible: parent.text.length === 0
+                        }
+                    }
+                }
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 1
+                color: root.withAlpha(root.cOutline, 0.25)
+                visible: box.headerTitle.length > 0
+            }
+
+            // Loading / Empty hint when waiting for first load
+            Text {
+                Layout.fillWidth: true
+                Layout.topMargin: 10
+                Layout.bottomMargin: 10
+                horizontalAlignment: Text.AlignHCenter
+                text: box.isLoading ? "Memuat daftar..." : "Tidak ada item"
+                color: root.cMuted
+                font.family: root.fSans
+                font.pixelSize: 11
+                visible: box.items.length === 0
+            }
+
+            ListView {
+                id: listView
+                Layout.fillWidth: true
+                Layout.preferredHeight: Math.min(box.showFooter ? 420 : 420, contentHeight)
+                model: box.items
+                spacing: 2
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                visible: box.items.length > 0
+
+                delegate: Rectangle {
+                    id: row
+                    required property int index
+                    required property var modelData
+                    readonly property bool isDir: modelData.type === "dir"
+                    readonly property bool isActive: box.activeIdx === index
+
+                    width: listView.width
+                    height: (modelData.sub && !isDir) ? 36 : 30
+                    radius: 8
+                    color: (rowMouse.containsMouse || isActive) ? root.cHover : "transparent"
+
+                    Behavior on color { ColorAnimation { duration: 100 } }
+
+                    // Left active gold indicator bar
+                    Rectangle {
+                        anchors.left: parent.left
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 3
+                        height: parent.height - 12
+                        radius: 2
+                        color: root.cAccent
+                        visible: row.isActive
+                    }
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 10
+                        anchors.rightMargin: 8
+                        spacing: 8
+
+                        Item {
+                            Layout.preferredWidth: 18
+                            Layout.preferredHeight: 18
+                            Image {
+                                id: iconImg
+                                anchors.fill: parent
+                                source: row.modelData.icon_path || ""
+                                sourceSize: Qt.size(18, 18)
+                                fillMode: Image.PreserveAspectFit
+                                smooth: true
+                                asynchronous: true
+                                visible: status === Image.Ready
+                            }
+                            Text {
+                                anchors.centerIn: parent
+                                text: row.modelData.glyph || (row.isDir ? "󰉋" : "󰣆")
+                                color: (row.isActive || rowMouse.containsMouse) ? root.cAccent : (row.isDir ? root.cSub : root.cMuted)
+                                font.family: root.fMono
+                                font.pixelSize: 13
+                                horizontalAlignment: Text.AlignHCenter
+                                visible: iconImg.status !== Image.Ready
+                            }
+                        }
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 0
+                            Text {
+                                Layout.fillWidth: true
+                                text: row.modelData.label || ""
+                                color: root.cText
+                                font.family: root.fSans
+                                font.pixelSize: 11
+                                font.weight: row.isDir ? Font.DemiBold : Font.Normal
+                                elide: Text.ElideRight
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                text: row.modelData.sub || ""
+                                color: root.cMuted
+                                font.family: root.fSans
+                                font.pixelSize: 9
+                                elide: Text.ElideRight
+                                visible: !row.isDir && (row.modelData.sub || "").length > 0
+                            }
+                        }
+
+                        Text {
+                            text: row.isDir ? "›" : ""
+                            color: (row.isActive || rowMouse.containsMouse) ? root.cAccent : root.cMuted
+                            font.family: root.fSans
+                            font.pixelSize: 14
+                            font.bold: true
+                            visible: row.isDir
+                        }
+                    }
+
+                    MouseArea {
+                        id: rowMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onEntered: {
+                            const pt = row.mapToItem(overlay, 0, 0)
+                            box.itemHovered(row.index, row.modelData, pt.y)
+                        }
+                        onClicked: {
+                            const pt = row.mapToItem(overlay, 0, 0)
+                            box.itemClicked(row.index, row.modelData, pt.y)
+                        }
+                    }
+                }
+            }
+
+            }
+        }
+    }
+
+    // ---- Full-screen transparent overlay to catch outside clicks & flyout submenus ----
+    PanelWindow {
+        id: win
+        visible: root.opened || rootBox.opacity > 0.01
+        anchors { top: true; left: true; right: true; bottom: true }
+        color: "transparent"
+        exclusionMode: ExclusionMode.Ignore
+        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.keyboardFocus: root.opened ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+
+        Item {
+            id: overlay
+            anchors.fill: parent
+            focus: true
+            Keys.onEscapePressed: root.closeMenu()
+
+            // Click outside closes menu
+            MouseArea {
+                anchors.fill: parent
+                onClicked: root.closeMenu()
+            }
+
+            // Root cascading box (anchored cleanly under the Waybar top-left buttons)
+            MenuBox {
+                id: rootBox
+                x: {
+                    if (root.activeKind === "db-launcher") return 84
+                    if (root.activeKind === "nix-launcher") return 145
+                    if (root.activeKind === "bsd-launcher") return 195
+                    if (root.activeKind === "kali-launcher") return 245
+                    return 8
+                }
+                y: root.opened ? 30 : 20
+                shown: root.opened
+                headerTitle: root.menuTitle
+                headerGlyph: root.menuGlyph
+                headerIconPath: root.menuIconPath
+                items: root.filteredRoot
+                activeIdx: root.sub1ParentIdx
+                showSearch: true
+                showFooter: true
+                isLoading: root.loadingMenu
+
+                Behavior on y { NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
+
+                onItemHovered: function(idx, item, rowY) {
+                    if (item.type === "dir" && item.children && item.children.length > 0) {
+                        if (root.sub1ParentIdx !== idx) {
+                            root.sub1ParentIdx = idx
+                            root.sub1Title = item.label
+                            root.sub1IconPath = item.icon_path || ""
+                            root.sub1Items = item.children
+                            root.sub1AnchorY = Math.max(30, Math.min(overlay.height - 420, rowY - 8))
+                            root.clearSub2()
+                        }
+                    } else if (!root.searchQuery) {
+                        root.clearSub1()
+                    }
+                }
+                onItemClicked: function(idx, item, rowY) {
+                    if (item.type === "dir" && item.children && item.children.length > 0) {
+                        root.sub1ParentIdx = idx
+                        root.sub1Title = item.label
+                        root.sub1IconPath = item.icon_path || ""
+                        root.sub1Items = item.children
+                        root.sub1AnchorY = Math.max(30, Math.min(overlay.height - 420, rowY - 8))
+                        root.clearSub2()
+                    } else {
+                        root.launchItem(item)
+                    }
+                }
+            }
+
+            // Level-1 submenu box (ONLY appears when hovering/clicking a folder with items!)
+            MenuBox {
+                id: sub1Box
+                x: Math.min(rootBox.x + rootBox.width + 6, Math.max(12, overlay.width - width - 12))
+                y: Math.min(Math.max(30, root.sub1AnchorY), Math.max(30, overlay.height - height - 12))
+                shown: root.opened && root.sub1Items.length > 0
+                headerTitle: root.sub1Title
+                headerGlyph: "󰉋"
+                headerIconPath: root.sub1IconPath
+                items: root.sub1Items
+                activeIdx: root.sub2ParentIdx
+
+                onItemHovered: function(idx, item, rowY) {
+                    if (item.type === "dir" && item.children && item.children.length > 0) {
+                        if (root.sub2ParentIdx !== idx) {
+                            root.sub2ParentIdx = idx
+                            root.sub2Title = item.label
+                            root.sub2IconPath = item.icon_path || ""
+                            root.sub2Items = item.children
+                            root.sub2AnchorY = Math.max(30, Math.min(overlay.height - 420, rowY - 8))
+                            root.clearSub3()
+                        }
+                    } else {
+                        root.clearSub2()
+                    }
+                }
+                onItemClicked: function(idx, item, rowY) {
+                    if (item.type === "dir" && item.children && item.children.length > 0) {
+                        root.sub2ParentIdx = idx
+                        root.sub2Title = item.label
+                        root.sub2IconPath = item.icon_path || ""
+                        root.sub2Items = item.children
+                        root.sub2AnchorY = Math.max(30, Math.min(overlay.height - 420, rowY - 8))
+                        root.clearSub3()
+                    } else {
+                        root.launchItem(item)
+                    }
+                }
+            }
+
+            // Level-2 submenu box (ONLY appears when hovering/clicking a nested folder!)
+            MenuBox {
+                id: sub2Box
+                x: Math.min(sub1Box.x + sub1Box.width + 6, Math.max(12, overlay.width - width - 12))
+                y: Math.min(Math.max(30, root.sub2AnchorY), Math.max(30, overlay.height - height - 12))
+                shown: root.opened && root.sub2Items.length > 0
+                headerTitle: root.sub2Title
+                headerGlyph: "󰉋"
+                headerIconPath: root.sub2IconPath
+                items: root.sub2Items
+                activeIdx: root.sub3ParentIdx
+
+                onItemHovered: function(idx, item, rowY) {
+                    if (item.type === "dir" && item.children && item.children.length > 0) {
+                        if (root.sub3ParentIdx !== idx) {
+                            root.sub3ParentIdx = idx
+                            root.sub3Title = item.label
+                            root.sub3IconPath = item.icon_path || ""
+                            root.sub3Items = item.children
+                            root.sub3AnchorY = Math.max(30, Math.min(overlay.height - 420, rowY - 8))
+                        }
+                    } else {
+                        root.clearSub3()
+                    }
+                }
+                onItemClicked: function(idx, item, rowY) {
+                    if (item.type === "dir" && item.children && item.children.length > 0) {
+                        root.sub3ParentIdx = idx
+                        root.sub3Title = item.label
+                        root.sub3IconPath = item.icon_path || ""
+                        root.sub3Items = item.children
+                        root.sub3AnchorY = Math.max(30, Math.min(overlay.height - 420, rowY - 8))
+                    } else {
+                        root.launchItem(item)
+                    }
+                }
+            }
+
+            // Level-3 submenu box (deep hierarchies like Apps -> Kali Linux -> 01 - Info Gathering -> tool)
+            MenuBox {
+                id: sub3Box
+                x: Math.min(sub2Box.x + sub2Box.width + 6, Math.max(12, overlay.width - width - 12))
+                y: Math.min(Math.max(30, root.sub3AnchorY), Math.max(30, overlay.height - height - 12))
+                shown: root.opened && root.sub3Items.length > 0
+                headerTitle: root.sub3Title
+                headerGlyph: "󰉋"
+                headerIconPath: root.sub3IconPath
+                items: root.sub3Items
+
+                onItemClicked: function(idx, item, rowY) {
+                    if (item.type !== "dir") root.launchItem(item)
+                }
+            }
+        }
+    }
+}

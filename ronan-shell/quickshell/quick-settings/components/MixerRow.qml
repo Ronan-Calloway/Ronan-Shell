@@ -2,7 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 
-// Compact audio mixer row: title/subtitle above the Golden Glass line slider.
+// Compact audio mixer row: title/subtitle above the minimalist slider.
 ColumnLayout {
     id: row
 
@@ -14,27 +14,28 @@ ColumnLayout {
     property real to: 200
     property bool muted: false
     property string fontFamily: "JetBrainsMono Nerd Font Mono"
-    property color cAccent: "#e9c170"
-    property color cAccentHi: "#ffe5a3"
-    property color cArcane: "#c8955a"
+    property string labelFont: "Adwaita Sans, Noto Sans"
+    property color cAccent: "#f5bf56"
+    property color cAccentHi: "#ffe084"
+    property color cArcane: "#c9944a"
     property color cDanger: "#ef7480"
-    property color cText: "#f3efe2"
-    property color cSub: "#cbbd9f"
+    property color cText: "#f5f1e6"
+    property color cSub: "#c4bba8"
 
     signal moved(real v)
     signal committed(real v)
     signal muteToggled()
 
-    spacing: 1
+    spacing: 2
 
     RowLayout {
         Layout.fillWidth: true
-        spacing: 5
+        spacing: 7
 
         Rectangle {
-            Layout.preferredWidth: 4
-            Layout.preferredHeight: 4
-            rotation: 45
+            Layout.preferredWidth: 6
+            Layout.preferredHeight: 6
+            radius: 3
             Layout.alignment: Qt.AlignVCenter
             color: row.muted ? row.cDanger : row.cAccent
             opacity: 0.9
@@ -45,8 +46,8 @@ ColumnLayout {
             elide: Text.ElideRight
             maximumLineCount: 1
             color: row.cText
-            font.family: row.fontFamily
-            font.pixelSize: 10
+            font.family: row.labelFont
+            font.pixelSize: 12
             font.bold: true
         }
     }
@@ -57,14 +58,14 @@ ColumnLayout {
         elide: Text.ElideRight
         maximumLineCount: 1
         color: row.cSub
-        font.family: row.fontFamily
-        font.pixelSize: 8
+        font.family: row.labelFont
+        font.pixelSize: 10
         opacity: 0.85
     }
 
     PillSlider {
         Layout.fillWidth: true
-        Layout.preferredHeight: 34
+        Layout.preferredHeight: 38
         icon: row.icon
         from: row.from
         to: row.to
@@ -72,7 +73,7 @@ ColumnLayout {
         muted: row.muted
         boosted: row.value > 100
         interactiveIcon: true
-        showTicks: true
+        showTicks: false
         cAccent: row.cAccent
         cAccentHi: row.cAccentHi
         cArcane: row.cArcane
@@ -80,6 +81,7 @@ ColumnLayout {
         cText: row.cText
         cSub: row.cSub
         fontFamily: row.fontFamily
+        labelFont: row.labelFont
         onMoved: (v) => row.moved(v)
         onCommitted: (v) => row.committed(v)
         onIconClicked: row.muteToggled()
