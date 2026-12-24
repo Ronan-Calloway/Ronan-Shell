@@ -311,7 +311,10 @@ def apply_bar_settings(cfg=None, plugin_bar_modules=None):
         ("custom/hermes", "hermes-waybar.py"),
     ):
         if key in wb and isinstance(wb[key], dict):
-            wb[key]["exec"] = f"/usr/bin/python3 ~/.config/ronan-shell/scripts/{base_script}"
+            suffix = " --watch" if base_script == "bsd-waybar.py" else ""
+            wb[key]["exec"] = f"/usr/bin/python3 ~/.config/ronan-shell/scripts/{base_script}{suffix}"
+            if base_script == "bsd-waybar.py":
+                wb[key].pop("interval", None)
             if vertical:
                 wb[key]["rotate"] = rot
             else:

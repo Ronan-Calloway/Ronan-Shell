@@ -116,10 +116,9 @@
     "on-click": "~/.config/ronan-shell/scripts/quickshell-menu-toggle.sh nix-launcher"
   },
   "custom/bsd-apps": {
-    "exec": "/usr/bin/python3 ~/.config/ronan-shell/scripts/bsd-waybar.py",
+    "exec": "/usr/bin/python3 ~/.config/ronan-shell/scripts/bsd-waybar.py --watch",
     "exec-if": "command -v bsdctl >/dev/null 2>&1 || [ -x \"$HOME/.local/bin/bsdctl\" ]",
     "return-type": "json",
-    "interval": 15,
     "on-click": "~/.config/ronan-shell/scripts/quickshell-menu-toggle.sh bsd-launcher"
   },
   "custom/kali-apps": {
