@@ -1,0 +1,33 @@
+use_default_settings: true
+
+general:
+  instance_name: "DrakeSeek"
+  enable_metrics: false
+
+search:
+  safe_search: 0
+  autocomplete: ""
+  default_lang: "auto"
+  formats:
+    - html
+    - json
+
+server:
+  port: 8888
+  bind_address: "127.0.0.1"
+  secret_key: "b8f9c2a1e4d7063a5f19c8e2d4a67b019f3e5c7a2d8b4e6f0a1c3e5d7b9a0f2e"
+  limiter: false
+  image_proxy: true
+  method: "GET"
+
+ui:
+  default_theme: simple
+  results_on_new_tab: false
+  infinite_scroll: false
+
+outgoing:
+  request_timeout: 12.0
+  proxies:
+    all://:
+      - socks5h://127.0.0.1:9050
+

@@ -1,0 +1,6 @@
+SocksPort 127.0.0.1:9050
+DataDirectory /home/ronancalloway/.local/share/ronan-shell/tor-data
+PidFile /run/user/1000/ronan-shell/tor.pid
+Log notice file /run/user/1000/ronan-shell/tor.log
+AvoidDiskWrites 1
+
