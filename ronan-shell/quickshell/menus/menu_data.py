@@ -721,6 +721,66 @@ def _resolve_bsd_icon(icon_name):
     return _resolve_icon("application-x-executable")
 
 
+def _query_bsd_instances_fallback(bsdctl):
+    """Query bsdctl list directly when instances.json is missing or empty."""
+    if not bsdctl or not os.path.exists(bsdctl):
+        return []
+    try:
+        res = subprocess.run(
+            [bsdctl, "list"],
+            text=True,
+            capture_output=True,
+            timeout=2,
+        )
+        if res.returncode != 0:
+            return []
+    except (OSError, subprocess.SubprocessError):
+        return []
+
+    instances = []
+    for line in res.stdout.splitlines():
+        s = line.strip()
+        if not s or s.startswith("NAME ") or s.startswith("No "):
+            continue
+        parts = s.split()
+        if len(parts) < 7:
+            continue
+        raw_name = parts[0]
+        is_default = raw_name.endswith("*")
+        name = raw_name.rstrip("*")
+        idx = 1
+        state_tok = parts[idx]
+        idx += 1
+        if idx < len(parts) and parts[idx].startswith("("):
+            state_tok = f"{state_tok} {parts[idx]}"
+            idx += 1
+        ssh_addr = parts[idx] if idx < len(parts) else ""
+        gui_mode = parts[idx + 1] if idx + 1 < len(parts) else "none"
+        cpus = parts[idx + 2] if idx + 2 < len(parts) else ""
+        mem_mib = parts[idx + 3] if idx + 3 < len(parts) else ""
+        instances.append({
+            "name": name,
+            "default": is_default,
+            "state": state_tok,
+            "running": state_tok.lower().startswith("running"),
+            "ssh": ssh_addr,
+            "gui": gui_mode,
+            "cpus": cpus,
+            "mem_mib": mem_mib,
+        })
+    if instances:
+        try:
+            cache_dir = os.path.join(CACHE_DIR, "bsd-cache")
+            os.makedirs(cache_dir, exist_ok=True)
+            tmp = os.path.join(cache_dir, "instances.json.tmp")
+            with open(tmp, "w", encoding="utf-8") as fh:
+                json.dump(instances, fh, indent=2)
+            os.replace(tmp, os.path.join(cache_dir, "instances.json"))
+        except OSError:
+            pass
+    return instances
+
+
 def _build_bsd():
     items = []
     inst_path = os.path.join(CACHE_DIR, "bsd-cache", "instances.json")
@@ -731,7 +791,9 @@ def _build_bsd():
     except (OSError, ValueError):
         instances = []
 
-    bsdctl = os.path.join(HOME, ".local", "bin", "bsdctl")
+    bsdctl = shutil.which("bsdctl") or os.path.join(HOME, ".local", "bin", "bsdctl")
+    if not instances:
+        instances = _query_bsd_instances_fallback(bsdctl)
     kitty = shutil.which("kitty") or "kitty"
     for inst in instances:
         name = inst.get("name", "default")
