@@ -13,6 +13,8 @@ user_pref("font.name.monospace.x-western", "Departure Mono");
 user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
 user_pref("svg.context-properties.content.enabled", true);
 user_pref("browser.compactmode.show", true);
+user_pref("browser.startup.page", 1);
+user_pref("browser.startup.homepage", "file:///home/ronancalloway/.config/ronan-shell/firefox/startpage/index.html");
 
 // --- Clean New Tab (no Pocket, no sponsored tiles/stories, no Mozilla promos) ---
 user_pref("browser.newtabpage.activity-stream.feeds.section.topstories", false);

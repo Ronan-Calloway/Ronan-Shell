@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RonanDrake</title>
+  <link rel="icon" type="image/png" href="rayin-browser-logo.png" />
+  <style>
+    :root {
+      --bg-canvas: #08080b;
+      --bg-surface: #0e0e13;
+      --bg-surface-elevated: #14141b;
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-hover: rgba(255, 255, 255, 0.16);
+      --accent: #f5bf56;
+      --accent-soft: rgba(245, 191, 86, 0.12);
+      --text-primary: #f3efe2;
+      --text-secondary: #a1a5b5;
+      --text-muted: #656a7c;
+      --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+      --font-sans: "Inter", "Adwaita Sans", "Noto Sans", system-ui, sans-serif;
+      --font-mono: "Departure Mono", "JetBrainsMono Nerd Font", monospace;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html,
+    body {
+      min-height: 100vh;
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    body {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 32px 24px;
+    }
+
+    .shell {
+      width: 100%;
+      max-width: 780px;
+      display: flex;
+      flex-direction: column;
+      gap: 32px;
+    }
+
+    /* ---- Header (Centered Hero Brand + Top-Right Clock) ---- */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+    }
+
+    .brand-mark {
+      width: 84px;
+      height: 84px;
+      object-fit: contain;
+      filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.55));
+    }
+
+    .brand-name {
+      font-family: var(--font-mono);
+      font-size: 2.25rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--accent);
+    }
+
+    .chrono {
+      position: fixed;
+      top: 24px;
+      right: 28px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      z-index: 10;
+    }
+
+    .chrono-time {
+      font-size: 1.125rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      line-height: 1.2;
+    }
+
+    .chrono-date {
+      margin-top: 4px;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    /* ---- Primary Focal Anchor: Unified Command Bar ---- */
+    /* Outer radius 12px, padding 6px -> inner radius 6px */
+    .command-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      transition: border-color 140ms var(--ease-out), background-color 140ms var(--ease-out);
+    }
+
+    .command-bar:hover {
+      border-color: var(--border-hover);
+    }
+
+    .command-bar:focus-within {
+      border-color: var(--accent);
+      background-color: var(--bg-surface-elevated);
+    }
+
+    .engine-select-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .engine-select {
+      appearance: none;
+      background-color: var(--bg-surface-elevated);
+      color: var(--accent);
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      padding: 8px 28px 8px 12px;
+      font-family: var(--font-mono);
+      font-size: 0.8125rem;
+      font-weight: 500;
+      line-height: 1.2;
+      cursor: pointer;
+      transition: border-color 140ms var(--ease-out), background-color 140ms var(--ease-out), transform 60ms var(--ease-out);
+    }
+
+    .engine-select:hover {
+      border-color: var(--border-hover);
+      background-color: #1a1a22;
+    }
+
+    .engine-select:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .engine-select:active {
+      transform: scale(0.97);
+    }
+
+    .engine-chevron {
+      position: absolute;
+      right: 9px;
+      pointer-events: none;
+      color: var(--text-muted);
+    }
+
+    .search-icon {
+      flex-shrink: 0;
+      color: var(--text-muted);
+      margin-left: 4px;
+      transition: color 140ms var(--ease-out);
+    }
+
+    .command-bar:focus-within .search-icon {
+      color: var(--accent);
+    }
+
+    .search-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+    }
+
+    .search-input {
+      flex: 1;
+      min-width: 0;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 0.9375rem;
+      line-height: 1.5;
+      padding: 8px 4px;
+    }
+
+    .search-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .kbd-chip {
+      flex-shrink: 0;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      padding: 4px 8px;
+      margin-right: 4px;
+      user-select: none;
+    }
+
+    /* ---- Open Typographic Directory (Borderless Columns) ---- */
+    .directory {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 24px;
+      padding-top: 24px;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    .dir-col {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .dir-heading {
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .dir-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .dir-link {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 8px;
+      margin-inline: -8px;
+      border-radius: 6px;
+      text-decoration: none;
+      font-size: 0.875rem;
+      color: var(--text-secondary);
+      transition: color 120ms var(--ease-out), background-color 120ms var(--ease-out), transform 60ms var(--ease-out);
+    }
+
+    .dir-link:hover {
+      color: var(--text-primary);
+      background-color: var(--accent-soft);
+    }
+
+    .dir-link:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+      color: var(--text-primary);
+    }
+
+    .dir-link:active {
+      transform: scale(0.97);
+    }
+
+    .dir-arrow {
+      opacity: 0;
+      color: var(--accent);
+      transform: translateX(-3px);
+      transition: opacity 120ms var(--ease-out), transform 120ms var(--ease-out);
+      flex-shrink: 0;
+    }
+
+    .dir-link:hover .dir-arrow,
+    .dir-link:focus-visible .dir-arrow {
+      opacity: 1;
+      transform: translateX(0);
+    }
+
+    /* ---- Quiet Footer & Collapsible Notes Drawer ---- */
+    .footer-area {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    .footer-bar {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 16px;
+    }
+
+    .notes-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 6px;
+      background: transparent;
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: border-color 140ms var(--ease-out), color 140ms var(--ease-out), background-color 140ms var(--ease-out), transform 60ms var(--ease-out);
+    }
+
+    .notes-toggle:hover {
+      border-color: var(--border-hover);
+      color: var(--text-primary);
+      background-color: var(--bg-surface);
+    }
+
+    .notes-toggle:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .notes-toggle:active {
+      transform: scale(0.97);
+    }
+
+    .notes-toggle[aria-expanded="true"] {
+      border-color: var(--accent);
+      color: var(--accent);
+      background-color: var(--accent-soft);
+    }
+
+    .notes-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 99px;
+      background-color: var(--accent);
+      display: none;
+    }
+
+    .notes-dot.has-content {
+      display: inline-block;
+    }
+
+    /* Outer radius 12px, padding 12px -> inner elements 6px */
+    .notes-drawer {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .notes-drawer[hidden] {
+      display: none;
+    }
+
+    .notes-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .notes-label {
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    .notes-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn-ghost {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 6px;
+      background-color: var(--bg-surface-elevated);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      cursor: pointer;
+      transition: border-color 140ms var(--ease-out), color 140ms var(--ease-out), transform 60ms var(--ease-out);
+    }
+
+    .btn-ghost:hover {
+      border-color: var(--border-hover);
+      color: var(--text-primary);
+    }
+
+    .btn-ghost:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .btn-ghost:active {
+      transform: scale(0.97);
+    }
+
+    .notes-input {
+      width: 100%;
+      min-height: 96px;
+      resize: vertical;
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      padding: 10px 12px;
+      font-family: var(--font-mono);
+      font-size: 0.8125rem;
+      line-height: 1.6;
+      outline: none;
+      transition: border-color 140ms var(--ease-out);
+    }
+
+    .notes-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .notes-input:focus {
+      border-color: var(--accent);
+    }
+
+    /* ---- Responsive Linearity ---- */
+    @media (max-width: 720px) {
+      .directory {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .dir-link {
+        min-height: 44px;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .header {
+        flex-direction: column;
+        gap: 12px;
+      }
+      .chrono {
+        position: static;
+        text-align: center;
+      }
+    }
+
+    @media (max-width: 480px) {
+      body {
+        align-items: flex-start;
+        padding: 24px 16px;
+      }
+      .directory {
+        grid-template-columns: 1fr;
+        gap: 20px;
+      }
+      .kbd-chip {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <!-- Header -->
+    <header class="header">
+      <div class="brand">
+        <img class="brand-mark" src="rayin-browser-logo.png" alt="RonanDrake emblem" width="84" height="84" />
+        <span class="brand-name">RonanDrake</span>
+      </div>
+      <div class="chrono" aria-live="off">
+        <div class="chrono-time" id="clockTime">--:-- --</div>
+        <div class="chrono-date" id="clockDate">---</div>
+      </div>
+    </header>
+
+    <!-- Primary Focal Anchor: Unified Command Bar -->
+    <form class="command-bar" id="searchForm" role="search">
+      <div class="engine-select-wrap">
+        <select class="engine-select" id="engineSelect" aria-label="Search engine">
+          <option value="brave">Brave</option>
+          <option value="tor">Ahmia Tor</option>
+          <option value="gh">GitHub</option>
+          <option value="aw">ArchWiki</option>
+          <option value="shodan">Shodan</option>
+          <option value="pplx">Perplexity</option>
+          <option value="yt">YouTube</option>
+        </select>
+        <svg class="engine-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m6 9 6 6 6-6"/>
+        </svg>
+      </div>
+
+      <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="11" cy="11" r="8"/>
+        <path d="m21 21-4.3-4.3"/>
+      </svg>
+
+      <label class="search-label" for="searchInput">Search or enter address</label>
+      <input
+        type="text"
+        class="search-input"
+        id="searchInput"
+        placeholder="Search or enter address..."
+        autocomplete="off"
+        autofocus
+      />
+      <span class="kbd-chip" aria-hidden="true">/</span>
+    </form>
+
+    <!-- Open Typographic Directory -->
+    <nav class="directory" aria-label="Quick links">
+      <div class="dir-col">
+        <h2 class="dir-heading">AI</h2>
+        <ul class="dir-list">
+          <li><a class="dir-link" href="https://openrouter.ai/"><span>OpenRouter</span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
+          <li><a class="dir-link" href="https://www.perplexity.ai/"><span>Perplexity</span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
+          <li><a class="dir-link" href="https://chatgpt.com/"><span>ChatGPT</span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
+          <li><a class="dir-link" href="https://claude.ai/"><span>Claude</span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
+          <li><a class="dir-link" href="https://gemini.google.com/"><span>Gemini</span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
+        </ul>
+      </div>
+
+      <div class="dir-col">
+        <h2 class="dir-heading">Security</h2>
+        <ul class="dir-list">
+          <li><a class="dir-link" href="https://app.hackthebox.com/"><span>Hack The Box</span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
+          <li><a class="dir-link" href="https://www.shodan.io/"><span>Shodan</span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
+          <li><a class="dir-link" href="https://www.virustotal.com/"><span>VirusTotal</span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
+          <li><a class="dir-link" href="https://www.exploit-db.com/"><span>Exploit-DB</span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
+          <li><a class="dir-link" href="https://hackerone.com/"><span>HackerOne</span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
+        </ul>
+      </div>
+
+      <div class="dir-col">
+        <h2 class="dir-heading">Dev</h2>
+        <ul class="dir-list">
+          <li><a class="dir-link" href="https://github.com/"><span>GitHub</span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
+          <li><a class="dir-link" href="https://wiki.archlinux.org/"><span>ArchWiki</span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
+          <li><a class="dir-link" href="https://aur.archlinux.org/"><span>AUR</span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
+          <li><a class="dir-link" href="https://stackoverflow.com/"><span>Stack Overflow</span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
+          <li><a class="dir-link" href="https://developer.mozilla.org/"><span>MDN Docs</span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
+        </ul>
+      </div>
+
+      <div class="dir-col">
+        <h2 class="dir-heading">Daily</h2>
+        <ul class="dir-list">
+          <li><a class="dir-link" href="https://www.youtube.com/"><span>YouTube</span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
+          <li><a class="dir-link" href="https://web.whatsapp.com/"><span>WhatsApp</span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
+          <li><a class="dir-link" href="https://discord.com/app"><span>Discord</span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
+          <li><a class="dir-link" href="https://www.reddit.com/"><span>Reddit</span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
+          <li><a class="dir-link" href="https://open.spotify.com/"><span>Spotify</span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
+        </ul>
+      </div>
+    </nav>
+
+    <!-- Quiet Footer & Collapsible Notes Drawer -->
+    <footer class="footer-area">
+      <div class="footer-bar">
+        <button
+          type="button"
+          class="notes-toggle"
+          id="notesToggle"
+          aria-expanded="false"
+          aria-controls="notesDrawer"
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 20h9"/>
+            <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+          </svg>
+          <span>Notes</span>
+          <span class="notes-dot" id="notesDot" aria-hidden="true"></span>
+        </button>
+      </div>
+
+      <section class="notes-drawer" id="notesDrawer" hidden>
+        <div class="notes-toolbar">
+          <label class="notes-label" for="notesInput">Scratchpad</label>
+          <div class="notes-actions">
+            <button type="button" class="btn-ghost" id="copyNotesBtn">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect width="14" height="14" x="8" y="8" rx="2" ry="2"/>
+                <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
+              </svg>
+              <span id="copyNotesLabel">Copy</span>
+            </button>
+            <button type="button" class="btn-ghost" id="clearNotesBtn">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 6h18"/>
+                <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/>
+                <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
+              </svg>
+              <span>Clear</span>
+            </button>
+          </div>
+        </div>
+        <textarea
+          class="notes-input"
+          id="notesInput"
+          placeholder="Quick notes, links, or commands..."
+        ></textarea>
+      </section>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      const ENGINES = {
+        brave: "https://search.brave.com/search?q=",
+        tor: "https://ahmia.fi/search/?q=",
+        gh: "https://github.com/search?q=",
+        aw: "https://wiki.archlinux.org/index.php?search=",
+        shodan: "https://www.shodan.io/search?query=",
+        pplx: "https://www.perplexity.ai/search?q=",
+        yt: "https://www.youtube.com/results?search_query="
+      };
+
+      const ENGINE_KEY = "ronandrake_engine";
+      const NOTE_KEY = "ronandrake_scratchpad";
+
+      const engineSelect = document.getElementById("engineSelect");
+      const searchForm = document.getElementById("searchForm");
+      const searchInput = document.getElementById("searchInput");
+
+      const savedEngine = localStorage.getItem(ENGINE_KEY);
+      if (savedEngine && ENGINES[savedEngine]) {
+        engineSelect.value = savedEngine;
+      }
+
+      engineSelect.addEventListener("change", () => {
+        localStorage.setItem(ENGINE_KEY, engineSelect.value);
+        searchInput.focus();
+      });
+
+      searchForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const raw = searchInput.value.trim();
+        if (!raw) return;
+
+        if (/^https?:\/\//i.test(raw) || (/^[^\s]+\.[^\s]{2,}$/.test(raw) && !raw.startsWith("@"))) {
+          window.location.href = /^https?:\/\//i.test(raw) ? raw : "https://" + raw;
+          return;
+        }
+
+        const m = raw.match(/^@([a-z]+)\s+(.+)$/i);
+        if (m && ENGINES[m[1].toLowerCase()]) {
+          window.location.href = ENGINES[m[1].toLowerCase()] + encodeURIComponent(m[2]);
+          return;
+        }
+
+        const base = ENGINES[engineSelect.value] || ENGINES.brave;
+        window.location.href = base + encodeURIComponent(raw);
+      });
+
+      // Live 12h AM/PM Clock
+      const clockTime = document.getElementById("clockTime");
+      const clockDate = document.getElementById("clockDate");
+      const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+      const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+      function updateClock() {
+        const now = new Date();
+        let h = now.getHours();
+        const ampm = h >= 12 ? "PM" : "AM";
+        h = h % 12 || 12;
+        clockTime.textContent = `${String(h).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")} ${ampm}`;
+        clockDate.textContent = `${DAYS[now.getDay()]}, ${String(now.getDate()).padStart(2, "0")} ${MONTHS[now.getMonth()]}`;
+      }
+      updateClock();
+      setInterval(updateClock, 1000);
+
+      // Collapsible Scratchpad
+      const notesToggle = document.getElementById("notesToggle");
+      const notesDrawer = document.getElementById("notesDrawer");
+      const notesInput = document.getElementById("notesInput");
+      const notesDot = document.getElementById("notesDot");
+      const copyNotesBtn = document.getElementById("copyNotesBtn");
+      const copyNotesLabel = document.getElementById("copyNotesLabel");
+      const clearNotesBtn = document.getElementById("clearNotesBtn");
+
+      function syncNotesDot() {
+        notesDot.classList.toggle("has-content", notesInput.value.trim().length > 0);
+      }
+
+      function toggleNotes(forceOpen) {
+        const open = typeof forceOpen === "boolean" ? forceOpen : notesDrawer.hidden;
+        notesDrawer.hidden = !open;
+        notesToggle.setAttribute("aria-expanded", String(open));
+        if (open) notesInput.focus();
+      }
+
+      notesInput.value = localStorage.getItem(NOTE_KEY) || "";
+      syncNotesDot();
+
+      notesInput.addEventListener("input", () => {
+        localStorage.setItem(NOTE_KEY, notesInput.value);
+        syncNotesDot();
+      });
+
+      notesToggle.addEventListener("click", () => toggleNotes());
+
+      copyNotesBtn.addEventListener("click", async () => {
+        if (!notesInput.value) return;
+        try {
+          await navigator.clipboard.writeText(notesInput.value);
+          copyNotesLabel.textContent = "Copied";
+          setTimeout(() => { copyNotesLabel.textContent = "Copy"; }, 1200);
+        } catch (_) {}
+      });
+
+      clearNotesBtn.addEventListener("click", () => {
+        notesInput.value = "";
+        localStorage.removeItem(NOTE_KEY);
+        syncNotesDot();
+        notesInput.focus();
+      });
+
+      // Instant 0ms keyboard shortcuts
+      document.addEventListener("keydown", (e) => {
+        if ((e.key === "/" && document.activeElement !== searchInput && document.activeElement !== notesInput) ||
+            ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k")) {
+          e.preventDefault();
+          searchInput.focus();
+          searchInput.select();
+        } else if (e.altKey && e.key.toLowerCase() === "n") {
+          e.preventDefault();
+          toggleNotes();
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

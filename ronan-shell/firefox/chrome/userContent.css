@@ -56,8 +56,10 @@
   /* Replace Firefox logo & wordmark with RonanDrake emblem */
   .logo-and-wordmark {
     display: flex !important;
+    width: 100% !important;
     align-items: center !important;
     justify-content: center !important;
+    margin-inline: auto !important;
     margin-bottom: 26px !important;
     gap: 16px !important;
   }
