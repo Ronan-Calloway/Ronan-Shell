@@ -59,8 +59,8 @@ ShellRoot {
     readonly property color cRed: "#e06c5a"
     readonly property color cGreen: "#8ec07c"
 
-    readonly property string fSans: "Adwaita Sans, Noto Sans"
-    readonly property string fMono: "JetBrainsMono Nerd Font Mono"
+    readonly property string fSans: "Departure Mono"
+    readonly property string fMono: "Departure Mono"
 
     // ---- Drawer & Animation State ----
     property bool opened: false

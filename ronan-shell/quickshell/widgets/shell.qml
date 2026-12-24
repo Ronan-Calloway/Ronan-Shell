@@ -71,8 +71,8 @@ ShellRoot {
     readonly property color cTrack: withAlpha(cText, 0.10)
     readonly property color cHover: withAlpha(cText, 0.08)
 
-    readonly property string fSans: "Electroharmonix"
-    readonly property string fMono: "Electroharmonix"
+    readonly property string fSans: "Departure Mono"
+    readonly property string fMono: "Departure Mono"
 
     // ---- Live state ----
     property string mediaSource: "auto"

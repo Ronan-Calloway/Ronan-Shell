@@ -67,8 +67,8 @@ ShellRoot {
     readonly property color cOnAccent: palColor("on_primary", "#141210")
     readonly property color cOutline: palColor("outline", "#524738")
 
-    readonly property string fSans: "Adwaita Sans, Noto Sans"
-    readonly property string fMono: "JetBrainsMono Nerd Font Mono"
+    readonly property string fSans: "Departure Mono"
+    readonly property string fMono: "Departure Mono"
 
     property bool opened: false
     property bool animClosing: false
