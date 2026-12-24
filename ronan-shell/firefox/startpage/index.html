@@ -109,6 +109,7 @@
     /* ---- Primary Focal Anchor: Unified Command Bar ---- */
     /* Outer radius 12px, padding 6px -> inner radius 6px */
     .command-bar {
+      position: relative;
       display: flex;
       align-items: center;
       gap: 8px;
@@ -128,20 +129,20 @@
       background-color: var(--bg-surface-elevated);
     }
 
-    .engine-select-wrap {
+    .engine-picker-wrap {
       position: relative;
-      display: flex;
-      align-items: center;
       flex-shrink: 0;
     }
 
-    .engine-select {
-      appearance: none;
+    .engine-trigger {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
       background-color: var(--bg-surface-elevated);
       color: var(--accent);
       border: 1px solid var(--border-subtle);
       border-radius: 6px;
-      padding: 8px 28px 8px 12px;
+      padding: 7px 10px;
       font-family: var(--font-mono);
       font-size: 0.8125rem;
       font-weight: 500;
@@ -150,25 +151,128 @@
       transition: border-color 140ms var(--ease-out), background-color 140ms var(--ease-out), transform 60ms var(--ease-out);
     }
 
-    .engine-select:hover {
+    .engine-trigger:hover {
       border-color: var(--border-hover);
       background-color: #1a1a22;
     }
 
-    .engine-select:focus-visible {
+    .engine-trigger:focus-visible {
       outline: 2px solid var(--accent);
       outline-offset: 2px;
     }
 
-    .engine-select:active {
+    .engine-trigger:active {
       transform: scale(0.97);
     }
 
+    .engine-icon {
+      width: 16px;
+      height: 16px;
+      border-radius: 3px;
+      object-fit: contain;
+      flex-shrink: 0;
+    }
+
     .engine-chevron {
-      position: absolute;
-      right: 9px;
-      pointer-events: none;
       color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .engine-popover {
+      position: absolute;
+      top: calc(100% + 8px);
+      left: 0;
+      width: 310px;
+      max-height: 360px;
+      display: flex;
+      flex-direction: column;
+      background-color: #0b0b0f;
+      border: 1px solid var(--border-hover);
+      border-radius: 12px;
+      padding: 8px;
+      gap: 6px;
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.78);
+      z-index: 50;
+    }
+
+    .engine-popover[hidden] {
+      display: none;
+    }
+
+    .engine-filter {
+      width: 100%;
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      padding: 7px 10px;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      outline: none;
+    }
+
+    .engine-filter:focus {
+      border-color: var(--accent);
+    }
+
+    .engine-list {
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding-right: 2px;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(245, 191, 86, 0.35) transparent;
+    }
+
+    .engine-option {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      padding: 7px 8px;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      text-align: left;
+      cursor: pointer;
+      transition: background-color 100ms var(--ease-out), color 100ms var(--ease-out);
+    }
+
+    .engine-option:hover,
+    .engine-option:focus-visible {
+      background-color: var(--accent-soft);
+      color: var(--text-primary);
+      outline: none;
+    }
+
+    .engine-option.active {
+      background-color: rgba(245, 191, 86, 0.18);
+      border-color: rgba(245, 191, 86, 0.42);
+      color: var(--accent);
+    }
+
+    .engine-opt-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .engine-opt-name {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .engine-opt-alias {
+      font-size: 0.6875rem;
+      color: var(--text-muted);
+      flex-shrink: 0;
     }
 
     .search-icon {
@@ -495,19 +599,33 @@
 
     <!-- Primary Focal Anchor: Unified Command Bar -->
     <form class="command-bar" id="searchForm" role="search">
-      <div class="engine-select-wrap">
-        <select class="engine-select" id="engineSelect" aria-label="Search engine">
-          <option value="brave">Brave</option>
-          <option value="tor">Ahmia Tor</option>
-          <option value="gh">GitHub</option>
-          <option value="aw">ArchWiki</option>
-          <option value="shodan">Shodan</option>
-          <option value="pplx">Perplexity</option>
-          <option value="yt">YouTube</option>
-        </select>
-        <svg class="engine-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="m6 9 6 6 6-6"/>
-        </svg>
+      <div class="engine-picker-wrap" id="enginePickerWrap">
+        <button
+          type="button"
+          class="engine-trigger"
+          id="engineTrigger"
+          aria-haspopup="listbox"
+          aria-expanded="false"
+          aria-label="Select search engine"
+        >
+          <img class="engine-icon" id="engineActiveIcon" src="" alt="" width="16" height="16" />
+          <span id="engineActiveName">Brave Search</span>
+          <svg class="engine-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m6 9 6 6 6-6"/>
+          </svg>
+        </button>
+
+        <div class="engine-popover" id="enginePopover" hidden>
+          <input
+            type="text"
+            class="engine-filter"
+            id="engineFilter"
+            placeholder="Filter 60 engines (@drake, @nixpkg, @tor)..."
+            aria-label="Filter search engines"
+            autocomplete="off"
+          />
+          <div class="engine-list" id="engineList" role="listbox"></div>
+        </div>
       </div>
 
       <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -625,31 +743,173 @@
 
   <script>
     (function () {
-      const ENGINES = {
-        brave: "https://search.brave.com/search?q=",
-        tor: "https://ahmia.fi/search/?q=",
-        gh: "https://github.com/search?q=",
-        aw: "https://wiki.archlinux.org/index.php?search=",
-        shodan: "https://www.shodan.io/search?query=",
-        pplx: "https://www.perplexity.ai/search?q=",
-        yt: "https://www.youtube.com/results?search_query="
-      };
+      const FALLBACK_ICON = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f5bf56' stroke-width='2'><circle cx='12' cy='12' r='10'/><path d='M2 12h20'/><path d='M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z'/></svg>";
 
+      const ENGINES = [
+        { key: "brave", name: "Brave Search", alias: "@brave", url: "https://search.brave.com/search?q=", icon: "icons/brave.png" },
+        { key: "drake", name: "DrakeSeek", alias: "@drake", url: "http://127.0.0.1:8888/search?q=", icon: "rayin-browser-logo.png" },
+        { key: "tor", name: "Ahmia (Tor)", alias: "@tor", url: "https://ahmia.fi/search/?q=", icon: "icons/tor.ico" },
+        { key: "ddgonion", name: "DuckDuckGo Onion", alias: "@ddgonion", url: "https://duckduckgogg42xjoc72x3sjasowoarfbgcmvfimaftt6twagswzczad.onion/?q=", icon: "icons/ddgonion.png" },
+        { key: "sp", name: "Startpage", alias: "@sp", url: "https://www.startpage.com/sp/search?query=", icon: "icons/sp.png" },
+        { key: "qwant", name: "Qwant", alias: "@qwant", url: "https://www.qwant.com/?q=", icon: "icons/qwant.png" },
+        { key: "mojeek", name: "Mojeek", alias: "@mojeek", url: "https://www.mojeek.com/search?q=", icon: "icons/mojeek.png" },
+        { key: "metager", name: "MetaGer", alias: "@metager", url: "https://metager.org/meta/meta.ger3?eingabe=", icon: "icons/metager.png" },
+        { key: "swiss", name: "Swisscows", alias: "@swiss", url: "https://swisscows.com/en/web?query=", icon: "icons/swiss.png" },
+        { key: "searx", name: "SearXNG", alias: "@searx", url: "https://searx.be/search?q=", icon: "icons/searx.svg" },
+        { key: "kagi", name: "Kagi", alias: "@kagi", url: "https://kagi.com/search?q=", icon: "icons/kagi.png" },
+        { key: "ecosia", name: "Ecosia", alias: "@ecosia", url: "https://www.ecosia.org/search?q=", icon: "icons/ecosia.png" },
+
+        { key: "pplx", name: "Perplexity", alias: "@pplx", url: "https://www.perplexity.ai/search?q=", icon: "icons/pplx.png" },
+        { key: "phind", name: "Phind", alias: "@phind", url: "https://www.phind.com/search?q=", icon: "icons/phind.svg" },
+        { key: "hf", name: "Hugging Face", alias: "@hf", url: "https://huggingface.co/search/full-text?q=", icon: "icons/hf.png" },
+
+        { key: "aw", name: "ArchWiki", alias: "@aw", url: "https://wiki.archlinux.org/index.php?search=", icon: "icons/aw.png" },
+        { key: "aur", name: "AUR", alias: "@aur", url: "https://aur.archlinux.org/packages?K=", icon: "icons/aur.png" },
+        { key: "nixpkg", name: "NixOS Packages", alias: "@nixpkg", url: "https://search.nixos.org/packages?query=", icon: "icons/nixpkg.png" },
+        { key: "nixopt", name: "NixOS Options", alias: "@nixopt", url: "https://search.nixos.org/options?query=", icon: "icons/nixopt.png" },
+        { key: "deb", name: "Debian Packages", alias: "@deb", url: "https://packages.debian.org/search?keywords=", icon: "icons/deb.png" },
+        { key: "man", name: "Debian Manpages", alias: "@man", url: "https://manpages.debian.org/jump?q=", icon: "icons/man.png" },
+        { key: "ubuntu", name: "Ubuntu Packages", alias: "@ubuntu", url: "https://packages.ubuntu.com/search?keywords=", icon: "icons/ubuntu.png" },
+        { key: "fedora", name: "Fedora Packages", alias: "@fedora", url: "https://packages.fedoraproject.org/search?query=", icon: "icons/fedora.png" },
+        { key: "suse", name: "openSUSE Software", alias: "@suse", url: "https://software.opensuse.org/search?q=", icon: "icons/suse.png" },
+        { key: "alpine", name: "Alpine Packages", alias: "@alpine", url: "https://pkgs.alpinelinux.org/packages?name=", icon: "icons/alpine.png" },
+        { key: "void", name: "Void Packages", alias: "@void", url: "https://voidlinux.org/packages/?q=", icon: "icons/void.png" },
+        { key: "gentoo", name: "Gentoo Packages", alias: "@gentoo", url: "https://packages.gentoo.org/packages/search?q=", icon: "icons/gentoo.png" },
+        { key: "gwiki", name: "Gentoo Wiki", alias: "@gwiki", url: "https://wiki.gentoo.org/index.php?search=", icon: "icons/gwiki.jpg" },
+        { key: "ports", name: "FreeBSD FreshPorts", alias: "@ports", url: "https://www.freshports.org/search.php?query=", icon: "icons/ports.jpg" },
+        { key: "fbsdman", name: "FreeBSD Man", alias: "@fbsdman", url: "https://man.freebsd.org/cgi/man.cgi?query=", icon: "icons/fbsdman.png" },
+        { key: "flat", name: "Flathub", alias: "@flat", url: "https://flathub.org/apps/search?q=", icon: "icons/flat.png" },
+        { key: "repo", name: "Repology", alias: "@repo", url: "https://repology.org/projects/?search=", icon: "icons/repo.png" },
+
+        { key: "shodan", name: "Shodan", alias: "@shodan", url: "https://www.shodan.io/search?query=", icon: "icons/shodan.jpg" },
+        { key: "censys", name: "Censys", alias: "@censys", url: "https://search.censys.io/search?resource=hosts&q=", icon: "icons/censys.jpg" },
+        { key: "vt", name: "VirusTotal", alias: "@vt", url: "https://www.virustotal.com/gui/search/", icon: "icons/vt.png" },
+        { key: "edb", name: "Exploit-DB", alias: "@edb", url: "https://www.exploit-db.com/search?q=", icon: "icons/edb.png" },
+        { key: "nvd", name: "NVD CVE", alias: "@nvd", url: "https://nvd.nist.gov/vuln/search/results?query=", icon: "icons/nvd.png" },
+        { key: "cve", name: "MITRE CVE", alias: "@cve", url: "https://cve.mitre.org/cgi-bin/cvekey.cgi?keyword=", icon: "icons/cve.svg" },
+        { key: "crt", name: "crt.sh", alias: "@crt", url: "https://crt.sh/?q=", icon: "icons/crt.svg" },
+        { key: "urlhaus", name: "URLhaus", alias: "@urlhaus", url: "https://urlhaus.abuse.ch/browse.php?search=", icon: "icons/urlhaus.png" },
+        { key: "ht", name: "HackTricks", alias: "@ht", url: "https://book.hacktricks.wiki/?q=", icon: "icons/ht.jpg" },
+
+        { key: "gh", name: "GitHub", alias: "@gh", url: "https://github.com/search?q=", icon: "icons/gh.png" },
+        { key: "so", name: "Stack Overflow", alias: "@so", url: "https://stackoverflow.com/search?q=", icon: "icons/so.png" },
+        { key: "mdn", name: "MDN Web Docs", alias: "@mdn", url: "https://developer.mozilla.org/en-US/search?q=", icon: "icons/mdn.png" },
+        { key: "devdocs", name: "DevDocs", alias: "@devdocs", url: "https://devdocs.io/#q=", icon: "icons/devdocs.png" },
+        { key: "pypi", name: "PyPI", alias: "@pypi", url: "https://pypi.org/search/?q=", icon: "icons/pypi.png" },
+        { key: "npm", name: "npm", alias: "@npm", url: "https://www.npmjs.com/search?q=", icon: "icons/npm.png" },
+        { key: "crates", name: "crates.io", alias: "@crates", url: "https://crates.io/search?q=", icon: "icons/crates.png" },
+        { key: "go", name: "pkg.go.dev", alias: "@go", url: "https://pkg.go.dev/search?q=", icon: "icons/go.svg" },
+        { key: "docker", name: "Docker Hub", alias: "@docker", url: "https://hub.docker.com/search?q=", icon: "icons/docker.png" },
+
+        { key: "wiki", name: "Wikipedia", alias: "@wiki", url: "https://en.wikipedia.org/wiki/Special:Search?search=", icon: "icons/wiki.png" },
+        { key: "scholar", name: "Google Scholar", alias: "@scholar", url: "https://scholar.google.com/scholar?q=", icon: "icons/scholar.png" },
+        { key: "s2", name: "Semantic Scholar", alias: "@s2", url: "https://www.semanticscholar.org/search?q=", icon: "icons/s2.png" },
+        { key: "arxiv", name: "arXiv", alias: "@arxiv", url: "https://arxiv.org/search/?query=", icon: "icons/arxiv.png" },
+        { key: "ia", name: "Internet Archive", alias: "@ia", url: "https://archive.org/search?query=", icon: "icons/ia.png" },
+        { key: "wayback", name: "Wayback Machine", alias: "@wayback", url: "https://web.archive.org/web/*/", icon: "icons/wayback.png" },
+        { key: "wa", name: "WolframAlpha", alias: "@wa", url: "https://www.wolframalpha.com/input?i=", icon: "icons/wa.png" },
+        { key: "alt", name: "AlternativeTo", alias: "@alt", url: "https://alternativeto.net/browse/search/?q=", icon: "icons/alt.png" },
+        { key: "yt", name: "YouTube", alias: "@yt", url: "https://www.youtube.com/results?search_query=", icon: "icons/yt.png" },
+        { key: "rd", name: "Reddit", alias: "@rd", url: "https://www.reddit.com/search/?q=", icon: "icons/rd.png" }
+      ];
+
+      const ENGINE_MAP = Object.fromEntries(ENGINES.map((e) => [e.key, e]));
       const ENGINE_KEY = "ronandrake_engine";
       const NOTE_KEY = "ronandrake_scratchpad";
 
-      const engineSelect = document.getElementById("engineSelect");
+      const enginePickerWrap = document.getElementById("enginePickerWrap");
+      const engineTrigger = document.getElementById("engineTrigger");
+      const engineActiveIcon = document.getElementById("engineActiveIcon");
+      const engineActiveName = document.getElementById("engineActiveName");
+      const enginePopover = document.getElementById("enginePopover");
+      const engineFilter = document.getElementById("engineFilter");
+      const engineList = document.getElementById("engineList");
       const searchForm = document.getElementById("searchForm");
       const searchInput = document.getElementById("searchInput");
 
-      const savedEngine = localStorage.getItem(ENGINE_KEY);
-      if (savedEngine && ENGINES[savedEngine]) {
-        engineSelect.value = savedEngine;
+      let activeKey = localStorage.getItem(ENGINE_KEY) || "brave";
+      if (!ENGINE_MAP[activeKey]) activeKey = "brave";
+
+      function setActiveEngine(key) {
+        if (!ENGINE_MAP[key]) return;
+        activeKey = key;
+        localStorage.setItem(ENGINE_KEY, key);
+        const eng = ENGINE_MAP[key];
+        engineActiveName.textContent = eng.name;
+        engineActiveIcon.onerror = () => { engineActiveIcon.src = FALLBACK_ICON; };
+        engineActiveIcon.src = eng.icon;
+        if (!enginePopover.hidden) {
+          renderEngineList(engineFilter.value);
+        }
       }
 
-      engineSelect.addEventListener("change", () => {
-        localStorage.setItem(ENGINE_KEY, engineSelect.value);
-        searchInput.focus();
+      function renderEngineList(query) {
+        const q = (query || "").trim().toLowerCase();
+        const filtered = q
+          ? ENGINES.filter((e) => e.name.toLowerCase().includes(q) || e.alias.toLowerCase().includes(q))
+          : ENGINES;
+        engineList.innerHTML = "";
+        filtered.forEach((e) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "engine-option" + (e.key === activeKey ? " active" : "");
+          btn.setAttribute("role", "option");
+          btn.setAttribute("aria-selected", String(e.key === activeKey));
+
+          const left = document.createElement("span");
+          left.className = "engine-opt-left";
+          const img = document.createElement("img");
+          img.className = "engine-icon";
+          img.width = 16;
+          img.height = 16;
+          img.alt = "";
+          img.loading = "lazy";
+          img.onerror = () => { img.src = FALLBACK_ICON; };
+          img.src = e.icon;
+
+          const label = document.createElement("span");
+          label.className = "engine-opt-name";
+          label.textContent = e.name;
+
+          left.appendChild(img);
+          left.appendChild(label);
+
+          const alias = document.createElement("span");
+          alias.className = "engine-opt-alias";
+          alias.textContent = e.alias;
+
+          btn.appendChild(left);
+          btn.appendChild(alias);
+
+          btn.addEventListener("click", () => {
+            setActiveEngine(e.key);
+            togglePopover(false);
+            searchInput.focus();
+          });
+          engineList.appendChild(btn);
+        });
+      }
+
+      function togglePopover(forceOpen) {
+        const open = typeof forceOpen === "boolean" ? forceOpen : enginePopover.hidden;
+        enginePopover.hidden = !open;
+        engineTrigger.setAttribute("aria-expanded", String(open));
+        if (open) {
+          engineFilter.value = "";
+          renderEngineList("");
+          engineFilter.focus();
+        }
+      }
+
+      setActiveEngine(activeKey);
+
+      engineTrigger.addEventListener("click", () => togglePopover());
+      engineFilter.addEventListener("input", () => renderEngineList(engineFilter.value));
+
+      document.addEventListener("click", (e) => {
+        if (!enginePopover.hidden && !enginePickerWrap.contains(e.target)) {
+          togglePopover(false);
+        }
       });
 
       searchForm.addEventListener("submit", (e) => {
@@ -662,14 +922,14 @@
           return;
         }
 
-        const m = raw.match(/^@([a-z]+)\s+(.+)$/i);
-        if (m && ENGINES[m[1].toLowerCase()]) {
-          window.location.href = ENGINES[m[1].toLowerCase()] + encodeURIComponent(m[2]);
+        const m = raw.match(/^@([a-z0-9]+)\s+(.+)$/i);
+        if (m && ENGINE_MAP[m[1].toLowerCase()]) {
+          window.location.href = ENGINE_MAP[m[1].toLowerCase()].url + encodeURIComponent(m[2]);
           return;
         }
 
-        const base = ENGINES[engineSelect.value] || ENGINES.brave;
-        window.location.href = base + encodeURIComponent(raw);
+        const eng = ENGINE_MAP[activeKey] || ENGINE_MAP.brave;
+        window.location.href = eng.url + encodeURIComponent(raw);
       });
 
       // Live 12h AM/PM Clock

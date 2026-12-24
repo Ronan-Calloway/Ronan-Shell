@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+BASE_DIR="$HOME/.config/ronan-shell/firefox/drakeseek"
+RUN_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/ronan-shell"
+TOR_DATA="$HOME/.local/share/ronan-shell/tor-data"
+TOR_PID="$RUN_DIR/tor.pid"
+IMAGE="docker.io/searxng/searxng:latest"
+CONTAINER="drakeseek"
+
+mkdir -p "$RUN_DIR" "$TOR_DATA"
+
+is_tor_running() {
+  [ -f "$TOR_PID" ] && kill -0 "$(cat "$TOR_PID" 2>/dev/null)" 2>/dev/null
+}
+
+is_container_running() {
+  podman ps --format '{{.Names}}' 2>/dev/null | grep -qx "$CONTAINER"
+}
+
+case "${1:-status}" in
+  start)
+    if ! is_tor_running; then
+      /usr/bin/tor -f "$BASE_DIR/torrc" --RunAsDaemon 1 >/dev/null 2>&1 || true
+    fi
+    if ! is_container_running; then
+      podman rm -f "$CONTAINER" >/dev/null 2>&1 || true
+      podman run -d --rm \
+        --name "$CONTAINER" \
+        --network=host \
+        --cap-drop=ALL \
+        --security-opt=no-new-privileges:true \
+        --read-only \
+        --tmpfs /tmp:rw,noexec,nosuid \
+        --tmpfs /etc/searxng:rw,noexec,nosuid \
+        --tmpfs /var/cache/searxng:rw,noexec,nosuid \
+        -e GRANIAN_HOST=127.0.0.1 \
+        -e GRANIAN_PORT=8888 \
+        -e SEARXNG_SETTINGS_PATH=/config/settings.yml \
+        -v "$BASE_DIR/settings.yml:/config/settings.yml:ro" \
+        "$IMAGE" >/dev/null 2>&1
+    fi
+    ;;
+  stop)
+    podman stop -t 2 "$CONTAINER" >/dev/null 2>&1 || true
+    if is_tor_running; then
+      kill "$(cat "$TOR_PID")" >/dev/null 2>&1 || true
+      rm -f "$TOR_PID"
+    fi
+    ;;
+  status)
+    t=false; c=false
+    is_tor_running && t=true
+    is_container_running && c=true
+    printf '{"tor":%s,"searxng":%s}\n' "$t" "$c"
+    ;;
+  *)
+    echo "Usage: $0 {start|stop|status}" >&2
+    exit 1
+    ;;
+esac

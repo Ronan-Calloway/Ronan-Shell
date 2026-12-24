@@ -83,6 +83,22 @@ ShellRoot {
     property var menuItem: null
     property real menuAnchorX: 0
 
+    // Launch feedback state (busy cursor + bounce)
+    property string launchingId: ""
+
+    Timer {
+        id: launchTimer
+        interval: 2200
+        onTriggered: root.launchingId = ""
+    }
+
+    function launchApp(item) {
+        if (!item || !item.exec) return
+        root.launchingId = item.id || item.exec
+        launchTimer.restart()
+        root.runCmd(item.exec)
+    }
+
     function runCmd(cmd) {
         if (!cmd || cmd.length === 0) return
         execProc.command = ["bash", "-lc", cmd + " >/dev/null 2>&1 &"]
@@ -125,6 +141,15 @@ ShellRoot {
                     if (obj && Array.isArray(obj.items)) {
                         root.lastDockJson = data
                         root.dockItems = obj.items
+                        if (root.launchingId.length > 0) {
+                            for (let i = 0; i < obj.items.length; i++) {
+                                if ((obj.items[i].id === root.launchingId || obj.items[i].exec === root.launchingId) && obj.items[i].running) {
+                                    root.launchingId = ""
+                                    launchTimer.stop()
+                                    break
+                                }
+                            }
+                        }
                     }
                 } catch (e) {}
             }
@@ -142,6 +167,15 @@ ShellRoot {
                     if (obj && Array.isArray(obj.items)) {
                         root.lastDockJson = data
                         root.dockItems = obj.items
+                        if (root.launchingId.length > 0) {
+                            for (let i = 0; i < obj.items.length; i++) {
+                                if ((obj.items[i].id === root.launchingId || obj.items[i].exec === root.launchingId) && obj.items[i].running) {
+                                    root.launchingId = ""
+                                    launchTimer.stop()
+                                    break
+                                }
+                            }
+                        }
                     }
                 } catch (e) {}
             }
@@ -281,6 +315,7 @@ ShellRoot {
                     delegate: Item {
                         id: appSlot
                         readonly property bool isDragged: root.dragIdx === index
+                        readonly property bool isLaunching: root.launchingId.length > 0 && root.launchingId === (modelData.id || modelData.exec)
                         readonly property int dist: (root.hoveredIdx === -99 || root.dragIdx !== -1) ? 99 : Math.abs(index - root.hoveredIdx)
                         readonly property real targetScale: isDragged ? 1.12 : (dist === 0 ? 1.32 : (dist === 1 ? 1.14 : (dist === 2 ? 1.05 : 1.0)))
                         readonly property real targetLift: isDragged ? -2 : (dist === 0 ? -9 : (dist === 1 ? -3.5 : (dist === 2 ? -1 : 0)))
@@ -311,10 +346,19 @@ ShellRoot {
                         Item {
                             id: iconWrap
                             x: appSlot.isDragged ? (3 + root.dragOffsetX) : (3 + appSlot.shiftX)
-                            y: 4 + appSlot.targetLift
+                            y: 4 + appSlot.targetLift + bounceY
+                            property real bounceY: 0
                             width: 32
                             height: 32
-                            scale: appSlot.targetScale
+                            scale: (appMa.pressed && !appSlot.isDragged) ? 0.90 : appSlot.targetScale
+
+                            SequentialAnimation {
+                                running: appSlot.isLaunching
+                                loops: Animation.Infinite
+                                onRunningChanged: { if (!running) iconWrap.bounceY = 0 }
+                                NumberAnimation { target: iconWrap; property: "bounceY"; to: -9; duration: 240; easing.type: Easing.OutCubic }
+                                NumberAnimation { target: iconWrap; property: "bounceY"; to: 0; duration: 240; easing.type: Easing.InCubic }
+                            }
 
                             Behavior on x {
                                 enabled: !appSlot.isDragged
@@ -347,16 +391,16 @@ ShellRoot {
                             }
                         }
 
-                        // macOS-style running indicator dot
+                        // macOS-style running / launching indicator dot
                         Rectangle {
                             anchors.horizontalCenter: iconWrap.horizontalCenter
                             anchors.bottom: parent.bottom
                             anchors.bottomMargin: 2
-                            width: modelData.focused ? 10 : 4
+                            width: modelData.focused ? 10 : (appSlot.isLaunching ? 8 : 4)
                             height: 4
                             radius: 2
-                            visible: modelData.running && !appSlot.isDragged
-                            color: modelData.focused ? root.cAccent : root.withAlpha(root.cText, 0.72)
+                            visible: (modelData.running || appSlot.isLaunching) && !appSlot.isDragged
+                            color: (modelData.focused || appSlot.isLaunching) ? root.cAccent : root.withAlpha(root.cText, 0.72)
                             Behavior on width { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
                         }
 
@@ -365,7 +409,7 @@ ShellRoot {
                             anchors.fill: parent
                             hoverEnabled: true
                             acceptedButtons: Qt.LeftButton | Qt.RightButton
-                            cursorShape: appSlot.isDragged ? Qt.ClosedHandCursor : Qt.PointingHandCursor
+                            cursorShape: appSlot.isDragged ? Qt.ClosedHandCursor : (root.launchingId.length > 0 ? Qt.BusyCursor : Qt.PointingHandCursor)
 
                             property real pressGlobalX: 0
                             property bool dragging: false
@@ -446,7 +490,7 @@ ShellRoot {
                                     if (modelData.running && modelData.win_id > 0) {
                                         root.runCmd("niri msg action focus-window --id " + modelData.win_id)
                                     } else if (modelData.exec) {
-                                        root.runCmd(modelData.exec)
+                                        root.launchApp(modelData)
                                     }
                                 }
                             }

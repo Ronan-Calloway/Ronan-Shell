@@ -154,7 +154,8 @@ window#waybar {
   margin: 0;
 }
 #workspaces button {
-  padding: 0 6px;
+  min-width: 0;
+  padding: 0 8px;
   margin: 3px 2px;
   border: none;
   border-radius: 5px;
@@ -163,6 +164,10 @@ window#waybar {
   font-size: 10px;
   font-weight: 700;
   transition: background-color 150ms ease, color 150ms ease;
+}
+#workspaces button label {
+  padding: 0;
+  margin: 0;
 }
 #workspaces button:hover {
   background: rgba(245, 191, 86, 0.24);

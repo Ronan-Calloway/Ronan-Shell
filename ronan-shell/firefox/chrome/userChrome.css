@@ -60,6 +60,9 @@
   --panel-separator-color: rgba(245, 191, 86, 0.18) !important;
   --chrome-content-separator-color: rgba(245, 191, 86, 0.28) !important;
   --focus-outline-color: #f5bf56 !important;
+  --tab-selected-bgcolor: #050507 !important;
+  --tab-selected-textcolor: #ffe084 !important;
+  --lwt-selected-tab-background-color: #050507 !important;
   --toolbarbutton-icon-fill: var(--rs-subtext) !important;
   --toolbarbutton-icon-fill-attention: var(--rs-accent) !important;
 }
@@ -125,22 +128,28 @@
   transition: background-color 140ms ease, filter 140ms ease !important;
 }
 
-.tabbrowser-tab:hover > .tab-stack > .tab-background:not([selected="true"]) {
+.tabbrowser-tab:hover > .tab-stack > .tab-background:not([selected], [selected="true"]) {
   background-color: rgba(48, 48, 74, 0.72) !important;
 }
 
+.tab-background[selected],
+.tab-background[selected="true"],
+.tabbrowser-tab[selected] > .tab-stack > .tab-background,
 .tabbrowser-tab[selected="true"] > .tab-stack > .tab-background {
-  background: linear-gradient(135deg, rgba(245, 191, 86, 0.92) 0%, rgba(182, 128, 100, 0.90) 100%) !important;
-  filter: drop-shadow(0 0 8px rgba(245, 191, 86, 0.45)) !important;
+  background: #050507 !important;
+  background-color: #050507 !important;
+  box-shadow: inset 0 2px 0 #f5bf56, inset 0 -1px 0 rgba(245, 191, 86, 0.45), 0 0 10px rgba(245, 191, 86, 0.22) !important;
 }
 
+.tabbrowser-tab[selected] .tab-label,
+.tabbrowser-tab[selected] .tab-close-button,
 .tabbrowser-tab[selected="true"] .tab-label,
 .tabbrowser-tab[selected="true"] .tab-close-button {
-  color: #161412 !important;
+  color: #ffe084 !important;
   font-weight: 700 !important;
 }
 
-.tabbrowser-tab:not([selected="true"]) .tab-label {
+.tabbrowser-tab:not([selected]):not([selected="true"]) .tab-label {
   color: var(--rs-subtext) !important;
 }
 
