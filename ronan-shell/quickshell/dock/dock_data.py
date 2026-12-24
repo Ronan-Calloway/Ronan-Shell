@@ -306,7 +306,18 @@ def main():
         return
 
     force = False
-    if len(sys.argv) >= 4 and sys.argv[1] == "--move":
+    if len(sys.argv) >= 4 and sys.argv[1] == "--move-id":
+        src_id = sys.argv[2]
+        dst_id = sys.argv[3]
+        pins = _load_pins()
+        if src_id in pins and dst_id in pins and src_id != dst_id:
+            src_i = pins.index(src_id)
+            dst_i = pins.index(dst_id)
+            item = pins.pop(src_i)
+            pins.insert(dst_i, item)
+            _save_pins(pins)
+            force = True
+    elif len(sys.argv) >= 4 and sys.argv[1] == "--move":
         src = int(sys.argv[2])
         dst = int(sys.argv[3])
         pins = _load_pins()

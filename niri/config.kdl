@@ -163,6 +163,7 @@ overview {
 environment {
   XDG_CURRENT_DESKTOP "niri"
   TERMINAL "kitty"
+  GTK_THEME "adw-gtk3-dark"
   XCURSOR_THEME "Rayin-Dragon-Pixel"
   XCURSOR_SIZE "64"
 }

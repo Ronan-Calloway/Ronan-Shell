@@ -52,9 +52,9 @@ ShellRoot {
     readonly property color cBgCard: palColor("surface_container", "#1d1a16")
     readonly property color cBgSoft: palColor("surface_container_high", "#2a251e")
     readonly property color cHover: withAlpha(cBgSoft, 0.62)
-    readonly property color cText: palColor("on_surface", "#f5f1e6")
-    readonly property color cSub: palColor("on_surface_variant", "#c4bba8")
-    readonly property color cMuted: "#968c7a"
+    readonly property color cText: "#ff4d5a"
+    readonly property color cSub: "#ff7a84"
+    readonly property color cMuted: "#d95b66"
     readonly property color cAccent: palColor("primary", "#f5bf56")
     readonly property color cOnAccent: palColor("on_primary", "#141210")
     readonly property color cOutline: palColor("outline", "#524738")
@@ -363,7 +363,7 @@ ShellRoot {
         width: showFooter ? 324 : 258
         height: Math.min(showFooter ? 520 : 500, mainRow.implicitHeight + 16)
         radius: 15
-        color: root.withAlpha(root.cBgDeep, 0.60)
+        color: root.withAlpha(root.cBgDeep, 0.78)
         border.width: 1
         border.color: root.withAlpha(root.cAccent, 0.22)
         clip: true

@@ -95,6 +95,18 @@ ShellRoot {
         dockMutateProc.running = true
     }
 
+    function movePinned(src, dst) {
+        if (src === dst || src < 0 || dst < 0 || src >= root.dockItems.length || dst >= root.dockItems.length) return
+        const srcItem = root.dockItems[src]
+        const dstItem = root.dockItems[dst]
+        if (!srcItem || !dstItem || !srcItem.id || !dstItem.id) return
+        root.refreshDock(["--move-id", srcItem.id, dstItem.id])
+        const nextItems = root.dockItems.slice()
+        const moved = nextItems.splice(src, 1)[0]
+        nextItems.splice(dst, 0, moved)
+        root.dockItems = nextItems
+    }
+
     Process {
         id: execProc
     }
@@ -119,23 +131,20 @@ ShellRoot {
         }
     }
 
-    // One-shot mutator (--move / --pin / --unpin)
+    // One-shot mutator (--move-id / --move / --pin / --unpin)
     Process {
         id: dockMutateProc
-        property string buf: ""
-        onStarted: buf = ""
         stdout: SplitParser {
-            splitMarker: ""
-            onRead: data => { dockMutateProc.buf += data }
-        }
-        onExited: {
-            try {
-                const obj = JSON.parse(buf)
-                if (obj && Array.isArray(obj.items)) {
-                    root.lastDockJson = buf
-                    root.dockItems = obj.items
-                }
-            } catch (e) {}
+            onRead: data => {
+                if (!data || data.trim().length === 0) return
+                try {
+                    const obj = JSON.parse(data)
+                    if (obj && Array.isArray(obj.items)) {
+                        root.lastDockJson = data
+                        root.dockItems = obj.items
+                    }
+                } catch (e) {}
+            }
         }
     }
 
@@ -358,8 +367,9 @@ ShellRoot {
                             acceptedButtons: Qt.LeftButton | Qt.RightButton
                             cursorShape: appSlot.isDragged ? Qt.ClosedHandCursor : Qt.PointingHandCursor
 
-                            property real pressX: 0
+                            property real pressGlobalX: 0
                             property bool dragging: false
+                            preventStealing: true
 
                             onEntered: {
                                 if (root.dragIdx === -1) {
@@ -378,14 +388,15 @@ ShellRoot {
                             }
                             onPressed: mouse => {
                                 if (mouse.button === Qt.LeftButton && modelData.pinned) {
-                                    pressX = mouse.x
+                                    pressGlobalX = appMa.mapToItem(dockRow, mouse.x, 0).x
                                     dragging = false
                                 }
                             }
                             onPositionChanged: mouse => {
                                 if (!(mouse.buttons & Qt.LeftButton) || !modelData.pinned) return
-                                const dx = mouse.x - pressX
-                                if (!dragging && Math.abs(dx) > 7) {
+                                const curGlobalX = appMa.mapToItem(dockRow, mouse.x, 0).x
+                                const dx = curGlobalX - pressGlobalX
+                                if (!dragging && Math.abs(dx) > 5) {
                                     dragging = true
                                     root.menuOpen = false
                                     root.dragIdx = index
@@ -417,16 +428,17 @@ ShellRoot {
                                     root.dragOffsetX = 0
                                     root.dragTargetIdx = -1
                                     if (src !== dst && dst >= 0) {
-                                        root.refreshDock(["--move", String(src), String(dst)])
+                                        root.movePinned(src, dst)
                                     }
                                     return
                                 }
                                 dragging = false
                                 if (mouse.button === Qt.RightButton) {
                                     const p = appSlot.mapToItem(dockWin.contentItem, appSlot.width / 2, 0)
+                                    const sameItem = root.menuItem && root.menuItem.id === modelData.id
                                     root.menuAnchorX = p.x
-                                    root.menuItem = modelData
-                                    root.menuOpen = !root.menuOpen || (root.menuItem && root.menuItem.id !== modelData.id)
+                                    root.menuItem = Object.assign({}, modelData, { slotIndex: index })
+                                    root.menuOpen = !(root.menuOpen && sameItem)
                                     return
                                 }
                                 root.menuOpen = false
@@ -445,6 +457,30 @@ ShellRoot {
         }
     }
 
+    // Fullscreen transparent backdrop to dismiss context menu when clicking anywhere outside
+    PanelWindow {
+        id: menuBackdrop
+        visible: root.menuOpen && root.menuItem !== null
+        WlrLayershell.layer: WlrLayer.Top
+        WlrLayershell.namespace: "ronan-qs-dock-backdrop"
+        WlrLayershell.exclusionMode: ExclusionMode.Ignore
+        focusable: false
+        color: "transparent"
+
+        anchors {
+            top: true
+            bottom: true
+            left: true
+            right: true
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.AllButtons
+            onPressed: root.menuOpen = false
+        }
+    }
+
     // Borderless macOS-style right-click context menu PopupWindow
     PopupWindow {
         id: ctxPopup
@@ -452,15 +488,25 @@ ShellRoot {
         anchor.window: dockWin
         anchor.rect.x: Math.max(12, Math.min(dockWin.width - implicitWidth - 12, root.menuAnchorX - implicitWidth / 2))
         anchor.rect.y: dockWin.height - 54 - implicitHeight - 10
-        implicitWidth: 184
-        implicitHeight: ctxCol.implicitHeight + 12
+        implicitWidth: 214
+        implicitHeight: ctxCol.implicitHeight + 14
         color: "transparent"
+
+        readonly property bool isBrowser: {
+            const ex = (root.menuItem && root.menuItem.exec) ? root.menuItem.exec.toLowerCase() : ""
+            return ex.indexOf("firefox") !== -1 || ex.indexOf("chromium") !== -1 || ex.indexOf("brave") !== -1 || ex.indexOf("chrome") !== -1 || ex.indexOf("librewolf") !== -1
+        }
+        readonly property string privateFlag: {
+            const ex = (root.menuItem && root.menuItem.exec) ? root.menuItem.exec.toLowerCase() : ""
+            return (ex.indexOf("firefox") !== -1 || ex.indexOf("librewolf") !== -1) ? "--private-window" : "--incognito"
+        }
 
         Rectangle {
             anchors.fill: parent
             radius: 14
             color: root.cMenuGlass
-            border.width: 0
+            border.width: 1
+            border.color: root.withAlpha(root.cAccent, 0.30)
 
             ColumnLayout {
                 id: ctxCol
@@ -468,44 +514,73 @@ ShellRoot {
                     left: parent.left
                     right: parent.right
                     verticalCenter: parent.verticalCenter
-                    margins: 6
+                    margins: 7
                 }
                 spacing: 2
 
-                Text {
+                // App Header
+                RowLayout {
                     Layout.fillWidth: true
                     Layout.leftMargin: 8
                     Layout.rightMargin: 8
                     Layout.topMargin: 2
                     Layout.bottomMargin: 4
-                    text: root.menuItem ? (root.menuItem.name || "") : ""
-                    color: root.cSub
-                    font.family: root.fSans
-                    font.pixelSize: 10
-                    font.weight: Font.DemiBold
-                    elide: Text.ElideRight
+                    spacing: 6
+                    Text {
+                        text: root.menuItem ? (root.menuItem.name || "") : ""
+                        color: root.cAccent
+                        font.family: root.fSans
+                        font.pixelSize: 11
+                        font.weight: Font.Bold
+                        elide: Text.ElideRight
+                        Layout.fillWidth: true
+                    }
+                    Text {
+                        text: (root.menuItem && root.menuItem.running) ? "●" : ""
+                        color: "#8db580"
+                        font.pixelSize: 9
+                        visible: root.menuItem && root.menuItem.running
+                    }
+                }
+
+                Rectangle { Layout.fillWidth: true; height: 1; color: root.cDivider; Layout.bottomMargin: 2 }
+
+                // Focus Window (when running)
+                Rectangle {
+                    Layout.fillWidth: true
+                    implicitHeight: 28
+                    radius: 8
+                    visible: root.menuItem && root.menuItem.running && root.menuItem.win_id > 0
+                    color: fwMa.containsMouse ? root.cHoverPill : "transparent"
+                    RowLayout {
+                        anchors.fill: parent; anchors.leftMargin: 9; anchors.rightMargin: 9; spacing: 8
+                        Text { text: "󰖯"; color: root.cAccent; font.family: root.fMono; font.pixelSize: 13 }
+                        Text { text: "Focus Window"; color: root.cText; font.family: root.fSans; font.pixelSize: 11; Layout.fillWidth: true }
+                    }
+                    MouseArea {
+                        id: fwMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            const wid = root.menuItem ? root.menuItem.win_id : 0
+                            root.menuOpen = false
+                            if (wid > 0) root.runCmd("niri msg action focus-window --id " + wid)
+                        }
+                    }
                 }
 
                 // New Window
                 Rectangle {
                     Layout.fillWidth: true
-                    implicitHeight: 30
-                    radius: 9
+                    implicitHeight: 28
+                    radius: 8
                     visible: root.menuItem && root.menuItem.exec && root.menuItem.exec.length > 0
                     color: nwMa.containsMouse ? root.cHoverPill : "transparent"
                     RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: 10
-                        anchors.rightMargin: 10
-                        spacing: 8
+                        anchors.fill: parent; anchors.leftMargin: 9; anchors.rightMargin: 9; spacing: 8
                         Text { text: "󰏌"; color: root.cAccent; font.family: root.fMono; font.pixelSize: 13 }
                         Text { text: "New Window"; color: root.cText; font.family: root.fSans; font.pixelSize: 11; Layout.fillWidth: true }
                     }
                     MouseArea {
-                        id: nwMa
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
+                        id: nwMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                         onClicked: {
                             const cmd = root.menuItem ? root.menuItem.exec : ""
                             root.menuOpen = false
@@ -514,31 +589,123 @@ ShellRoot {
                     }
                 }
 
+                // New Private / Incognito Window (for browsers)
+                Rectangle {
+                    Layout.fillWidth: true
+                    implicitHeight: 28
+                    radius: 8
+                    visible: ctxPopup.isBrowser && root.menuItem && root.menuItem.exec
+                    color: privMa.containsMouse ? root.cHoverPill : "transparent"
+                    RowLayout {
+                        anchors.fill: parent; anchors.leftMargin: 9; anchors.rightMargin: 9; spacing: 8
+                        Text { text: "󰗹"; color: root.cAccent; font.family: root.fMono; font.pixelSize: 13 }
+                        Text { text: "New Private Window"; color: root.cText; font.family: root.fSans; font.pixelSize: 11; Layout.fillWidth: true }
+                    }
+                    MouseArea {
+                        id: privMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            const cmd = root.menuItem ? (root.menuItem.exec + " " + ctxPopup.privateFlag) : ""
+                            root.menuOpen = false
+                            root.runCmd(cmd)
+                        }
+                    }
+                }
+
+                // Move to Next Workspace (when running)
+                Rectangle {
+                    Layout.fillWidth: true
+                    implicitHeight: 28
+                    radius: 8
+                    visible: root.menuItem && root.menuItem.running && root.menuItem.win_id > 0
+                    color: wsMa.containsMouse ? root.cHoverPill : "transparent"
+                    RowLayout {
+                        anchors.fill: parent; anchors.leftMargin: 9; anchors.rightMargin: 9; spacing: 8
+                        Text { text: "󰍹"; color: root.cSub; font.family: root.fMono; font.pixelSize: 13 }
+                        Text { text: "Move to Next Workspace"; color: root.cText; font.family: root.fSans; font.pixelSize: 11; Layout.fillWidth: true }
+                    }
+                    MouseArea {
+                        id: wsMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            const wid = root.menuItem ? root.menuItem.win_id : 0
+                            root.menuOpen = false
+                            if (wid > 0) root.runCmd("niri msg action focus-window --id " + wid + " && niri msg action move-column-to-workspace-down")
+                        }
+                    }
+                }
+
+                Rectangle { Layout.fillWidth: true; height: 1; color: root.cDivider; Layout.topMargin: 2; Layout.bottomMargin: 2 }
+
+                // Move Left / Move Right (for pinned items)
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 4
+                    visible: root.menuItem && root.menuItem.pinned && root.pinnedCount > 1
+
+                    Rectangle {
+                        Layout.fillWidth: true
+                        implicitHeight: 26
+                        radius: 8
+                        readonly property bool canLeft: root.menuItem && root.menuItem.slotIndex > 0
+                        color: (mlMa.containsMouse && canLeft) ? root.cHoverPill : "transparent"
+                        opacity: canLeft ? 1.0 : 0.35
+                        RowLayout {
+                            anchors.centerIn: parent; spacing: 4
+                            Text { text: "󰁍"; color: root.cSub; font.family: root.fMono; font.pixelSize: 12 }
+                            Text { text: "Left"; color: root.cText; font.family: root.fSans; font.pixelSize: 10 }
+                        }
+                        MouseArea {
+                            id: mlMa; anchors.fill: parent; hoverEnabled: true
+                            cursorShape: parent.canLeft ? Qt.PointingHandCursor : Qt.ArrowCursor
+                            onClicked: {
+                                if (!parent.canLeft) return
+                                const idx = root.menuItem.slotIndex
+                                root.menuOpen = false
+                                root.movePinned(idx, idx - 1)
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        Layout.fillWidth: true
+                        implicitHeight: 26
+                        radius: 8
+                        readonly property bool canRight: root.menuItem && root.menuItem.slotIndex < root.pinnedCount - 1
+                        color: (mrMa.containsMouse && canRight) ? root.cHoverPill : "transparent"
+                        opacity: canRight ? 1.0 : 0.35
+                        RowLayout {
+                            anchors.centerIn: parent; spacing: 4
+                            Text { text: "Right"; color: root.cText; font.family: root.fSans; font.pixelSize: 10 }
+                            Text { text: "󰁔"; color: root.cSub; font.family: root.fMono; font.pixelSize: 12 }
+                        }
+                        MouseArea {
+                            id: mrMa; anchors.fill: parent; hoverEnabled: true
+                            cursorShape: parent.canRight ? Qt.PointingHandCursor : Qt.ArrowCursor
+                            onClicked: {
+                                if (!parent.canRight) return
+                                const idx = root.menuItem.slotIndex
+                                root.menuOpen = false
+                                root.movePinned(idx, idx + 1)
+                            }
+                        }
+                    }
+                }
+
                 // Pin / Unpin
                 Rectangle {
                     Layout.fillWidth: true
-                    implicitHeight: 30
-                    radius: 9
+                    implicitHeight: 28
+                    radius: 8
                     color: pinMa.containsMouse ? root.cHoverPill : "transparent"
                     RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: 10
-                        anchors.rightMargin: 10
-                        spacing: 8
-                        Text { text: (root.menuItem && root.menuItem.pinned) ? "󰐃" : "󰐃"; color: root.cSub; font.family: root.fMono; font.pixelSize: 13 }
+                        anchors.fill: parent; anchors.leftMargin: 9; anchors.rightMargin: 9; spacing: 8
+                        Text { text: (root.menuItem && root.menuItem.pinned) ? "󰐄" : "󰐃"; color: root.cSub; font.family: root.fMono; font.pixelSize: 13 }
                         Text {
                             text: (root.menuItem && root.menuItem.pinned) ? "Unpin from Dock" : "Pin to Dock"
-                            color: root.cText
-                            font.family: root.fSans
-                            font.pixelSize: 11
-                            Layout.fillWidth: true
+                            color: root.cText; font.family: root.fSans; font.pixelSize: 11; Layout.fillWidth: true
                         }
                     }
                     MouseArea {
-                        id: pinMa
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
+                        id: pinMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                         onClicked: {
                             const did = root.menuItem ? root.menuItem.id : ""
                             const isPinned = root.menuItem ? root.menuItem.pinned : false
@@ -548,53 +715,47 @@ ShellRoot {
                     }
                 }
 
-                // Close Window
+                // Copy Command
                 Rectangle {
                     Layout.fillWidth: true
-                    implicitHeight: 30
-                    radius: 9
+                    implicitHeight: 28
+                    radius: 8
+                    visible: root.menuItem && root.menuItem.exec && root.menuItem.exec.length > 0
+                    color: cpMa.containsMouse ? root.cHoverPill : "transparent"
+                    RowLayout {
+                        anchors.fill: parent; anchors.leftMargin: 9; anchors.rightMargin: 9; spacing: 8
+                        Text { text: "󰆏"; color: root.cSub; font.family: root.fMono; font.pixelSize: 13 }
+                        Text { text: "Copy Command"; color: root.cText; font.family: root.fSans; font.pixelSize: 11; Layout.fillWidth: true }
+                    }
+                    MouseArea {
+                        id: cpMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            const cmd = root.menuItem ? root.menuItem.exec : ""
+                            root.menuOpen = false
+                            if (cmd) root.runCmd("printf %s " + JSON.stringify(cmd) + " | wl-copy")
+                        }
+                    }
+                }
+
+                // Close Window (when running)
+                Rectangle {
+                    Layout.fillWidth: true
+                    implicitHeight: 28
+                    radius: 8
                     visible: root.menuItem && root.menuItem.running && root.menuItem.win_id > 0
                     color: cwMa.containsMouse ? root.withAlpha(root.cRed, 0.20) : "transparent"
                     RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: 10
-                        anchors.rightMargin: 10
-                        spacing: 8
+                        anchors.fill: parent; anchors.leftMargin: 9; anchors.rightMargin: 9; spacing: 8
                         Text { text: "󰅖"; color: root.cRed; font.family: root.fMono; font.pixelSize: 13 }
                         Text { text: "Close Window"; color: root.cRed; font.family: root.fSans; font.pixelSize: 11; Layout.fillWidth: true }
                     }
                     MouseArea {
-                        id: cwMa
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
+                        id: cwMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                         onClicked: {
                             const wid = root.menuItem ? root.menuItem.win_id : 0
                             root.menuOpen = false
                             if (wid > 0) root.runCmd("niri msg action close-window --id " + wid)
                         }
-                    }
-                }
-
-                // Dismiss
-                Rectangle {
-                    Layout.fillWidth: true
-                    implicitHeight: 26
-                    radius: 8
-                    color: clMa.containsMouse ? root.cHoverPill : "transparent"
-                    Text {
-                        anchors.centerIn: parent
-                        text: "Cancel"
-                        color: root.cSub
-                        font.family: root.fSans
-                        font.pixelSize: 10
-                    }
-                    MouseArea {
-                        id: clMa
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: root.menuOpen = false
                     }
                 }
             }
