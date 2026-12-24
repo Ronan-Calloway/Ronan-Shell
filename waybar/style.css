@@ -1,6 +1,6 @@
 /* === Modern Slanted Segmented Bar (Warm Obsidian & Amber Glass) === */
 * {
-  font-family: "Electroharmonix", "Adwaita Sans", "Noto Sans", "JetBrainsMono Nerd Font", sans-serif;
+  font-family: "Departure Mono", "Adwaita Sans", "Noto Sans", "JetBrainsMono Nerd Font", sans-serif;
   font-size: 10px;
   min-height: 0;
   border: none;
@@ -228,7 +228,7 @@ window#waybar {
   color: #ffe084;
 }
 #custom-media-bar {
-  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-family: "Departure Mono", "JetBrainsMono Nerd Font", monospace;
   font-size: 10px;
   color: #e2d8c5;
   padding: 0 7px 0 5px;

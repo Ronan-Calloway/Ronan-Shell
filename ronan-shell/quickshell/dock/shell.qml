@@ -56,8 +56,8 @@ ShellRoot {
     readonly property color cDivider: withAlpha(cText, 0.14)
     readonly property color cHoverPill: withAlpha(cText, 0.11)
 
-    readonly property string fSans: "Adwaita Sans"
-    readonly property string fMono: "JetBrainsMono Nerd Font Mono"
+    readonly property string fSans: "Departure Mono"
+    readonly property string fMono: "Departure Mono"
 
     property var dockItems: []
     property string lastDockJson: ""

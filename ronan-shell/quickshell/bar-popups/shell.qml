@@ -65,8 +65,8 @@ ShellRoot {
     readonly property color cGreen: "#8db580"
     readonly property color cRed: "#e07a6f"
 
-    readonly property string fSans: "Adwaita Sans, Noto Sans"
-    readonly property string fMono: "JetBrainsMono Nerd Font Mono"
+    readonly property string fSans: "Departure Mono"
+    readonly property string fMono: "Departure Mono"
 
     // ---- Popup visibility & animation states ----
     property string mode: ""    // "" | "volume" | "wifi"

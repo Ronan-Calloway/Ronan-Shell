@@ -84,8 +84,8 @@ ShellRoot {
     readonly property color cSecondarySoft: withAlpha(cBronze, 0.20)
     readonly property color cScrim: withAlpha(cBgDeep, 0.72)
 
-    readonly property string fSans: "Adwaita Sans"
-    readonly property string fMono: "JetBrainsMono Nerd Font Mono"
+    readonly property string fSans: "Departure Mono"
+    readonly property string fMono: "Departure Mono"
     readonly property string avatarCirclePath: Quickshell.env("HOME") + "/.cache/ronan-shell/avatar-circle.png"
     readonly property string ctlPath: Quickshell.env("HOME") + "/.config/ronan-shell/scripts/ronan-ctl"
     readonly property string userName: "Ronan Calloway"
