@@ -273,8 +273,8 @@ ShellRoot {
                         id: appSlot
                         readonly property bool isDragged: root.dragIdx === index
                         readonly property int dist: (root.hoveredIdx === -99 || root.dragIdx !== -1) ? 99 : Math.abs(index - root.hoveredIdx)
-                        readonly property real targetScale: isDragged ? 1.32 : (dist === 0 ? 1.32 : (dist === 1 ? 1.14 : (dist === 2 ? 1.05 : 1.0)))
-                        readonly property real targetLift: isDragged ? -11 : (dist === 0 ? -9 : (dist === 1 ? -3.5 : (dist === 2 ? -1 : 0)))
+                        readonly property real targetScale: isDragged ? 1.12 : (dist === 0 ? 1.32 : (dist === 1 ? 1.14 : (dist === 2 ? 1.05 : 1.0)))
+                        readonly property real targetLift: isDragged ? -2 : (dist === 0 ? -9 : (dist === 1 ? -3.5 : (dist === 2 ? -1 : 0)))
                         readonly property real shiftX: {
                             if (root.dragIdx === -1 || isDragged || !modelData.pinned) return 0
                             if (root.dragIdx < root.dragTargetIdx && index > root.dragIdx && index <= root.dragTargetIdx) return -42
@@ -392,10 +392,21 @@ ShellRoot {
                                     root.dragTargetIdx = index
                                 }
                                 if (dragging && root.dragIdx === index) {
-                                    root.dragOffsetX += dx
-                                    const rawTarget = Math.round(index + root.dragOffsetX / 42)
+                                    const minDx = -index * 42
+                                    const maxDx = Math.max(0, (root.pinnedCount - 1 - index) * 42)
+                                    const clampedDx = Math.max(minDx, Math.min(maxDx, dx))
+                                    root.dragOffsetX = clampedDx
+                                    const rawTarget = Math.round(index + clampedDx / 42)
                                     root.dragTargetIdx = Math.max(0, Math.min(root.pinnedCount - 1, rawTarget))
                                 }
+                            }
+                            onCanceled: {
+                                if (dragging && root.dragIdx === index) {
+                                    root.dragIdx = -1
+                                    root.dragOffsetX = 0
+                                    root.dragTargetIdx = -1
+                                }
+                                dragging = false
                             }
                             onReleased: mouse => {
                                 if (dragging && root.dragIdx === index) {
