@@ -1,0 +1,358 @@
+/* ============================================================================
+ * Ronan-Shell · Cyber Modern (Rayin Amber HUD) — userChrome.css
+ * Slanted cyber tabs, translucent obsidian glass, glowing amber focus HUD
+ * ============================================================================ */
+
+:root,
+:root[lwtheme],
+#main-window,
+#main-window[lwtheme] {
+  --rs-void: rgba(10, 10, 14, 0.88);
+  --rs-glass: rgba(14, 14, 20, 0.85);
+  --rs-surface: rgba(24, 24, 34, 0.90);
+  --rs-card: rgba(30, 30, 44, 0.92);
+  --rs-solid: #050507;
+  --rs-text: #f3efe2;
+  --rs-text-bright: #faf8f2;
+  --rs-subtext: #c2c7d6;
+  --rs-muted: #8b92a8;
+  --rs-accent: #f5bf56;
+  --rs-tertiary: #ffe084;
+  --rs-tan: #b68064;
+  --rs-border: rgba(245, 191, 86, 0.24);
+  --rs-border-hi: rgba(245, 191, 86, 0.75);
+  --rs-glow: rgba(245, 191, 86, 0.24);
+
+  --lwt-accent-color: transparent !important;
+  --lwt-text-color: var(--rs-text) !important;
+  --toolbar-bgcolor: transparent !important;
+  --toolbar-color: var(--rs-text) !important;
+  --toolbar-field-background-color: #050507 !important;
+  --lwt-toolbar-field-background-color: #050507 !important;
+  --toolbar-field-color: var(--rs-text-bright) !important;
+  --toolbar-field-border-color: var(--rs-border) !important;
+  --toolbar-field-focus-background-color: #050507 !important;
+  --toolbar-field-background-color-focus: #050507 !important;
+  --urlbar-background-color: #050507 !important;
+  --urlbar-background-color-focus: #050507 !important;
+  --toolbar-field-focus-color: var(--rs-text-bright) !important;
+  --toolbar-field-focus-border-color: #f5bf56 !important;
+  --lwt-toolbar-field-focus: #050507 !important;
+  --lwt-toolbar-field-border-focus: #f5bf56 !important;
+  --urlbar-box-bgcolor: rgba(245, 191, 86, 0.14) !important;
+  --urlbar-box-focus-bgcolor: rgba(245, 191, 86, 0.16) !important;
+  --urlbar-box-text-color: var(--rs-tertiary) !important;
+  --arrowpanel-background: #050507 !important;
+  --panel-background: #050507 !important;
+  --panel-background-color: #050507 !important;
+  --panel-text-color: #f3efe2 !important;
+  --background-color-canvas: #050507 !important;
+  --arrowpanel-color: var(--rs-text) !important;
+  --arrowpanel-border-color: var(--rs-border-hi) !important;
+  --autocomplete-popup-background: #050507 !important;
+  --autocomplete-popup-highlight-background: rgba(245, 191, 86, 0.22) !important;
+  --urlbarView-hover-background: rgba(245, 191, 86, 0.16) !important;
+  --urlbarView-highlight-background: rgba(245, 191, 86, 0.22) !important;
+  --urlbarView-separator-color: rgba(245, 191, 86, 0.18) !important;
+  --urlbarview-background-color-hover: rgba(245, 191, 86, 0.16) !important;
+  --urlbarview-background-color-selected: rgba(245, 191, 86, 0.22) !important;
+  --urlbarview-separator-color: rgba(245, 191, 86, 0.18) !important;
+  --panel-separator-color: rgba(245, 191, 86, 0.18) !important;
+  --chrome-content-separator-color: rgba(245, 191, 86, 0.28) !important;
+  --focus-outline-color: #f5bf56 !important;
+  --toolbarbutton-icon-fill: var(--rs-subtext) !important;
+  --toolbarbutton-icon-fill-attention: var(--rs-accent) !important;
+}
+
+/* Hide Firefox View button */
+#firefox-view-button {
+  display: none !important;
+}
+
+/* Replace Firefox branding favicons (New Tab, Home, Private, about:*) with RonanDrake logo */
+.tab-icon-image[src*="chrome://branding"],
+.tab-icon-image[src*="firefox-logo"],
+.tab-icon-image[src*="favicon.svg"],
+.tabbrowser-tab[label="New Tab"] .tab-icon-image,
+.tabbrowser-tab[label="New Private Tab"] .tab-icon-image,
+.tabbrowser-tab[label="Settings"] .tab-icon-image,
+.tabbrowser-tab[label="Add-ons Manager"] .tab-icon-image {
+  content: url("rayin-browser-logo.png") !important;
+  width: 16px !important;
+  height: 16px !important;
+  object-fit: contain !important;
+}
+
+/* ---- Translucent Cyber Obsidian Chrome ---- */
+#main-window,
+#navigator-toolbox {
+  background-color: var(--rs-void) !important;
+  color: var(--rs-text) !important;
+  border-bottom: 1px solid var(--rs-border-hi) !important;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45) !important;
+}
+
+#TabsToolbar {
+  background: linear-gradient(180deg, rgba(14, 14, 22, 0.85) 0%, rgba(20, 20, 32, 0.65) 100%) !important;
+  padding: 5px 8px 3px 8px !important;
+}
+
+#nav-bar {
+  background: rgba(20, 20, 32, 0.70) !important;
+  border-top: 1px solid rgba(245, 191, 86, 0.14) !important;
+  padding: 5px 10px !important;
+  box-shadow: none !important;
+}
+
+#PersonalToolbar {
+  background: rgba(16, 16, 26, 0.65) !important;
+  border-top: 1px solid rgba(245, 191, 86, 0.10) !important;
+  padding: 3px 10px 4px 10px !important;
+}
+
+/* ---- Slanted Cyber Tabs (matching Waybar slanted segments) ---- */
+.tabbrowser-tab {
+  padding-inline: 1px !important;
+  margin-inline: -1px !important;
+}
+
+.tab-background {
+  border-radius: 0 !important;
+  clip-path: polygon(8px 0%, 100% 0%, calc(100% - 8px) 100%, 0% 100%) !important;
+  margin-block: 1px !important;
+  background-color: rgba(28, 28, 44, 0.45) !important;
+  border: none !important;
+  transition: background-color 140ms ease, filter 140ms ease !important;
+}
+
+.tabbrowser-tab:hover > .tab-stack > .tab-background:not([selected="true"]) {
+  background-color: rgba(48, 48, 74, 0.72) !important;
+}
+
+.tabbrowser-tab[selected="true"] > .tab-stack > .tab-background {
+  background: linear-gradient(135deg, rgba(245, 191, 86, 0.92) 0%, rgba(182, 128, 100, 0.90) 100%) !important;
+  filter: drop-shadow(0 0 8px rgba(245, 191, 86, 0.45)) !important;
+}
+
+.tabbrowser-tab[selected="true"] .tab-label,
+.tabbrowser-tab[selected="true"] .tab-close-button {
+  color: #161412 !important;
+  font-weight: 700 !important;
+}
+
+.tabbrowser-tab:not([selected="true"]) .tab-label {
+  color: var(--rs-subtext) !important;
+}
+
+.tab-content {
+  padding-inline: 12px !important;
+}
+
+.tab-close-button {
+  border-radius: 4px !important;
+  opacity: 0.75 !important;
+}
+
+.tab-close-button:hover {
+  opacity: 1 !important;
+  background-color: rgba(0, 0, 0, 0.22) !important;
+}
+
+/* ---- Cyber HUD URL Bar (Centered & Pure Cyber Black) ---- */
+#urlbar-background,
+.urlbar-background {
+  background-color: #050507 !important;
+  background: #050507 !important;
+  border: 1px solid rgba(245, 191, 86, 0.28) !important;
+  border-radius: 8px !important;
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease !important;
+}
+
+#urlbar:not([focused="true"]) #urlbar-input {
+  text-align: center !important;
+  color: var(--rs-subtext) !important;
+}
+
+#urlbar:hover > #urlbar-background,
+#urlbar:hover > .urlbar-background {
+  border-color: rgba(245, 191, 86, 0.55) !important;
+  background-color: #050507 !important;
+  background: #050507 !important;
+}
+
+#urlbar[focused="true"] > #urlbar-background,
+#urlbar[focused="true"] > .urlbar-background {
+  background-color: #050507 !important;
+  background: #050507 !important;
+  background-image: none !important;
+  border: 1px solid var(--rs-accent) !important;
+  box-shadow: 0 0 14px rgba(245, 191, 86, 0.30), inset 0 0 8px rgba(245, 191, 86, 0.08) !important;
+}
+
+#urlbar[open] > #urlbar-background,
+#urlbar[open] > .urlbar-background,
+#urlbar[breakout][breakout-extend] > #urlbar-background,
+#urlbar[breakout][breakout-extend] > .urlbar-background {
+  border-radius: 10px !important;
+  background-color: #050507 !important;
+  background: #050507 !important;
+  background-image: none !important;
+  border: 1px solid var(--rs-accent) !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.85), 0 0 18px rgba(245, 191, 86, 0.24) !important;
+}
+
+#urlbar-search-mode-switcher,
+#urlbar-input-container {
+  background-color: transparent !important;
+  background-image: none !important;
+}
+
+#urlbar[focused="true"] #urlbar-input-container {
+  outline: none !important;
+  border: none !important;
+}
+
+#urlbar .urlbarView,
+.urlbarView,
+#urlbar .urlbarView-body-outer,
+#urlbar .urlbarView-body-inner {
+  background-color: #050507 !important;
+  background: #050507 !important;
+  background-image: none !important;
+}
+
+.urlbarView-row {
+  border-radius: 6px !important;
+  margin-inline: 4px !important;
+}
+
+.urlbarView-row:hover {
+  background-color: rgba(245, 191, 86, 0.16) !important;
+}
+
+.urlbarView-row[selected] {
+  background-color: rgba(245, 191, 86, 0.18) !important;
+  border-left: 2px solid var(--rs-accent) !important;
+}
+
+.urlbarView-url {
+  color: var(--rs-accent) !important;
+}
+
+/* Dim clutter inside URL bar until hovered */
+#urlbar:not(:hover):not([focused="true"]) #page-action-buttons,
+#urlbar:not(:hover):not([focused="true"]) #tracking-protection-icon-container {
+  opacity: 0.45 !important;
+  transition: opacity 150ms ease !important;
+}
+
+/* ---- Toolbar & Bookmark Buttons ---- */
+toolbarbutton.toolbarbutton-1 > .toolbarbutton-icon,
+toolbarbutton.toolbarbutton-1 > .toolbarbutton-badge-stack {
+  border-radius: 7px !important;
+  transition: background-color 130ms ease, color 130ms ease !important;
+}
+
+toolbarbutton.toolbarbutton-1:not([disabled="true"]):hover > .toolbarbutton-icon,
+toolbarbutton.toolbarbutton-1:not([disabled="true"]):hover > .toolbarbutton-badge-stack,
+toolbarbutton.bookmark-item:hover {
+  background-color: rgba(245, 191, 86, 0.16) !important;
+  color: var(--rs-accent) !important;
+}
+
+toolbarbutton.toolbarbutton-1[open="true"] > .toolbarbutton-icon,
+toolbarbutton.toolbarbutton-1[checked="true"] > .toolbarbutton-icon {
+  background-color: rgba(245, 191, 86, 0.22) !important;
+  color: var(--rs-accent) !important;
+}
+
+toolbarbutton.bookmark-item {
+  border-radius: 6px !important;
+  padding: 2px 8px !important;
+  color: var(--rs-subtext) !important;
+}
+
+/* ---- Popups, Menus, Search Picker, Sidebar & Findbar ---- */
+menupopup,
+panel,
+:is(menupopup, panel):where(:not([type="arrow"])),
+panel[type="arrow"] {
+  appearance: none !important;
+  -moz-appearance: none !important;
+  --panel-background: #050507 !important;
+  --arrowpanel-background: #050507 !important;
+  --panel-background-color: #050507 !important;
+  --panel-text-color: #f3efe2 !important;
+  --background-color-canvas: #050507 !important;
+  --panel-color: #f3efe2 !important;
+  --panel-border-color: var(--rs-border-hi) !important;
+  --panel-border-radius: 10px !important;
+  background-color: #050507 !important;
+  background-image: none !important;
+  color: #f3efe2 !important;
+}
+
+menupopup::part(content),
+panel::part(content),
+.menupopup-arrowscrollbox,
+.panel-arrowcontent,
+.panel-viewcontainer,
+.panel-viewstack {
+  appearance: none !important;
+  -moz-appearance: none !important;
+  background-color: #050507 !important;
+  background: #050507 !important;
+  background-image: none !important;
+  color: #f3efe2 !important;
+}
+
+menupopup menuitem,
+menupopup menu {
+  appearance: none !important;
+  -moz-appearance: none !important;
+  color: #f3efe2 !important;
+  border-radius: 7px !important;
+  margin-inline: 4px !important;
+}
+
+menupopup menuitem:hover,
+menupopup menuitem[_moz-menuactive]:not([disabled]),
+menupopup menu:hover,
+menupopup menu[_moz-menuactive]:not([disabled]),
+menuitem:hover,
+menu:hover,
+menuitem[_moz-menuactive]:not([disabled]),
+menu[_moz-menuactive]:not([disabled]) {
+  background: rgba(245, 191, 86, 0.22) !important;
+  background-color: rgba(245, 191, 86, 0.22) !important;
+  color: #ffe084 !important;
+}
+
+#sidebar-box,
+#sidebar-header {
+  background-color: var(--rs-void) !important;
+  color: var(--rs-text) !important;
+  border-color: var(--rs-border) !important;
+}
+
+#sidebar-splitter {
+  background-color: var(--rs-border) !important;
+  width: 1px !important;
+}
+
+findbar {
+  background-color: var(--rs-void) !important;
+  color: var(--rs-text) !important;
+  border-top: 1px solid var(--rs-border) !important;
+}
+
+.findbar-textbox {
+  background-color: rgba(14, 14, 22, 0.85) !important;
+  color: var(--rs-text-bright) !important;
+  border: 1px solid var(--rs-border) !important;
+  border-radius: 6px !important;
+}
+
+.findbar-textbox:focus {
+  border-color: var(--rs-accent) !important;
+}

@@ -1,0 +1,101 @@
+/* ============================================================================
+ * Ronan-Cyber-Obsidian — Global GTK3 / GTK4 / Libadwaita Palette
+ * Pitch Cyber Obsidian (#07070a / #0f0f14) + Rayin Amber Gold (#f5bf56)
+ * ============================================================================ */
+
+@define-color accent_color #f5bf56;
+@define-color accent_bg_color #f5bf56;
+@define-color accent_fg_color #07070a;
+
+@define-color destructive_color #e07a6f;
+@define-color destructive_bg_color #e07a6f;
+@define-color destructive_fg_color #07070a;
+
+@define-color success_color #8db580;
+@define-color success_bg_color #8db580;
+@define-color success_fg_color #07070a;
+
+@define-color warning_color #f5bf56;
+@define-color warning_bg_color #f5bf56;
+@define-color warning_fg_color #07070a;
+
+@define-color error_color #e07a6f;
+@define-color error_bg_color #e07a6f;
+@define-color error_fg_color #07070a;
+
+@define-color window_bg_color #07070a;
+@define-color window_fg_color #f3efe2;
+
+@define-color view_bg_color #0a0a0e;
+@define-color view_fg_color #f3efe2;
+
+@define-color headerbar_bg_color #0d0d12;
+@define-color headerbar_fg_color #f3efe2;
+@define-color headerbar_border_color rgba(245, 191, 86, 0.22);
+@define-color headerbar_backdrop_color #0a0a0e;
+@define-color headerbar_shade_color rgba(0, 0, 0, 0.45);
+
+@define-color card_bg_color #111117;
+@define-color card_fg_color #f3efe2;
+@define-color card_shade_color rgba(0, 0, 0, 0.45);
+
+@define-color dialog_bg_color #0a0a0e;
+@define-color dialog_fg_color #f3efe2;
+
+@define-color popover_bg_color #07070a;
+@define-color popover_fg_color #f3efe2;
+@define-color popover_shade_color rgba(0, 0, 0, 0.55);
+
+@define-color sidebar_bg_color #0a0a0e;
+@define-color sidebar_fg_color #f3efe2;
+@define-color sidebar_backdrop_color #08080c;
+@define-color sidebar_border_color rgba(245, 191, 86, 0.16);
+
+@define-color thumbnail_bg_color #0f0f14;
+@define-color thumbnail_fg_color #f3efe2;
+
+@define-color shade_color rgba(0, 0, 0, 0.55);
+@define-color scrollbar_outline_color rgba(245, 191, 86, 0.22);
+
+/* Cyber Modern Global Widget Overrides */
+popover contents,
+popover > contents,
+menu,
+.menu,
+.context-menu {
+  background-color: #07070a;
+  color: #f3efe2;
+  border: 1px solid rgba(245, 191, 86, 0.28);
+  border-radius: 10px;
+}
+
+menuitem:hover,
+modelbutton:hover,
+menu menuitem:hover {
+  background-color: rgba(245, 191, 86, 0.20);
+  color: #ffe084;
+}
+
+entry:focus,
+textview:focus {
+  border-color: #f5bf56;
+  outline-color: rgba(245, 191, 86, 0.55);
+}
+
+selection,
+*:selected {
+  background-color: rgba(245, 191, 86, 0.28);
+  color: #faf8f2;
+}
+
+scrollbar slider {
+  background-color: rgba(245, 191, 86, 0.28);
+  border-radius: 99px;
+  min-width: 6px;
+  min-height: 6px;
+}
+
+scrollbar slider:hover {
+  background-color: rgba(245, 191, 86, 0.58);
+}
+

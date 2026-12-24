@@ -1,0 +1,175 @@
+/* ============================================================================
+ * RonanDrake · Cyber Modern (Rayin Amber HUD) — userContent.css
+ * Complete New Tab overhaul: removes Mozilla/Firefox branding, uses RonanDrake
+ * Rayin Dragon logo, eliminates purple accents, and applies Cyber HUD layout.
+ * ============================================================================ */
+
+:root {
+  --rs-bg-void: #12121c;
+  --rs-bg-deep: #181826;
+  --rs-bg-surface: rgba(24, 24, 38, 0.80);
+  --rs-bg-card: rgba(36, 37, 58, 0.86);
+  --rs-text: #f3efe2;
+  --rs-subtext: #c2c7d6;
+  --rs-accent: #f5bf56;
+  --rs-tertiary: #ffe084;
+  --rs-border: rgba(245, 191, 86, 0.28);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(245, 191, 86, 0.42) transparent;
+}
+
+/* ---- New Tab / Home / Private Browsing: Total UI Overhaul ---- */
+@-moz-document url("about:home"), url("about:newtab"), url("about:privatebrowsing") {
+  :root {
+    --newtab-background-color: transparent !important;
+    --newtab-background-color-secondary: var(--rs-bg-surface) !important;
+    --newtab-text-primary-color: var(--rs-text) !important;
+    --newtab-text-secondary-color: var(--rs-subtext) !important;
+    --newtab-primary-action-background: var(--rs-accent) !important;
+    --newtab-primary-action-background-hover: var(--rs-tertiary) !important;
+    --newtab-primary-action-text-color: #161412 !important;
+    --newtab-link-primary-color: var(--rs-accent) !important;
+    --newtab-focus-outline: rgba(245, 191, 86, 0.55) !important;
+    --newtab-button-primary-background: var(--rs-accent) !important;
+    --newtab-button-primary-color: #161412 !important;
+    --color-accent-primary: var(--rs-accent) !important;
+    --color-accent-primary-hover: var(--rs-tertiary) !important;
+    --color-accent-primary-active: #c9922c !important;
+  }
+
+  body {
+    background-color: rgba(14, 14, 22, 0.52) !important;
+    background-image:
+      radial-gradient(ellipse 80% 45% at 50% 10%, rgba(245, 191, 86, 0.14), transparent 70%),
+      linear-gradient(180deg, rgba(16, 16, 26, 0.35) 0%, rgba(16, 16, 26, 0.65) 100%) !important;
+    color: var(--rs-text) !important;
+  }
+
+  /* Center the clean HUD vertically */
+  .outer-wrapper {
+    padding-top: 8vh !important;
+  }
+
+  /* Replace Firefox logo & wordmark with RonanDrake emblem */
+  .logo-and-wordmark {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    margin-bottom: 26px !important;
+    gap: 16px !important;
+  }
+
+  .logo-and-wordmark .logo {
+    background-image: url("rayin-browser-logo.png") !important;
+    background-size: contain !important;
+    background-repeat: no-repeat !important;
+    background-position: center !important;
+    width: 92px !important;
+    height: 92px !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 12px rgba(245, 191, 86, 0.30)) !important;
+  }
+
+  .logo-and-wordmark .wordmark {
+    display: none !important;
+  }
+
+  .logo-and-wordmark::after {
+    content: "RONANDRAKE";
+    font-family: "Departure Mono", "JetBrainsMono Nerd Font", monospace !important;
+    font-size: 26px !important;
+    font-weight: 700 !important;
+    letter-spacing: 4px !important;
+    color: var(--rs-accent) !important;
+    text-shadow: 0 0 18px rgba(245, 191, 86, 0.38), 0 2px 10px rgba(0, 0, 0, 0.65) !important;
+  }
+
+  /* Private browsing branding replacement */
+  .private-browsing-indicator,
+  .info-border,
+  .showPrivate .logo {
+    background-image: url("rayin-browser-logo.png") !important;
+    background-size: cover !important;
+    border-radius: 20px !important;
+  }
+
+  /* Hide Mozilla/Firefox promos, widgets, crossword, sponsored tiles */
+  .widgets-section,
+  .newtab-experience-widgets,
+  .discovery-stream,
+  .promo-cta,
+  .sponsored-checkbox,
+  .top-site-outer:has(.sponsored-label),
+  .top-sites-list .top-site-outer[data-is-sponsored="true"] {
+    display: none !important;
+  }
+
+  /* Sleek Cyber Glass Search Bar */
+  .search-wrapper {
+    margin-bottom: 28px !important;
+  }
+
+  .search-wrapper .search-handoff-button,
+  .search-wrapper input {
+    background-color: rgba(18, 18, 28, 0.84) !important;
+    border: 1px solid rgba(245, 191, 86, 0.35) !important;
+    border-radius: 12px !important;
+    color: var(--rs-text) !important;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45) !important;
+    transition: border-color 150ms ease, box-shadow 150ms ease !important;
+  }
+
+  .search-wrapper .search-handoff-button:hover,
+  .search-wrapper input:focus {
+    border-color: var(--rs-accent) !important;
+    box-shadow: 0 0 20px rgba(245, 191, 86, 0.28) !important;
+  }
+
+  /* Clean Glass Shortcut Tiles */
+  .top-site-outer .tile {
+    background-color: rgba(20, 20, 34, 0.80) !important;
+    border: 1px solid rgba(245, 191, 86, 0.20) !important;
+    border-radius: 12px !important;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35) !important;
+    transition: border-color 140ms ease, transform 140ms ease, box-shadow 140ms ease !important;
+  }
+
+  .top-site-outer:hover .tile {
+    background-color: rgba(34, 35, 56, 0.90) !important;
+    border-color: var(--rs-accent) !important;
+    transform: translateY(-2px) !important;
+    box-shadow: 0 0 16px rgba(245, 191, 86, 0.26) !important;
+  }
+
+  .top-site-outer .title {
+    color: var(--rs-subtext) !important;
+    font-weight: 600 !important;
+  }
+
+  .icon-settings,
+  .personalize-button {
+    background-color: rgba(20, 20, 34, 0.85) !important;
+    color: var(--rs-accent) !important;
+    border: 1px solid var(--rs-border) !important;
+  }
+}
+
+/* ---- Internal Pages ---- */
+@-moz-document url-prefix("about:preferences"), url-prefix("about:addons"), url-prefix("about:config") {
+  :root {
+    --in-content-page-background: var(--rs-bg-deep) !important;
+    --in-content-box-background: #212238 !important;
+    --in-content-page-color: var(--rs-text) !important;
+    --in-content-primary-button-background: var(--rs-accent) !important;
+    --in-content-primary-button-background-hover: var(--rs-tertiary) !important;
+    --in-content-primary-button-text-color: #161412 !important;
+    --in-content-accent-color: var(--rs-accent) !important;
+    --color-accent-primary: var(--rs-accent) !important;
+    --color-accent-primary-hover: var(--rs-tertiary) !important;
+  }
+}

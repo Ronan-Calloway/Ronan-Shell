@@ -1,0 +1,210 @@
+{
+  "policies": {
+    "DisableTelemetry": true,
+    "DisableFirefoxStudies": true,
+    "DisablePocket": true,
+    "OverrideFirstRunPage": "",
+    "OverridePostUpdatePage": "",
+    "SearchEngines": {
+      "Default": "Brave Search",
+      "Add": [
+        {
+          "Name": "Brave Search",
+          "URLTemplate": "https://search.brave.com/search?q={searchTerms}",
+          "Method": "GET",
+          "IconURL": "https://www.google.com/s2/favicons?domain=search.brave.com&sz=64",
+          "Alias": "@brave"
+        },
+        {
+          "Name": "Ahmia (Tor)",
+          "URLTemplate": "https://ahmia.fi/search/?q={searchTerms}",
+          "Method": "GET",
+          "IconURL": "https://ahmia.fi/static/images/favicon.ico",
+          "Alias": "@tor"
+        },
+        {
+          "Name": "DuckDuckGo Onion",
+          "URLTemplate": "https://duckduckgogg42xjoc72x3sjasowoarfbgcmvfimaftt6twagswzczad.onion/?q={searchTerms}",
+          "Method": "GET",
+          "IconURL": "https://duckduckgo.com/favicon.ico",
+          "Alias": "@ddgonion"
+        },
+        {
+          "Name": "Startpage",
+          "URLTemplate": "https://www.startpage.com/sp/search?query={searchTerms}",
+          "Method": "GET",
+          "IconURL": "https://www.startpage.com/favicon.ico",
+          "Alias": "@sp"
+        },
+        {
+          "Name": "Qwant",
+          "URLTemplate": "https://www.qwant.com/?q={searchTerms}",
+          "Method": "GET",
+          "IconURL": "https://www.qwant.com/favicon.ico",
+          "Alias": "@qwant"
+        },
+        {
+          "Name": "Mojeek",
+          "URLTemplate": "https://www.mojeek.com/search?q={searchTerms}",
+          "Method": "GET",
+          "IconURL": "https://www.mojeek.com/favicon.ico",
+          "Alias": "@mojeek"
+        },
+        {
+          "Name": "MetaGer",
+          "URLTemplate": "https://metager.org/meta/meta.ger3?eingabe={searchTerms}",
+          "Method": "GET",
+          "IconURL": "https://metager.org/favicon.ico",
+          "Alias": "@metager"
+        },
+        {
+          "Name": "Swisscows",
+          "URLTemplate": "https://swisscows.com/en/web?query={searchTerms}",
+          "Method": "GET",
+          "IconURL": "https://swisscows.com/favicon.ico",
+          "Alias": "@swiss"
+        },
+        {
+          "Name": "SearXNG",
+          "URLTemplate": "https://searx.be/search?q={searchTerms}",
+          "Method": "GET",
+          "IconURL": "https://searx.be/favicon.ico",
+          "Alias": "@searx"
+        },
+        {
+          "Name": "Kagi",
+          "URLTemplate": "https://kagi.com/search?q={searchTerms}",
+          "Method": "GET",
+          "IconURL": "https://kagi.com/favicon.ico",
+          "Alias": "@kagi"
+        },
+        {
+          "Name": "Ecosia",
+          "URLTemplate": "https://www.ecosia.org/search?q={searchTerms}",
+          "Method": "GET",
+          "IconURL": "https://www.ecosia.org/favicon.ico",
+          "Alias": "@ecosia"
+        },
+        {
+          "Name": "Perplexity",
+          "URLTemplate": "https://www.perplexity.ai/search?q={searchTerms}",
+          "Method": "GET",
+          "IconURL": "https://www.perplexity.ai/favicon.ico",
+          "Alias": "@pplx"
+        },
+        {
+          "Name": "Phind",
+          "URLTemplate": "https://www.phind.com/search?q={searchTerms}",
+          "Method": "GET",
+          "IconURL": "https://www.phind.com/favicon.ico",
+          "Alias": "@phind"
+        },
+        {
+          "Name": "GitHub",
+          "URLTemplate": "https://github.com/search?q={searchTerms}",
+          "Method": "GET",
+          "IconURL": "https://github.com/favicon.ico",
+          "Alias": "@gh"
+        },
+        {
+          "Name": "ArchWiki",
+          "URLTemplate": "https://wiki.archlinux.org/index.php?search={searchTerms}",
+          "Method": "GET",
+          "IconURL": "https://wiki.archlinux.org/favicon.ico",
+          "Alias": "@aw"
+        },
+        {
+          "Name": "AUR",
+          "URLTemplate": "https://aur.archlinux.org/packages?K={searchTerms}",
+          "Method": "GET",
+          "IconURL": "https://aur.archlinux.org/favicon.ico",
+          "Alias": "@aur"
+        },
+        {
+          "Name": "Stack Overflow",
+          "URLTemplate": "https://stackoverflow.com/search?q={searchTerms}",
+          "Method": "GET",
+          "IconURL": "https://stackoverflow.com/favicon.ico",
+          "Alias": "@so"
+        },
+        {
+          "Name": "MDN Web Docs",
+          "URLTemplate": "https://developer.mozilla.org/en-US/search?q={searchTerms}",
+          "Method": "GET",
+          "IconURL": "https://developer.mozilla.org/favicon.ico",
+          "Alias": "@mdn"
+        },
+        {
+          "Name": "PyPI",
+          "URLTemplate": "https://pypi.org/search/?q={searchTerms}",
+          "Method": "GET",
+          "IconURL": "https://pypi.org/favicon.ico",
+          "Alias": "@pypi"
+        },
+        {
+          "Name": "Wikipedia",
+          "URLTemplate": "https://en.wikipedia.org/wiki/Special:Search?search={searchTerms}",
+          "Method": "GET",
+          "IconURL": "https://en.wikipedia.org/favicon.ico",
+          "Alias": "@wiki"
+        },
+        {
+          "Name": "Google Scholar",
+          "URLTemplate": "https://scholar.google.com/scholar?q={searchTerms}",
+          "Method": "GET",
+          "IconURL": "https://scholar.google.com/favicon.ico",
+          "Alias": "@scholar"
+        },
+        {
+          "Name": "arXiv",
+          "URLTemplate": "https://arxiv.org/search/?query={searchTerms}&searchtype=all",
+          "Method": "GET",
+          "IconURL": "https://arxiv.org/favicon.ico",
+          "Alias": "@arxiv"
+        },
+        {
+          "Name": "Internet Archive",
+          "URLTemplate": "https://archive.org/search?query={searchTerms}",
+          "Method": "GET",
+          "IconURL": "https://archive.org/favicon.ico",
+          "Alias": "@ia"
+        },
+        {
+          "Name": "Shodan",
+          "URLTemplate": "https://www.shodan.io/search?query={searchTerms}",
+          "Method": "GET",
+          "IconURL": "https://www.shodan.io/favicon.ico",
+          "Alias": "@shodan"
+        },
+        {
+          "Name": "VirusTotal",
+          "URLTemplate": "https://www.virustotal.com/gui/search/{searchTerms}",
+          "Method": "GET",
+          "IconURL": "https://www.virustotal.com/favicon.ico",
+          "Alias": "@vt"
+        },
+        {
+          "Name": "Exploit-DB",
+          "URLTemplate": "https://www.exploit-db.com/search?q={searchTerms}",
+          "Method": "GET",
+          "IconURL": "https://www.exploit-db.com/favicon.ico",
+          "Alias": "@edb"
+        },
+        {
+          "Name": "YouTube",
+          "URLTemplate": "https://www.youtube.com/results?search_query={searchTerms}",
+          "Method": "GET",
+          "IconURL": "https://www.youtube.com/favicon.ico",
+          "Alias": "@yt"
+        },
+        {
+          "Name": "Reddit",
+          "URLTemplate": "https://www.reddit.com/search/?q={searchTerms}",
+          "Method": "GET",
+          "IconURL": "https://www.reddit.com/favicon.ico",
+          "Alias": "@rd"
+        }
+      ]
+    }
+  }
+}

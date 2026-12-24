@@ -246,11 +246,10 @@ window#waybar {
 #clock {
   background: rgba(29, 26, 22, 0.96);
   color: #faf6eb;
-  padding: 0 14px;
+  padding: 0 10px;
   margin: 0;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 1.4px;
+  font-size: 10px;
+  font-weight: 600;
 }
 #clock:hover { color: #f5bf56; }
 
