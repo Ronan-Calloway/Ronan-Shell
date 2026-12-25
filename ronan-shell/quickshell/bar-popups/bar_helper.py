@@ -17,10 +17,13 @@ os.makedirs(RUNTIME_DIR, exist_ok=True)
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 TC_HELPER = os.path.join(SCRIPT_DIR, "tc_limiter.sh")
+ARP_GUARD_HELPER = os.path.join(SCRIPT_DIR, "arp_guard.sh")
 ARP_DAEMON = os.path.join(SCRIPT_DIR, "arp_limiter_daemon.py")
 ARP_SOCK = "/run/ronan-shell-limiter/daemon.sock"
 ARP_STATE_FILE = "/run/ronan-shell-limiter/state.json"
 SEEN_EVENTS_FILE = os.path.join(RUNTIME_DIR, "seen-limiter-events.json")
+ARP_GUARD_STATE_FILE = os.path.join(RUNTIME_DIR, "arp-guard-state.json")
+ARP_GUARD_ALERT_FILE = os.path.join(RUNTIME_DIR, "arp-guard-alert.json")
 LIMITER_STATE_FILE = os.path.join(RUNTIME_DIR, "limiter-state.json")
 NET_SPEED_FILE = os.path.join(RUNTIME_DIR, "net-speed.json")
 OUI_PATH = "/usr/share/hwdata/oui.txt"
@@ -589,6 +592,225 @@ def _ensure_arp_daemon(meta):
     return False, msg
 
 
+# ==================== ARP GUARD LITE (STATIC GATEWAY ARP + WATCHER) ====================
+
+def _active_bssid(iface):
+    if not iface:
+        return ""
+    try:
+        raw = _out(["nmcli", "-t", "-f", "ACTIVE,BSSID", "device", "wifi", "list", "--rescan", "no"], timeout=2)
+        for line in raw.splitlines():
+            parts = _split_nmcli_line(line)
+            if len(parts) >= 2 and parts[0].lower() == "yes":
+                return parts[1].lower()
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return ""
+
+
+def _gateway_neigh_info(iface, gateway_ip):
+    if not iface or not gateway_ip:
+        return {"mac": "", "permanent": False, "states": []}
+    try:
+        raw = json.loads(_out(["ip", "-j", "neigh", "show", gateway_ip, "dev", iface], timeout=2))
+        for item in raw:
+            mac = (item.get("lladdr") or "").strip().lower()
+            states = item.get("state") or []
+            if isinstance(states, str):
+                states = [states]
+            return {
+                "mac": mac,
+                "permanent": "PERMANENT" in states,
+                "states": states,
+            }
+    except (OSError, subprocess.SubprocessError, ValueError):
+        pass
+    return {"mac": "", "permanent": False, "states": []}
+
+
+def _run_pkexec_guard(args):
+    if not os.path.isfile(ARP_GUARD_HELPER):
+        return False, f"Helper script tidak ditemukan: {ARP_GUARD_HELPER}"
+    try:
+        proc = subprocess.run(["pkexec", ARP_GUARD_HELPER] + args, capture_output=True, text=True, timeout=60)
+    except subprocess.TimeoutExpired:
+        return False, "Timeout menunggu otentikasi polkit."
+    except OSError as exc:
+        return False, str(exc)
+
+    if proc.returncode == 0:
+        return True, ""
+    if proc.returncode in (126, 127):
+        return False, "Otentikasi dibatalkan oleh pengguna."
+    msg = (proc.stderr or proc.stdout or f"arp_guard gagal (exit {proc.returncode})").strip()
+    return False, msg
+
+
+def _notify_guard(title, body, key, urgency="normal"):
+    seen = _read_json(ARP_GUARD_ALERT_FILE, {})
+    if seen.get("last_key") == key:
+        return
+    _write_json(ARP_GUARD_ALERT_FILE, {"last_key": key, "ts": time.time()})
+    try:
+        subprocess.Popen(
+            ["notify-send", "-u", urgency, "-a", "Ronan Shell ARP Guard", title, body],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+    except OSError:
+        pass
+
+
+def _arp_guard_status(meta=None):
+    if meta is None:
+        meta = _active_wifi_meta()
+    iface = meta.get("iface", "")
+    ssid = meta.get("conn_name", "")
+    gateway = meta.get("gateway", "")
+    bssid = _active_bssid(iface) if (iface and ssid) else ""
+    neigh = _gateway_neigh_info(iface, gateway)
+    cur_mac = neigh["mac"]
+    is_perm = neigh["permanent"]
+
+    stored = _read_json(ARP_GUARD_STATE_FILE, {})
+    baselines = dict(stored.get("baselines") or {})
+    net_key = f"{ssid}|{bssid}|{gateway}" if (ssid and gateway) else ""
+    baseline_mac = baselines.get(net_key, "") if net_key else ""
+
+    # Auto-record baseline MAC the first time we see a valid gateway on this AP
+    if net_key and cur_mac and not baseline_mac and not is_perm:
+        baseline_mac = cur_mac
+        baselines[net_key] = cur_mac
+        stored["baselines"] = baselines
+        _write_json(ARP_GUARD_STATE_FILE, stored)
+
+    locked_key = stored.get("locked_key", "")
+    locked_ssid = stored.get("locked_ssid", "")
+    locked_mac = stored.get("locked_mac", "")
+    mismatch = False
+    alert = False
+
+    if is_perm and locked_key and net_key and locked_key != net_key:
+        mismatch = True
+        _notify_guard(
+            "Static ARP aktif di Wi-Fi lama",
+            f"Gateway masih terkunci ke '{locked_ssid}'. Buka pop-up Wi-Fi & klik Unlock.",
+            f"mismatch:{net_key}:{locked_key}",
+            urgency="normal",
+        )
+    elif net_key and baseline_mac and cur_mac and cur_mac != baseline_mac:
+        alert = True
+        _notify_guard(
+            "Indikasi ARP Spoofing!",
+            f"MAC router {gateway} berubah: {baseline_mac} → {cur_mac}",
+            f"spoof:{net_key}:{cur_mac}",
+            urgency="critical",
+        )
+    elif is_perm and locked_key == net_key and locked_mac:
+        baseline_mac = locked_mac
+
+    # Clear stale alert dedupe when back to normal
+    if not alert and not mismatch:
+        seen = _read_json(ARP_GUARD_ALERT_FILE, {})
+        if seen.get("last_key"):
+            _write_json(ARP_GUARD_ALERT_FILE, {"last_key": "", "ts": time.time()})
+
+    return {
+        "iface": iface,
+        "ssid": ssid,
+        "bssid": bssid,
+        "gateway": gateway,
+        "current_mac": cur_mac,
+        "baseline_mac": baseline_mac,
+        "locked": is_perm,
+        "locked_ssid": locked_ssid if is_perm else "",
+        "mismatch": mismatch,
+        "alert": alert,
+    }
+
+
+def arp_guard_lock():
+    meta = _active_wifi_meta()
+    iface = meta.get("iface", "")
+    gateway = meta.get("gateway", "")
+    ssid = meta.get("conn_name", "")
+    if not iface or not gateway:
+        return {"ok": False, "error": "Tidak ada koneksi Wi-Fi / gateway aktif.", "arp_guard": _arp_guard_status(meta)}
+
+    bssid = _active_bssid(iface)
+    neigh = _gateway_neigh_info(iface, gateway)
+    gw_mac = neigh["mac"]
+    if not gw_mac:
+        return {"ok": False, "error": f"MAC router ({gateway}) belum ditemukan di tabel ARP.", "arp_guard": _arp_guard_status(meta)}
+
+    ok, err = _run_pkexec_guard(["lock", iface, gateway, gw_mac])
+    if ok:
+        stored = _read_json(ARP_GUARD_STATE_FILE, {})
+        baselines = dict(stored.get("baselines") or {})
+        net_key = f"{ssid}|{bssid}|{gateway}"
+        baselines[net_key] = gw_mac
+        stored["baselines"] = baselines
+        stored["locked_key"] = net_key
+        stored["locked_ssid"] = ssid
+        stored["locked_mac"] = gw_mac
+        stored["locked_iface"] = iface
+        stored["locked_gateway"] = gateway
+        _write_json(ARP_GUARD_STATE_FILE, stored)
+        _write_json(ARP_GUARD_ALERT_FILE, {"last_key": "", "ts": time.time()})
+
+    res = _verified_limiter_state(meta)
+    res["ok"] = ok
+    res["error"] = err
+    return res
+
+
+def arp_guard_unlock():
+    meta = _active_wifi_meta()
+    iface = meta.get("iface", "")
+    gateway = meta.get("gateway", "")
+    stored = _read_json(ARP_GUARD_STATE_FILE, {})
+    target_iface = iface or stored.get("locked_iface", "")
+    target_gw = gateway or stored.get("locked_gateway", "")
+
+    if not target_iface or not target_gw:
+        return {"ok": True, "error": "", "arp_guard": _arp_guard_status(meta)}
+
+    ok, err = _run_pkexec_guard(["unlock", target_iface, target_gw])
+    if ok:
+        stored["locked_key"] = ""
+        stored["locked_ssid"] = ""
+        stored["locked_mac"] = ""
+        stored["locked_iface"] = ""
+        stored["locked_gateway"] = ""
+        _write_json(ARP_GUARD_STATE_FILE, stored)
+        _write_json(ARP_GUARD_ALERT_FILE, {"last_key": "", "ts": time.time()})
+
+    res = _verified_limiter_state(meta)
+    res["ok"] = ok
+    res["error"] = err
+    return res
+
+
+def arp_guard_reset_baseline():
+    meta = _active_wifi_meta()
+    iface = meta.get("iface", "")
+    ssid = meta.get("conn_name", "")
+    gateway = meta.get("gateway", "")
+    bssid = _active_bssid(iface) if (iface and ssid) else ""
+    cur_mac = _gateway_neigh_info(iface, gateway)["mac"]
+    if ssid and gateway and cur_mac:
+        stored = _read_json(ARP_GUARD_STATE_FILE, {})
+        baselines = dict(stored.get("baselines") or {})
+        baselines[f"{ssid}|{bssid}|{gateway}"] = cur_mac
+        stored["baselines"] = baselines
+        _write_json(ARP_GUARD_STATE_FILE, stored)
+        _write_json(ARP_GUARD_ALERT_FILE, {"last_key": "", "ts": time.time()})
+    res = _verified_limiter_state(meta)
+    res["ok"] = True
+    res["error"] = ""
+    return res
+
+
 def _verified_limiter_state(meta):
     iface = meta.get("iface", "")
     stored = _read_json(LIMITER_STATE_FILE, {})
@@ -620,6 +842,7 @@ def _verified_limiter_state(meta):
         "arp_count": arp_st["count"],
         "lock_network": arp_st["lock_network"],
         "ipv6_global": arp_st["ipv6_global"],
+        "arp_guard": _arp_guard_status(meta),
         "local_limit": local_limit,
         "client_limits": client_limits,
     }
@@ -648,6 +871,7 @@ def lan_scan():
             "arp_count": lim["arp_count"],
             "lock_network": lim["lock_network"],
             "ipv6_global": lim["ipv6_global"],
+            "arp_guard": lim["arp_guard"],
             "local_limit": lim["local_limit"],
             "client_limits": lim["client_limits"],
             "devices": [],
@@ -789,6 +1013,7 @@ def lan_scan():
         "arp_count": lim["arp_count"],
         "lock_network": lim["lock_network"],
         "ipv6_global": lim["ipv6_global"],
+        "arp_guard": lim["arp_guard"],
         "local_limit": lim["local_limit"],
         "client_limits": client_limits,
         "devices": devices,
@@ -1163,13 +1388,16 @@ def _dispatch_limiter_events(events):
 
 
 def limiter_live():
+    meta = _active_wifi_meta()
+    guard = _arp_guard_status(meta)
     if not os.path.exists(ARP_SOCK):
         return {
             "ok": True,
             "arp_active": False,
             "arp_count": 0,
             "lock_network": False,
-            "ipv6_global": _has_global_ipv6(_active_wifi_meta().get("iface", "")),
+            "ipv6_global": _has_global_ipv6(meta.get("iface", "")),
+            "arp_guard": guard,
             "clients": {},
         }
     data = _read_json(ARP_STATE_FILE, {})
@@ -1179,7 +1407,8 @@ def limiter_live():
             "arp_active": False,
             "arp_count": 0,
             "lock_network": False,
-            "ipv6_global": _has_global_ipv6(_active_wifi_meta().get("iface", "")),
+            "ipv6_global": _has_global_ipv6(meta.get("iface", "")),
+            "arp_guard": guard,
             "clients": {},
         }
 
@@ -1203,6 +1432,7 @@ def limiter_live():
         "arp_count": len(clients),
         "lock_network": bool(data.get("lock_network", False)),
         "ipv6_global": bool(data.get("ipv6_global", False)),
+        "arp_guard": guard,
         "clients": clients,
     }
 
@@ -1314,6 +1544,14 @@ def main():
         print(json.dumps(limiter_arp_stop(), separators=(",", ":")))
     elif cmd == "limiter-live":
         print(json.dumps(limiter_live(), separators=(",", ":")))
+    elif cmd == "arp-guard-status":
+        print(json.dumps(_arp_guard_status(), separators=(",", ":")))
+    elif cmd == "arp-guard-lock":
+        print(json.dumps(arp_guard_lock(), separators=(",", ":")))
+    elif cmd == "arp-guard-unlock":
+        print(json.dumps(arp_guard_unlock(), separators=(",", ":")))
+    elif cmd == "arp-guard-reset-baseline":
+        print(json.dumps(arp_guard_reset_baseline(), separators=(",", ":")))
     elif cmd == "limiter-clear":
         print(json.dumps(limiter_clear(), separators=(",", ":")))
 

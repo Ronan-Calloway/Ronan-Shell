@@ -114,6 +114,12 @@ ShellRoot {
     property int arpCount: 0
     property bool lockNetwork: false
     property bool ipv6Global: false
+    property bool guardLocked: false
+    property bool guardAlert: false
+    property bool guardMismatch: false
+    property string guardLockedSsid: ""
+    property string guardBaselineMac: ""
+    property string guardCurrentMac: ""
     property var liveClients: ({})
     property string expandedClientIp: ""
 
@@ -239,6 +245,16 @@ ShellRoot {
         speedProc.running = true
     }
 
+    function applyGuardObj(g) {
+        if (!g || typeof g !== "object") return
+        root.guardLocked = !!g.locked
+        root.guardAlert = !!g.alert
+        root.guardMismatch = !!g.mismatch
+        root.guardLockedSsid = g.locked_ssid || ""
+        root.guardBaselineMac = g.baseline_mac || ""
+        root.guardCurrentMac = g.current_mac || ""
+    }
+
     function runLimiterLive() {
         if (liveProc.running) return
         liveProc.command = ["python3", root.helperPath, "limiter-live"]
@@ -309,10 +325,10 @@ ShellRoot {
 
     Timer {
         id: liveTimer
-        interval: 2000
+        interval: 2500
         repeat: true
         triggeredOnStart: true
-        running: (root.mode === "wifi" && !root.wifiClosing) && root.wifiView === "limiter" && root.arpActive
+        running: (root.mode === "wifi" && !root.wifiClosing) && root.wifiView === "limiter" && (root.arpActive || root.wifiGateway.length > 0)
         onTriggered: root.runLimiterLive()
     }
 
@@ -414,6 +430,7 @@ ShellRoot {
                 root.arpCount = Number(obj.arp_count || 0)
                 root.lockNetwork = !!obj.lock_network
                 root.ipv6Global = !!obj.ipv6_global
+                root.applyGuardObj(obj.arp_guard)
                 if (obj.local_limit) {
                     root.localDownMbps = Number(obj.local_limit.down_mbps || 0)
                     root.localUpMbps = Number(obj.local_limit.up_mbps || 0)
@@ -446,6 +463,7 @@ ShellRoot {
                 root.arpCount = Number(obj.arp_count || 0)
                 root.lockNetwork = !!obj.lock_network
                 root.ipv6Global = !!obj.ipv6_global
+                root.applyGuardObj(obj.arp_guard)
                 if (obj.local_limit) {
                     root.localDownMbps = Number(obj.local_limit.down_mbps || 0)
                     root.localUpMbps = Number(obj.local_limit.up_mbps || 0)
@@ -493,6 +511,7 @@ ShellRoot {
                 if (typeof obj.arp_count === "number") root.arpCount = obj.arp_count
                 if (typeof obj.lock_network === "boolean") root.lockNetwork = obj.lock_network
                 if (typeof obj.ipv6_global === "boolean") root.ipv6Global = obj.ipv6_global
+                root.applyGuardObj(obj.arp_guard)
                 root.liveClients = (obj.clients && typeof obj.clients === "object") ? obj.clients : ({})
             } catch (e) {}
         }
@@ -1912,6 +1931,59 @@ ShellRoot {
                             }
                         }
 
+                        // ARP Guard Alert / Mismatch Banner (lightweight gateway MAC watcher)
+                        Rectangle {
+                            visible: root.guardAlert || root.guardMismatch
+                            Layout.fillWidth: true
+                            radius: 9
+                            color: root.withAlpha(root.guardAlert ? root.cRed : root.cAccent, 0.14)
+                            border.width: 1
+                            border.color: root.withAlpha(root.guardAlert ? root.cRed : root.cAccent, 0.50)
+                            implicitHeight: guardBannerRow.implicitHeight + 10
+
+                            RowLayout {
+                                id: guardBannerRow
+                                anchors.fill: parent
+                                anchors.margins: 5
+                                anchors.leftMargin: 8
+                                anchors.rightMargin: 6
+                                spacing: 6
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: root.guardAlert
+                                        ? ("⚠ MAC router berubah: " + (root.guardBaselineMac || "?") + " → " + (root.guardCurrentMac || "?"))
+                                        : ("Static ARP masih terkunci ke '" + root.guardLockedSsid + "'. Lepas agar Wi-Fi baru lancar.")
+                                    color: root.guardAlert ? root.cRed : root.cAccent
+                                    font.family: root.fSans
+                                    font.pixelSize: 8
+                                    font.weight: Font.Bold
+                                    wrapMode: Text.WordWrap
+                                }
+                                Rectangle {
+                                    visible: root.guardMismatch
+                                    implicitWidth: 52
+                                    implicitHeight: 20
+                                    radius: 7
+                                    color: root.cAccent
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: "Unlock"
+                                        color: root.cOnAccent
+                                        font.family: root.fSans
+                                        font.pixelSize: 8
+                                        font.weight: Font.Bold
+                                    }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: {
+                                            if (!root.limiterBusy) root.runLimiter(["arp-guard-unlock"])
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
                         // Network Lock subtle hint while Block All is guarding against newly joined devices
                         Rectangle {
                             visible: root.lockNetwork && root.arpActive && !root.wifiIsHotspot
@@ -2041,7 +2113,7 @@ ShellRoot {
                                 readonly property bool hasSelfLimit: modelData.is_self && root.localLimitActive
                                 readonly property bool hasClientLimit: isBlocked || hasSelfLimit || effDownMbps > 0 || effUpMbps > 0
                                 readonly property string remLabel: root.formatRemaining(effRemSec)
-                                readonly property bool canExpand: !modelData.is_gateway
+                                readonly property bool canExpand: true
                                 property real draftDurationMin: 0
 
                                 width: ListView.view.width
@@ -2049,13 +2121,17 @@ ShellRoot {
                                 radius: 12
                                 color: modelData.is_self
                                     ? root.withAlpha(root.cAccent, 0.07)
-                                    : (isBlocked ? root.withAlpha(root.cRed, 0.09) : root.cBgCard)
+                                    : (modelData.is_gateway && (root.guardAlert || root.guardMismatch)
+                                        ? root.withAlpha(root.cRed, 0.10)
+                                        : (isBlocked ? root.withAlpha(root.cRed, 0.09) : root.cBgCard))
                                 border.width: 1
-                                border.color: isBlocked
+                                border.color: (modelData.is_gateway && (root.guardAlert || root.guardMismatch)) || isBlocked
                                     ? root.withAlpha(root.cRed, 0.50)
-                                    : (hasClientLimit || isExpanded
-                                        ? root.withAlpha(root.cAccent, 0.45)
-                                        : root.withAlpha(root.cOutline, 0.28))
+                                    : ((modelData.is_gateway && root.guardLocked)
+                                        ? root.withAlpha(root.cGreen, 0.50)
+                                        : (hasClientLimit || isExpanded
+                                            ? root.withAlpha(root.cAccent, 0.45)
+                                            : root.withAlpha(root.cOutline, 0.28)))
 
                                 ColumnLayout {
                                     id: devItemCol
@@ -2101,7 +2177,7 @@ ShellRoot {
                                                     implicitWidth: roleBadgeTxt.implicitWidth + 10
                                                     implicitHeight: 16
                                                     radius: 8
-                                                    color: isBlocked
+                                                    color: isBlocked || (modelData.is_gateway && (root.guardAlert || root.guardMismatch))
                                                         ? root.withAlpha(root.cRed, 0.24)
                                                         : (hasClientLimit
                                                             ? root.withAlpha(root.cAccent, 0.24)
@@ -2115,8 +2191,12 @@ ShellRoot {
                                                                 ? ("↓" + root.localDownMbps + "M ↑" + root.localUpMbps + "M")
                                                                 : (hasClientLimit
                                                                     ? ("↓" + devDelegate.effDownMbps + "M ↑" + devDelegate.effUpMbps + "M" + (devDelegate.remLabel ? (" · " + devDelegate.remLabel) : ""))
-                                                                    : (modelData.is_self ? "THIS PC" : "ROUTER")))
-                                                        color: isBlocked ? root.cRed : ((modelData.is_self || hasClientLimit) ? root.cAccent : root.cGreen)
+                                                                    : (modelData.is_self
+                                                                        ? "THIS PC"
+                                                                        : ((root.guardAlert || root.guardMismatch) ? "ALERT" : (root.guardLocked ? "LOCKED" : "ROUTER")))))
+                                                        color: isBlocked || (modelData.is_gateway && (root.guardAlert || root.guardMismatch))
+                                                            ? root.cRed
+                                                            : ((modelData.is_self || hasClientLimit) ? root.cAccent : root.cGreen)
                                                         font.family: root.fMono
                                                         font.pixelSize: 8
                                                         font.weight: Font.Bold
@@ -2138,6 +2218,51 @@ ShellRoot {
                                             }
                                         }
 
+                                        // 1-click Static Gateway ARP ON/OFF pill directly on ROUTER row
+                                        Rectangle {
+                                            visible: !!modelData.is_gateway && !root.wifiIsHotspot
+                                            z: 2
+                                            implicitWidth: 44
+                                            implicitHeight: 22
+                                            radius: 11
+                                            color: root.guardLocked ? root.cGreen : root.cBgSoft
+                                            border.width: 1
+                                            border.color: root.guardLocked ? root.cGreen : root.withAlpha(root.cOutline, 0.5)
+                                            opacity: root.limiterBusy ? 0.6 : 1.0
+                                            Behavior on color { ColorAnimation { duration: 150 } }
+
+                                            Rectangle {
+                                                width: 16
+                                                height: 16
+                                                radius: 8
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                x: root.guardLocked ? (parent.width - width - 3) : 3
+                                                color: root.guardLocked ? root.cOnAccent : root.cSub
+                                                Behavior on x { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+                                            }
+                                            Text {
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                x: root.guardLocked ? 7 : 21
+                                                text: root.guardLocked ? "ON" : "OFF"
+                                                color: root.guardLocked ? root.cOnAccent : root.cSub
+                                                font.family: root.fMono
+                                                font.pixelSize: 7
+                                                font.weight: Font.Bold
+                                            }
+                                            MouseArea {
+                                                anchors.fill: parent
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: {
+                                                    if (root.limiterBusy) return
+                                                    if (root.guardLocked) {
+                                                        root.runLimiter(["arp-guard-unlock"])
+                                                    } else {
+                                                        root.runLimiter(["arp-guard-lock"])
+                                                    }
+                                                }
+                                            }
+                                        }
+
                                         // Dropdown Arrow Toggle (▾ / ▸)
                                         Rectangle {
                                             visible: devDelegate.canExpand
@@ -2154,6 +2279,115 @@ ShellRoot {
                                                 font.family: root.fMono
                                                 font.pixelSize: 12
                                             }
+                                            MouseArea {
+                                                anchors.fill: parent
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: {
+                                                    root.expandedClientIp = devDelegate.isExpanded ? "" : modelData.ip
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    // Expanded dropdown controls for ROUTER (Static ARP Guard lite + baseline watcher)
+                                    ColumnLayout {
+                                        visible: !!modelData.is_gateway && devDelegate.isExpanded
+                                        Layout.fillWidth: true
+                                        spacing: 4
+
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            Text { text: "Status"; color: root.cSub; font.family: root.fSans; font.pixelSize: 8; Layout.preferredWidth: 68 }
+                                            Text {
+                                                Layout.fillWidth: true
+                                                text: root.guardAlert
+                                                    ? "⚠ Indikasi ARP Spoofing!"
+                                                    : (root.guardMismatch
+                                                        ? ("⚠ Terkunci di '" + root.guardLockedSsid + "'")
+                                                        : (root.guardLocked ? "Static (Permanent) · Aman" : "Dynamic (Watcher aktif)"))
+                                                color: (root.guardAlert || root.guardMismatch) ? root.cRed : (root.guardLocked ? root.cGreen : root.cText)
+                                                font.family: root.fMono
+                                                font.pixelSize: 8
+                                                font.weight: Font.Bold
+                                                elide: Text.ElideRight
+                                            }
+                                        }
+
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 4
+                                            Text { text: "MAC Saat Ini"; color: root.cSub; font.family: root.fSans; font.pixelSize: 8; Layout.preferredWidth: 68 }
+                                            Text {
+                                                Layout.fillWidth: true
+                                                text: root.guardCurrentMac || modelData.mac || "-"
+                                                color: root.cText
+                                                font.family: root.fMono
+                                                font.pixelSize: 8
+                                                elide: Text.ElideRight
+                                            }
+                                            Rectangle {
+                                                implicitWidth: 36
+                                                implicitHeight: 16
+                                                radius: 6
+                                                color: root.cBgSoft
+                                                Text {
+                                                    anchors.centerIn: parent
+                                                    text: root.copiedTag === "gwmac" ? "OK" : "Copy"
+                                                    color: root.copiedTag === "gwmac" ? root.cGreen : root.cAccent
+                                                    font.family: root.fMono
+                                                    font.pixelSize: 7
+                                                }
+                                                MouseArea {
+                                                    anchors.fill: parent
+                                                    cursorShape: Qt.PointingHandCursor
+                                                    onClicked: root.copyTextValue(root.guardCurrentMac || modelData.mac || "", "gwmac")
+                                                }
+                                            }
+                                        }
+
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 4
+                                            Text { text: "Baseline"; color: root.cSub; font.family: root.fSans; font.pixelSize: 8; Layout.preferredWidth: 68 }
+                                            Text {
+                                                Layout.fillWidth: true
+                                                text: root.guardBaselineMac || "-"
+                                                color: root.cSub
+                                                font.family: root.fMono
+                                                font.pixelSize: 8
+                                                elide: Text.ElideRight
+                                            }
+                                            Rectangle {
+                                                implicitWidth: 44
+                                                implicitHeight: 16
+                                                radius: 6
+                                                color: root.cBgSoft
+                                                border.width: 1
+                                                border.color: root.withAlpha(root.cOutline, 0.35)
+                                                Text {
+                                                    anchors.centerIn: parent
+                                                    text: "Reset"
+                                                    color: root.cSub
+                                                    font.family: root.fMono
+                                                    font.pixelSize: 7
+                                                }
+                                                MouseArea {
+                                                    anchors.fill: parent
+                                                    cursorShape: Qt.PointingHandCursor
+                                                    onClicked: {
+                                                        if (!root.limiterBusy) root.runLimiter(["arp-guard-reset-baseline"])
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        Text {
+                                            Layout.fillWidth: true
+                                            text: "Kunci Static ARP melindungi arah upload PC ini dari spoofing gateway."
+                                            color: root.cSub
+                                            font.family: root.fSans
+                                            font.pixelSize: 8
+                                            wrapMode: Text.WordWrap
                                         }
                                     }
 
@@ -2497,13 +2731,14 @@ ShellRoot {
                                     }
                                 }
 
-                                // Invisible click area on header row area only so expanded TextFields stay interactive
+                                // Invisible click area on header row area (leaves ROUTER ON/OFF pill & dropdown arrow directly clickable)
                                 MouseArea {
                                     visible: devDelegate.canExpand
                                     anchors {
                                         left: parent.left
                                         right: parent.right
                                         top: parent.top
+                                        rightMargin: (modelData.is_gateway && !root.wifiIsHotspot) ? 88 : 0
                                     }
                                     height: 44
                                     cursorShape: Qt.PointingHandCursor
