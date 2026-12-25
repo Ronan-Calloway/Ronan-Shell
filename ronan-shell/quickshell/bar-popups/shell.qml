@@ -106,6 +106,9 @@ ShellRoot {
     property real localDownMbps: 0.0
     property real localUpMbps: 0.0
     property bool localLimitActive: false
+    property bool arpActive: false
+    property int arpCount: 0
+    property var liveClients: ({})
     property string expandedClientIp: ""
 
     Behavior on volAnim {
@@ -228,6 +231,12 @@ ShellRoot {
         speedProc.running = true
     }
 
+    function runLimiterLive() {
+        if (liveProc.running) return
+        liveProc.command = ["python3", root.helperPath, "limiter-live"]
+        liveProc.running = true
+    }
+
     function openWifiView(viewName) {
         root.wifiView = viewName
         root.wifiError = ""
@@ -250,6 +259,18 @@ ShellRoot {
         return "0K"
     }
 
+    function formatRemaining(sec) {
+        const s = Math.max(0, Math.floor(sec || 0))
+        if (s <= 0) return ""
+        if (s >= 3600) {
+            const h = Math.floor(s / 3600)
+            const m = Math.floor((s % 3600) / 60)
+            return h + "j" + (m > 0 ? (m + "m") : "")
+        }
+        if (s >= 60) return Math.ceil(s / 60) + "m"
+        return s + "d"
+    }
+
     Timer {
         id: copyResetTimer
         interval: 1500
@@ -263,6 +284,28 @@ ShellRoot {
         triggeredOnStart: true
         running: (root.mode === "wifi" && !root.wifiClosing) && root.wifiEnabled && root.wifiIface.length > 0 && (root.wifiView === "wireless" || root.wifiView === "limiter")
         onTriggered: root.runNetSpeed()
+    }
+
+    Timer {
+        id: liveTimer
+        interval: 2000
+        repeat: true
+        triggeredOnStart: true
+        running: (root.mode === "wifi" && !root.wifiClosing) && root.wifiView === "limiter" && root.arpActive
+        onTriggered: root.runLimiterLive()
+    }
+
+    readonly property bool allBlocked: {
+        let remoteCount = 0
+        for (let i = 0; i < lanDevices.length; i++) {
+            const d = lanDevices[i]
+            if (d.is_self || d.is_gateway) continue
+            remoteCount++
+            const live = liveClients ? liveClients[d.ip] : null
+            const blk = live ? !!live.blocked : !!d.blocked
+            if (!blk) return false
+        }
+        return remoteCount > 0
     }
 
     readonly property var activeNetworkObj: {
@@ -343,6 +386,8 @@ ShellRoot {
                 root.wifiIsHotspot = !!obj.is_hotspot
                 root.lanSubnet = obj.subnet || ""
                 root.lanDevices = Array.isArray(obj.devices) ? obj.devices : []
+                root.arpActive = !!obj.arp_active
+                root.arpCount = Number(obj.arp_count || 0)
                 if (obj.local_limit) {
                     root.localDownMbps = Number(obj.local_limit.down_mbps || 0)
                     root.localUpMbps = Number(obj.local_limit.up_mbps || 0)
@@ -371,6 +416,8 @@ ShellRoot {
                 if (typeof obj.ip === "string") root.wifiIp = obj.ip
                 if (typeof obj.gateway === "string") root.wifiGateway = obj.gateway
                 root.wifiIsHotspot = !!obj.is_hotspot
+                root.arpActive = !!obj.arp_active
+                root.arpCount = Number(obj.arp_count || 0)
                 if (obj.local_limit) {
                     root.localDownMbps = Number(obj.local_limit.down_mbps || 0)
                     root.localUpMbps = Number(obj.local_limit.up_mbps || 0)
@@ -399,6 +446,24 @@ ShellRoot {
                 const obj = JSON.parse(buf)
                 if (typeof obj.rx_kbps === "number") root.netRxKbps = obj.rx_kbps
                 if (typeof obj.tx_kbps === "number") root.netTxKbps = obj.tx_kbps
+            } catch (e) {}
+        }
+    }
+
+    Process {
+        id: liveProc
+        property string buf: ""
+        onStarted: buf = ""
+        stdout: SplitParser {
+            splitMarker: ""
+            onRead: data => { liveProc.buf += data }
+        }
+        onExited: {
+            try {
+                const obj = JSON.parse(buf)
+                if (typeof obj.arp_active === "boolean") root.arpActive = obj.arp_active
+                if (typeof obj.arp_count === "number") root.arpCount = obj.arp_count
+                root.liveClients = (obj.clients && typeof obj.clients === "object") ? obj.clients : ({})
             } catch (e) {}
         }
     }
@@ -1452,228 +1517,125 @@ ShellRoot {
                     ColumnLayout {
                         visible: root.wifiView === "limiter"
                         Layout.fillWidth: true
-                        spacing: 9
+                        spacing: 8
 
-                        // Section 1: This PC Traffic Shaper (tc HTB + ifb0)
+                        // Compact top status bar: ARP Limiter ON/OFF toggle + Live Speed + Router link
                         Rectangle {
                             Layout.fillWidth: true
-                            radius: 14
-                            color: root.cBgCard
+                            radius: 12
+                            color: root.arpActive
+                                ? root.withAlpha(root.cGreen, 0.12)
+                                : root.cBgCard
                             border.width: 1
-                            border.color: root.localLimitActive
-                                ? root.withAlpha(root.cAccent, 0.45)
+                            border.color: root.arpActive
+                                ? root.withAlpha(root.cGreen, 0.42)
                                 : root.withAlpha(root.cOutline, 0.32)
-                            implicitHeight: pcLimitCol.implicitHeight + 16
+                            implicitHeight: topBarRow.implicitHeight + 12
 
-                            ColumnLayout {
-                                id: pcLimitCol
+                            RowLayout {
+                                id: topBarRow
                                 anchors.fill: parent
-                                anchors.margins: 8
+                                anchors.margins: 6
+                                anchors.leftMargin: 9
+                                anchors.rightMargin: 8
                                 spacing: 7
 
-                                // Title row: This PC + Mode Pill + Live Speed
-                                RowLayout {
+                                Text {
+                                    text: root.arpActive ? "󰒄" : "󰖩"
+                                    color: root.arpActive ? root.cGreen : root.cAccent
+                                    font.family: root.fMono
+                                    font.pixelSize: 13
+                                }
+
+                                ColumnLayout {
                                     Layout.fillWidth: true
-                                    spacing: 6
-                                    Text { text: "󰌢"; color: root.cAccent; font.family: root.fMono; font.pixelSize: 14 }
+                                    spacing: 1
                                     Text {
-                                        text: "This PC"
-                                        color: root.cText
+                                        text: root.arpActive
+                                            ? ("ARP Limiter ON (" + root.arpCount + ")")
+                                            : "ARP Limiter OFF"
+                                        color: root.arpActive ? root.cText : root.cSub
                                         font.family: root.fSans
-                                        font.pixelSize: 12
+                                        font.pixelSize: 10
                                         font.weight: Font.Bold
                                     }
                                     Text {
-                                        text: root.wifiIp.length > 0 ? ("(" + root.wifiIp + ")") : ""
+                                        text: "↓" + root.formatSpeed(root.netRxKbps) + "  ↑" + root.formatSpeed(root.netTxKbps)
+                                            + (root.wifiIp.length > 0 ? ("  ·  " + root.wifiIp) : "")
                                         color: root.cSub
                                         font.family: root.fMono
-                                        font.pixelSize: 10
-                                        Layout.fillWidth: true
+                                        font.pixelSize: 8
                                         elide: Text.ElideRight
                                     }
-                                    Rectangle {
-                                        implicitWidth: modeBadgeTxt.implicitWidth + 12
-                                        implicitHeight: 18
-                                        radius: 9
-                                        color: root.wifiIsHotspot ? root.withAlpha(root.cGreen, 0.20) : root.withAlpha(root.cAccent, 0.14)
-                                        Text {
-                                            id: modeBadgeTxt
-                                            anchors.centerIn: parent
-                                            text: root.wifiIsHotspot ? "Hotspot AP" : "Client"
-                                            color: root.wifiIsHotspot ? root.cGreen : root.cAccent
-                                            font.family: root.fMono
-                                            font.pixelSize: 9
-                                            font.weight: Font.Bold
-                                        }
-                                    }
                                 }
 
-                                // Live speed & active cap status
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 8
+                                // ON/OFF Toggle Switch for ARP Limiter daemon
+                                Rectangle {
+                                    visible: !root.wifiIsHotspot
+                                    implicitWidth: 46
+                                    implicitHeight: 22
+                                    radius: 11
+                                    color: root.arpActive ? root.cGreen : root.cBgSoft
+                                    border.width: 1
+                                    border.color: root.arpActive ? root.cGreen : root.withAlpha(root.cOutline, 0.5)
+                                    opacity: root.limiterBusy ? 0.6 : 1.0
+
+                                    Behavior on color { ColorAnimation { duration: 150 } }
+
+                                    Rectangle {
+                                        width: 16
+                                        height: 16
+                                        radius: 8
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        x: root.arpActive ? (parent.width - width - 3) : 3
+                                        color: root.arpActive ? root.cOnAccent : root.cSub
+                                        Behavior on x { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+                                    }
+
                                     Text {
-                                        Layout.fillWidth: true
-                                        text: root.localLimitActive
-                                            ? ("Limit: ↓ " + root.localDownMbps + "M  ·  ↑ " + root.localUpMbps + "M")
-                                            : "Limit: Unlimited"
-                                        color: root.localLimitActive ? root.cAccent : root.cGreen
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        x: root.arpActive ? 7 : 22
+                                        text: root.arpActive ? "ON" : "OFF"
+                                        color: root.arpActive ? root.cOnAccent : root.cSub
                                         font.family: root.fMono
-                                        font.pixelSize: 10
+                                        font.pixelSize: 7
                                         font.weight: Font.Bold
                                     }
+
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: {
+                                            if (root.limiterBusy) return
+                                            if (root.arpActive) {
+                                                root.runLimiter(["limiter-arp-stop"])
+                                            } else {
+                                                root.runLimiter(["limiter-arp-start"])
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Rectangle {
+                                    visible: root.wifiGateway.length > 0
+                                    implicitWidth: 58
+                                    implicitHeight: 22
+                                    radius: 8
+                                    color: root.withAlpha(root.cAccent, 0.14)
+                                    border.width: 1
+                                    border.color: root.withAlpha(root.cAccent, 0.34)
                                     Text {
-                                        text: "↓" + root.formatSpeed(root.netRxKbps) + " ↑" + root.formatSpeed(root.netTxKbps)
-                                        color: root.cSub
-                                        font.family: root.fMono
-                                        font.pixelSize: 10
-                                    }
-                                }
-
-                                // Quick Preset Pills
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 4
-                                    Repeater {
-                                        model: [
-                                            { label: "Off", down: 0, up: 0 },
-                                            { label: "2M", down: 2, up: 2 },
-                                            { label: "5M", down: 5, up: 5 },
-                                            { label: "10M", down: 10, up: 10 },
-                                            { label: "25M", down: 25, up: 15 },
-                                            { label: "50M", down: 50, up: 25 }
-                                        ]
-                                        delegate: Rectangle {
-                                            required property var modelData
-                                            readonly property bool selected: modelData.down === 0
-                                                ? !root.localLimitActive
-                                                : (root.localLimitActive && root.localDownMbps === modelData.down && root.localUpMbps === modelData.up)
-                                            Layout.fillWidth: true
-                                            implicitHeight: 24
-                                            radius: 8
-                                            color: selected ? root.cAccent : root.cBgSoft
-                                            border.width: 1
-                                            border.color: selected ? root.cAccent : root.withAlpha(root.cOutline, 0.35)
-                                            Text {
-                                                anchors.centerIn: parent
-                                                text: modelData.label
-                                                color: selected ? root.cOnAccent : root.cText
-                                                font.family: root.fMono
-                                                font.pixelSize: 10
-                                                font.weight: selected ? Font.Bold : Font.Medium
-                                            }
-                                            MouseArea {
-                                                anchors.fill: parent
-                                                cursorShape: Qt.PointingHandCursor
-                                                onClicked: {
-                                                    if (root.limiterBusy) return
-                                                    downMbpsField.text = String(modelData.down)
-                                                    upMbpsField.text = String(modelData.up)
-                                                    if (modelData.down === 0 && modelData.up === 0) {
-                                                        root.runLimiter(["limiter-clear"])
-                                                    } else {
-                                                        root.runLimiter(["limiter-set-local", String(modelData.down), String(modelData.up)])
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-
-                                // Custom Down / Up Mbps inputs + Apply / Reset
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 6
-
-                                    Text { text: "↓"; color: root.cAccent; font.family: root.fMono; font.pixelSize: 11 }
-                                    TextField {
-                                        id: downMbpsField
-                                        Layout.preferredWidth: 64
-                                        implicitHeight: 28
-                                        text: String(root.localDownMbps || 0)
-                                        placeholderText: "Mbps"
-                                        color: root.cText
-                                        font.family: root.fMono
-                                        font.pixelSize: 10
-                                        horizontalAlignment: Text.AlignHCenter
-                                        inputMethodHints: Qt.ImhFormattedNumbersOnly
-                                        background: Rectangle {
-                                            radius: 8
-                                            color: root.cBgDeep
-                                            border.width: 1
-                                            border.color: downMbpsField.activeFocus ? root.cAccent : root.withAlpha(root.cOutline, 0.4)
-                                        }
-                                    }
-
-                                    Text { text: "↑"; color: root.cGreen; font.family: root.fMono; font.pixelSize: 11 }
-                                    TextField {
-                                        id: upMbpsField
-                                        Layout.preferredWidth: 64
-                                        implicitHeight: 28
-                                        text: String(root.localUpMbps || 0)
-                                        placeholderText: "Mbps"
-                                        color: root.cText
-                                        font.family: root.fMono
-                                        font.pixelSize: 10
-                                        horizontalAlignment: Text.AlignHCenter
-                                        inputMethodHints: Qt.ImhFormattedNumbersOnly
-                                        background: Rectangle {
-                                            radius: 8
-                                            color: root.cBgDeep
-                                            border.width: 1
-                                            border.color: upMbpsField.activeFocus ? root.cAccent : root.withAlpha(root.cOutline, 0.4)
-                                        }
-                                    }
-
-                                    Rectangle {
-                                        Layout.fillWidth: true
-                                        implicitHeight: 28
-                                        radius: 8
+                                        anchors.centerIn: parent
+                                        text: "Router ↗"
                                         color: root.cAccent
-                                        Text {
-                                            anchors.centerIn: parent
-                                            text: root.limiterBusy ? "..." : "Apply"
-                                            color: root.cOnAccent
-                                            font.family: root.fSans
-                                            font.pixelSize: 10
-                                            font.weight: Font.Bold
-                                        }
-                                        MouseArea {
-                                            anchors.fill: parent
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: {
-                                                if (root.limiterBusy) return
-                                                const d = parseFloat(downMbpsField.text || "0") || 0
-                                                const u = parseFloat(upMbpsField.text || "0") || 0
-                                                root.runLimiter(["limiter-set-local", String(Math.max(0, d)), String(Math.max(0, u))])
-                                            }
-                                        }
+                                        font.family: root.fSans
+                                        font.pixelSize: 9
+                                        font.weight: Font.Bold
                                     }
-
-                                    Rectangle {
-                                        implicitWidth: 52
-                                        implicitHeight: 28
-                                        radius: 8
-                                        color: root.cBgSoft
-                                        border.width: 1
-                                        border.color: root.withAlpha(root.cOutline, 0.4)
-                                        Text {
-                                            anchors.centerIn: parent
-                                            text: "Reset"
-                                            color: root.cSub
-                                            font.family: root.fSans
-                                            font.pixelSize: 10
-                                        }
-                                        MouseArea {
-                                            anchors.fill: parent
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: {
-                                                if (root.limiterBusy) return
-                                                downMbpsField.text = "0"
-                                                upMbpsField.text = "0"
-                                                root.runLimiter(["limiter-clear"])
-                                            }
-                                        }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: Quickshell.execDetached(["xdg-open", "http://" + root.wifiGateway])
                                     }
                                 }
                             }
@@ -1690,57 +1652,7 @@ ShellRoot {
                             wrapMode: Text.WordWrap
                         }
 
-                        // Client mode informational banner + Router Admin button
-                        Rectangle {
-                            visible: !root.wifiIsHotspot && root.wifiIp.length > 0
-                            Layout.fillWidth: true
-                            radius: 10
-                            color: root.withAlpha(root.cAccent, 0.08)
-                            border.width: 1
-                            border.color: root.withAlpha(root.cAccent, 0.24)
-                            implicitHeight: clientHintRow.implicitHeight + 10
-
-                            RowLayout {
-                                id: clientHintRow
-                                anchors.fill: parent
-                                anchors.margins: 5
-                                anchors.leftMargin: 8
-                                anchors.rightMargin: 6
-                                spacing: 6
-                                Text {
-                                    Layout.fillWidth: true
-                                    text: "Limit device lain butuh mode Hotspot AP atau QoS Router."
-                                    color: root.cSub
-                                    font.family: root.fSans
-                                    font.pixelSize: 9
-                                    wrapMode: Text.WordWrap
-                                }
-                                Rectangle {
-                                    visible: root.wifiGateway.length > 0
-                                    implicitWidth: 84
-                                    implicitHeight: 22
-                                    radius: 8
-                                    color: root.withAlpha(root.cAccent, 0.20)
-                                    border.width: 1
-                                    border.color: root.withAlpha(root.cAccent, 0.42)
-                                    Text {
-                                        anchors.centerIn: parent
-                                        text: "Router QoS ↗"
-                                        color: root.cAccent
-                                        font.family: root.fSans
-                                        font.pixelSize: 9
-                                        font.weight: Font.Bold
-                                    }
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: Quickshell.execDetached(["xdg-open", "http://" + root.wifiGateway])
-                                    }
-                                }
-                            }
-                        }
-
-                        // Section 2 Header: Connected LAN Devices
+                        // Devices section header
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: 6
@@ -1752,6 +1664,39 @@ ShellRoot {
                                 font.pixelSize: 9
                                 font.weight: Font.Bold
                                 elide: Text.ElideRight
+                            }
+                            Rectangle {
+                                visible: !root.wifiIsHotspot && root.lanDevices.length > 2
+                                implicitWidth: root.allBlocked ? 74 : 62
+                                implicitHeight: 22
+                                radius: 8
+                                color: root.allBlocked
+                                    ? root.cRed
+                                    : root.withAlpha(root.cRed, 0.16)
+                                border.width: 1
+                                border.color: root.allBlocked
+                                    ? root.cRed
+                                    : root.withAlpha(root.cRed, 0.45)
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: root.limiterBusy ? "..." : (root.allBlocked ? "Unblock All" : "Block All")
+                                    color: root.allBlocked ? "#ffffff" : root.cRed
+                                    font.family: root.fSans
+                                    font.pixelSize: 9
+                                    font.weight: Font.Bold
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        if (root.limiterBusy) return
+                                        if (root.allBlocked) {
+                                            root.runLimiter(["limiter-free-all"])
+                                        } else {
+                                            root.runLimiter(["limiter-block-all", "0"])
+                                        }
+                                    }
+                                }
                             }
                             Rectangle {
                                 implicitWidth: 56
@@ -1778,29 +1723,44 @@ ShellRoot {
                             }
                         }
 
-                        // Connected Devices List
+                        // Connected Devices List with per-device dropdown arrow toggle
                         ListView {
                             id: devListView
                             Layout.fillWidth: true
-                            Layout.preferredHeight: Math.min(210, Math.max(58, contentHeight))
+                            Layout.preferredHeight: Math.min(340, Math.max(72, contentHeight))
                             clip: true
-                            spacing: 4
+                            spacing: 5
                             model: root.lanDevices
 
                             delegate: Rectangle {
+                                id: devDelegate
                                 required property var modelData
                                 readonly property bool isExpanded: root.expandedClientIp === modelData.ip
-                                readonly property bool hasClientLimit: (modelData.limit_down_mbps || 0) > 0 || (modelData.limit_up_mbps || 0) > 0
+                                readonly property var liveInfo: root.liveClients ? root.liveClients[modelData.ip] : null
+                                readonly property bool isBlocked: liveInfo ? !!liveInfo.blocked : !!modelData.blocked
+                                readonly property real effDownMbps: liveInfo ? Number(liveInfo.down_mbps || 0) : Number(modelData.limit_down_mbps || 0)
+                                readonly property real effUpMbps: liveInfo ? Number(liveInfo.up_mbps || 0) : Number(modelData.limit_up_mbps || 0)
+                                readonly property int effRemSec: liveInfo ? Number(liveInfo.remaining_sec || 0) : Number(modelData.remaining_sec || 0)
+                                readonly property real effRxKbps: liveInfo ? Number(liveInfo.rx_kbps || 0) : Number(modelData.rx_kbps || 0)
+                                readonly property real effTxKbps: liveInfo ? Number(liveInfo.tx_kbps || 0) : Number(modelData.tx_kbps || 0)
+                                readonly property bool hasSelfLimit: modelData.is_self && root.localLimitActive
+                                readonly property bool hasClientLimit: isBlocked || hasSelfLimit || effDownMbps > 0 || effUpMbps > 0
+                                readonly property string remLabel: root.formatRemaining(effRemSec)
+                                readonly property bool canExpand: !modelData.is_gateway
+                                property real draftDurationMin: 0
+
                                 width: ListView.view.width
                                 implicitHeight: devItemCol.implicitHeight + 12
                                 radius: 12
                                 color: modelData.is_self
-                                    ? root.withAlpha(root.cAccent, 0.10)
-                                    : root.cBgCard
+                                    ? root.withAlpha(root.cAccent, 0.07)
+                                    : (isBlocked ? root.withAlpha(root.cRed, 0.09) : root.cBgCard)
                                 border.width: 1
-                                border.color: hasClientLimit
-                                    ? root.withAlpha(root.cAccent, 0.42)
-                                    : root.withAlpha(root.cOutline, 0.28)
+                                border.color: isBlocked
+                                    ? root.withAlpha(root.cRed, 0.50)
+                                    : (hasClientLimit || isExpanded
+                                        ? root.withAlpha(root.cAccent, 0.45)
+                                        : root.withAlpha(root.cOutline, 0.28))
 
                                 ColumnLayout {
                                     id: devItemCol
@@ -1810,17 +1770,18 @@ ShellRoot {
                                         top: parent.top
                                         margins: 6
                                         leftMargin: 9
-                                        rightMargin: 9
+                                        rightMargin: 8
                                     }
-                                    spacing: 5
+                                    spacing: 6
 
+                                    // Main device row (clickable to expand/collapse dropdown)
                                     RowLayout {
                                         Layout.fillWidth: true
                                         spacing: 8
 
                                         Text {
                                             text: modelData.is_self ? "󰌢" : (modelData.is_gateway ? "󰑩" : "󰢾")
-                                            color: modelData.is_self ? root.cAccent : (modelData.is_gateway ? root.cGreen : root.cSub)
+                                            color: modelData.is_self ? root.cAccent : (modelData.is_gateway ? root.cGreen : (isBlocked ? root.cRed : root.cSub))
                                             font.family: root.fMono
                                             font.pixelSize: 15
                                         }
@@ -1845,16 +1806,22 @@ ShellRoot {
                                                     implicitWidth: roleBadgeTxt.implicitWidth + 10
                                                     implicitHeight: 16
                                                     radius: 8
-                                                    color: hasClientLimit
-                                                        ? root.withAlpha(root.cAccent, 0.24)
-                                                        : (modelData.is_self ? root.withAlpha(root.cAccent, 0.18) : root.withAlpha(root.cGreen, 0.18))
+                                                    color: isBlocked
+                                                        ? root.withAlpha(root.cRed, 0.24)
+                                                        : (hasClientLimit
+                                                            ? root.withAlpha(root.cAccent, 0.24)
+                                                            : (modelData.is_self ? root.withAlpha(root.cAccent, 0.16) : root.withAlpha(root.cGreen, 0.18)))
                                                     Text {
                                                         id: roleBadgeTxt
                                                         anchors.centerIn: parent
-                                                        text: hasClientLimit
-                                                            ? ("↓" + modelData.limit_down_mbps + "M ↑" + modelData.limit_up_mbps + "M")
-                                                            : (modelData.is_self ? "THIS PC" : "ROUTER")
-                                                        color: (modelData.is_self || hasClientLimit) ? root.cAccent : root.cGreen
+                                                        text: isBlocked
+                                                            ? ("BLOCKED" + (devDelegate.remLabel ? (" · " + devDelegate.remLabel) : ""))
+                                                            : (hasSelfLimit
+                                                                ? ("↓" + root.localDownMbps + "M ↑" + root.localUpMbps + "M")
+                                                                : (hasClientLimit
+                                                                    ? ("↓" + devDelegate.effDownMbps + "M ↑" + devDelegate.effUpMbps + "M" + (devDelegate.remLabel ? (" · " + devDelegate.remLabel) : ""))
+                                                                    : (modelData.is_self ? "THIS PC" : "ROUTER")))
+                                                        color: isBlocked ? root.cRed : ((modelData.is_self || hasClientLimit) ? root.cAccent : root.cGreen)
                                                         font.family: root.fMono
                                                         font.pixelSize: 8
                                                         font.weight: Font.Bold
@@ -1866,6 +1833,9 @@ ShellRoot {
                                                 text: modelData.ip
                                                     + (modelData.mac ? (" · " + modelData.mac) : "")
                                                     + (modelData.vendor && modelData.hostname ? (" · " + modelData.vendor) : "")
+                                                    + (!modelData.is_self && hasClientLimit && !isBlocked
+                                                        ? (" · ↓" + root.formatSpeed(devDelegate.effRxKbps) + " ↑" + root.formatSpeed(devDelegate.effTxKbps))
+                                                        : "")
                                                 color: root.cSub
                                                 font.family: root.fMono
                                                 font.pixelSize: 9
@@ -1873,88 +1843,377 @@ ShellRoot {
                                             }
                                         }
 
-                                        // Per-client Limit button (active only in Hotspot AP mode)
+                                        // Dropdown Arrow Toggle (▾ / ▸)
                                         Rectangle {
-                                            visible: root.wifiIsHotspot && !modelData.is_self
-                                            implicitWidth: 48
+                                            visible: devDelegate.canExpand
+                                            implicitWidth: 26
                                             implicitHeight: 24
                                             radius: 8
-                                            color: isExpanded ? root.cAccent : root.cBgSoft
+                                            color: devDelegate.isExpanded ? root.withAlpha(root.cAccent, 0.22) : root.cBgSoft
                                             border.width: 1
-                                            border.color: root.withAlpha(root.cAccent, 0.35)
+                                            border.color: devDelegate.isExpanded ? root.withAlpha(root.cAccent, 0.5) : root.withAlpha(root.cOutline, 0.35)
                                             Text {
                                                 anchors.centerIn: parent
-                                                text: isExpanded ? "Close" : "Limit"
-                                                color: isExpanded ? root.cOnAccent : root.cAccent
-                                                font.family: root.fSans
-                                                font.pixelSize: 9
-                                                font.weight: Font.Bold
-                                            }
-                                            MouseArea {
-                                                anchors.fill: parent
-                                                cursorShape: Qt.PointingHandCursor
-                                                onClicked: root.expandedClientIp = isExpanded ? "" : modelData.ip
+                                                text: devDelegate.isExpanded ? "▾" : "▸"
+                                                color: devDelegate.isExpanded ? root.cAccent : root.cSub
+                                                font.family: root.fMono
+                                                font.pixelSize: 12
                                             }
                                         }
                                     }
 
-                                    // Expanded per-client limiter controls (Hotspot AP mode)
-                                    RowLayout {
-                                        visible: root.wifiIsHotspot && isExpanded
+                                    // Expanded dropdown controls for THIS PC (local tc shaping)
+                                    ColumnLayout {
+                                        visible: modelData.is_self && devDelegate.isExpanded
                                         Layout.fillWidth: true
                                         spacing: 5
-                                        Text { text: "↓"; color: root.cAccent; font.family: root.fMono; font.pixelSize: 10 }
-                                        TextField {
-                                            id: cDownField
-                                            Layout.preferredWidth: 52
-                                            implicitHeight: 24
-                                            text: String(modelData.limit_down_mbps || 0)
-                                            color: root.cText
-                                            font.family: root.fMono
-                                            font.pixelSize: 9
-                                            horizontalAlignment: Text.AlignHCenter
-                                            background: Rectangle { radius: 6; color: root.cBgDeep; border.width: 1; border.color: root.withAlpha(root.cOutline, 0.4) }
+
+                                        Text {
+                                            text: "Batasi kecepatan PC ini saja (tc HTB):"
+                                            color: root.cSub
+                                            font.family: root.fSans
+                                            font.pixelSize: 8
                                         }
-                                        Text { text: "↑"; color: root.cGreen; font.family: root.fMono; font.pixelSize: 10 }
-                                        TextField {
-                                            id: cUpField
-                                            Layout.preferredWidth: 52
-                                            implicitHeight: 24
-                                            text: String(modelData.limit_up_mbps || 0)
-                                            color: root.cText
-                                            font.family: root.fMono
-                                            font.pixelSize: 9
-                                            horizontalAlignment: Text.AlignHCenter
-                                            background: Rectangle { radius: 6; color: root.cBgDeep; border.width: 1; border.color: root.withAlpha(root.cOutline, 0.4) }
-                                        }
-                                        Rectangle {
+
+                                        RowLayout {
                                             Layout.fillWidth: true
-                                            implicitHeight: 24
-                                            radius: 6
-                                            color: root.cAccent
-                                            Text { anchors.centerIn: parent; text: "Apply"; color: root.cOnAccent; font.family: root.fSans; font.pixelSize: 9; font.weight: Font.Bold }
-                                            MouseArea {
-                                                anchors.fill: parent
-                                                cursorShape: Qt.PointingHandCursor
-                                                onClicked: {
-                                                    const d = parseFloat(cDownField.text || "0") || 0
-                                                    const u = parseFloat(cUpField.text || "0") || 0
-                                                    root.runLimiter(["limiter-set-client", modelData.ip, String(Math.max(0, d)), String(Math.max(0, u))])
+                                            spacing: 3
+                                            Repeater {
+                                                model: [
+                                                    { label: "2M", d: 2, u: 2 },
+                                                    { label: "5M", d: 5, u: 5 },
+                                                    { label: "10M", d: 10, u: 10 },
+                                                    { label: "25M", d: 25, u: 15 },
+                                                    { label: "50M", d: 50, u: 25 }
+                                                ]
+                                                delegate: Rectangle {
+                                                    required property var modelData
+                                                    Layout.fillWidth: true
+                                                    implicitHeight: 20
+                                                    radius: 6
+                                                    color: root.cBgSoft
+                                                    border.width: 1
+                                                    border.color: root.withAlpha(root.cOutline, 0.35)
+                                                    Text {
+                                                        anchors.centerIn: parent
+                                                        text: modelData.label
+                                                        color: root.cText
+                                                        font.family: root.fMono
+                                                        font.pixelSize: 8
+                                                    }
+                                                    MouseArea {
+                                                        anchors.fill: parent
+                                                        cursorShape: Qt.PointingHandCursor
+                                                        onClicked: {
+                                                            selfDownField.text = String(modelData.d)
+                                                            selfUpField.text = String(modelData.u)
+                                                        }
+                                                    }
                                                 }
                                             }
                                         }
-                                        Rectangle {
-                                            implicitWidth: 40
-                                            implicitHeight: 24
-                                            radius: 6
-                                            color: root.cBgSoft
-                                            Text { anchors.centerIn: parent; text: "Off"; color: root.cSub; font.family: root.fSans; font.pixelSize: 9 }
-                                            MouseArea {
-                                                anchors.fill: parent
-                                                cursorShape: Qt.PointingHandCursor
-                                                onClicked: root.runLimiter(["limiter-set-client", modelData.ip, "0", "0"])
+
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 5
+                                            Text { text: "↓"; color: root.cAccent; font.family: root.fMono; font.pixelSize: 10 }
+                                            TextField {
+                                                id: selfDownField
+                                                Layout.preferredWidth: 50
+                                                implicitHeight: 24
+                                                text: String(root.localDownMbps || 5)
+                                                color: root.cText
+                                                font.family: root.fMono
+                                                font.pixelSize: 9
+                                                horizontalAlignment: Text.AlignHCenter
+                                                background: Rectangle { radius: 6; color: root.cBgDeep; border.width: 1; border.color: root.withAlpha(root.cOutline, 0.4) }
+                                            }
+                                            Text { text: "↑"; color: root.cGreen; font.family: root.fMono; font.pixelSize: 10 }
+                                            TextField {
+                                                id: selfUpField
+                                                Layout.preferredWidth: 50
+                                                implicitHeight: 24
+                                                text: String(root.localUpMbps || 5)
+                                                color: root.cText
+                                                font.family: root.fMono
+                                                font.pixelSize: 9
+                                                horizontalAlignment: Text.AlignHCenter
+                                                background: Rectangle { radius: 6; color: root.cBgDeep; border.width: 1; border.color: root.withAlpha(root.cOutline, 0.4) }
+                                            }
+                                            Rectangle {
+                                                Layout.fillWidth: true
+                                                implicitHeight: 24
+                                                radius: 6
+                                                color: root.cAccent
+                                                Text { anchors.centerIn: parent; text: root.limiterBusy ? "..." : "Limit"; color: root.cOnAccent; font.family: root.fSans; font.pixelSize: 9; font.weight: Font.Bold }
+                                                MouseArea {
+                                                    anchors.fill: parent
+                                                    cursorShape: Qt.PointingHandCursor
+                                                    onClicked: {
+                                                        if (root.limiterBusy) return
+                                                        const d = parseFloat(selfDownField.text || "0") || 0
+                                                        const u = parseFloat(selfUpField.text || "0") || 0
+                                                        root.runLimiter(["limiter-set-local", String(Math.max(0, d)), String(Math.max(0, u))])
+                                                    }
+                                                }
+                                            }
+                                            Rectangle {
+                                                implicitWidth: 44
+                                                implicitHeight: 24
+                                                radius: 6
+                                                color: root.cBgSoft
+                                                Text { anchors.centerIn: parent; text: "Reset"; color: root.cSub; font.family: root.fSans; font.pixelSize: 9 }
+                                                MouseArea {
+                                                    anchors.fill: parent
+                                                    cursorShape: Qt.PointingHandCursor
+                                                    onClicked: {
+                                                        if (root.limiterBusy) return
+                                                        root.runLimiter(["limiter-clear"])
+                                                    }
+                                                }
                                             }
                                         }
+                                    }
+
+                                    // Expanded dropdown controls for OTHER DEVICES (Speed + Duration + Limit/Block/Free)
+                                    ColumnLayout {
+                                        visible: !modelData.is_self && !modelData.is_gateway && devDelegate.isExpanded
+                                        Layout.fillWidth: true
+                                        spacing: 5
+
+                                        // Speed Presets
+                                        Text {
+                                            text: "Kecepatan (Mbps)"
+                                            color: root.cSub
+                                            font.family: root.fSans
+                                            font.pixelSize: 8
+                                        }
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 3
+                                            Repeater {
+                                                model: [
+                                                    { label: "0.5M", d: 0.5, u: 0.5 },
+                                                    { label: "1M", d: 1, u: 1 },
+                                                    { label: "2M", d: 2, u: 2 },
+                                                    { label: "5M", d: 5, u: 5 },
+                                                    { label: "10M", d: 10, u: 5 }
+                                                ]
+                                                delegate: Rectangle {
+                                                    required property var modelData
+                                                    readonly property bool sel: (parseFloat(cDownField.text || "0") === modelData.d) && (parseFloat(cUpField.text || "0") === modelData.u)
+                                                    Layout.fillWidth: true
+                                                    implicitHeight: 20
+                                                    radius: 6
+                                                    color: sel ? root.withAlpha(root.cAccent, 0.28) : root.cBgSoft
+                                                    border.width: 1
+                                                    border.color: sel ? root.cAccent : root.withAlpha(root.cOutline, 0.35)
+                                                    Text {
+                                                        anchors.centerIn: parent
+                                                        text: modelData.label
+                                                        color: sel ? root.cAccent : root.cText
+                                                        font.family: root.fMono
+                                                        font.pixelSize: 8
+                                                        font.weight: sel ? Font.Bold : Font.Normal
+                                                    }
+                                                    MouseArea {
+                                                        anchors.fill: parent
+                                                        cursorShape: Qt.PointingHandCursor
+                                                        onClicked: {
+                                                            cDownField.text = String(modelData.d)
+                                                            cUpField.text = String(modelData.u)
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        // Custom Down / Up Mbps
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 5
+                                            Text { text: "↓"; color: root.cAccent; font.family: root.fMono; font.pixelSize: 10 }
+                                            TextField {
+                                                id: cDownField
+                                                Layout.fillWidth: true
+                                                implicitHeight: 24
+                                                text: String(modelData.limit_down_mbps > 0 ? modelData.limit_down_mbps : 2)
+                                                color: root.cText
+                                                font.family: root.fMono
+                                                font.pixelSize: 9
+                                                horizontalAlignment: Text.AlignHCenter
+                                                background: Rectangle { radius: 6; color: root.cBgDeep; border.width: 1; border.color: cDownField.activeFocus ? root.cAccent : root.withAlpha(root.cOutline, 0.4) }
+                                            }
+                                            Text { text: "↑"; color: root.cGreen; font.family: root.fMono; font.pixelSize: 10 }
+                                            TextField {
+                                                id: cUpField
+                                                Layout.fillWidth: true
+                                                implicitHeight: 24
+                                                text: String(modelData.limit_up_mbps > 0 ? modelData.limit_up_mbps : 1)
+                                                color: root.cText
+                                                font.family: root.fMono
+                                                font.pixelSize: 9
+                                                horizontalAlignment: Text.AlignHCenter
+                                                background: Rectangle { radius: 6; color: root.cBgDeep; border.width: 1; border.color: cUpField.activeFocus ? root.cAccent : root.withAlpha(root.cOutline, 0.4) }
+                                            }
+                                            Text { text: "Mbps"; color: root.cSub; font.family: root.fMono; font.pixelSize: 8 }
+                                        }
+
+                                        // Duration / Timer selector
+                                        Text {
+                                            text: "Durasi (menit, 0 = tanpa batas)"
+                                            color: root.cSub
+                                            font.family: root.fSans
+                                            font.pixelSize: 8
+                                        }
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 3
+                                            Repeater {
+                                                model: [
+                                                    { label: "∞", m: 0 },
+                                                    { label: "15m", m: 15 },
+                                                    { label: "30m", m: 30 },
+                                                    { label: "1j", m: 60 },
+                                                    { label: "2j", m: 120 }
+                                                ]
+                                                delegate: Rectangle {
+                                                    required property var modelData
+                                                    readonly property bool sel: Math.round(parseFloat(cDurField.text || "0") || 0) === modelData.m
+                                                    Layout.fillWidth: true
+                                                    implicitHeight: 20
+                                                    radius: 6
+                                                    color: sel ? root.withAlpha(root.cGreen, 0.25) : root.cBgSoft
+                                                    border.width: 1
+                                                    border.color: sel ? root.cGreen : root.withAlpha(root.cOutline, 0.35)
+                                                    Text {
+                                                        anchors.centerIn: parent
+                                                        text: modelData.label
+                                                        color: sel ? root.cGreen : root.cText
+                                                        font.family: root.fMono
+                                                        font.pixelSize: 8
+                                                        font.weight: sel ? Font.Bold : Font.Normal
+                                                    }
+                                                    MouseArea {
+                                                        anchors.fill: parent
+                                                        cursorShape: Qt.PointingHandCursor
+                                                        onClicked: {
+                                                            cDurField.text = String(modelData.m)
+                                                            devDelegate.draftDurationMin = modelData.m
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            TextField {
+                                                id: cDurField
+                                                Layout.preferredWidth: 42
+                                                implicitHeight: 20
+                                                text: "0"
+                                                color: root.cText
+                                                font.family: root.fMono
+                                                font.pixelSize: 8
+                                                horizontalAlignment: Text.AlignHCenter
+                                                background: Rectangle { radius: 6; color: root.cBgDeep; border.width: 1; border.color: cDurField.activeFocus ? root.cAccent : root.withAlpha(root.cOutline, 0.4) }
+                                            }
+                                        }
+
+                                        // Action buttons: Limit (applies speed + duration) | Block | Free
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 5
+
+                                            Rectangle {
+                                                Layout.fillWidth: true
+                                                implicitHeight: 26
+                                                radius: 7
+                                                color: root.cAccent
+                                                Text {
+                                                    anchors.centerIn: parent
+                                                    text: root.limiterBusy ? "..." : "Limit"
+                                                    color: root.cOnAccent
+                                                    font.family: root.fSans
+                                                    font.pixelSize: 9
+                                                    font.weight: Font.Bold
+                                                }
+                                                MouseArea {
+                                                    anchors.fill: parent
+                                                    cursorShape: Qt.PointingHandCursor
+                                                    onClicked: {
+                                                        if (root.limiterBusy) return
+                                                        const d = parseFloat(cDownField.text || "0") || 0
+                                                        const u = parseFloat(cUpField.text || "0") || 0
+                                                        const dur = Math.max(0, parseFloat(cDurField.text || "0") || 0)
+                                                        root.runLimiter(["limiter-set-client", modelData.ip, String(Math.max(0, d)), String(Math.max(0, u)), modelData.mac || "", String(dur)])
+                                                    }
+                                                }
+                                            }
+
+                                            Rectangle {
+                                                visible: !root.wifiIsHotspot
+                                                implicitWidth: 56
+                                                implicitHeight: 26
+                                                radius: 7
+                                                color: root.withAlpha(root.cRed, 0.22)
+                                                border.width: 1
+                                                border.color: root.withAlpha(root.cRed, 0.48)
+                                                Text {
+                                                    anchors.centerIn: parent
+                                                    text: "Block"
+                                                    color: root.cRed
+                                                    font.family: root.fSans
+                                                    font.pixelSize: 9
+                                                    font.weight: Font.Bold
+                                                }
+                                                MouseArea {
+                                                    anchors.fill: parent
+                                                    cursorShape: Qt.PointingHandCursor
+                                                    onClicked: {
+                                                        if (root.limiterBusy) return
+                                                        const dur = Math.max(0, parseFloat(cDurField.text || "0") || 0)
+                                                        root.runLimiter(["limiter-block-client", modelData.ip, modelData.mac || "", String(dur)])
+                                                    }
+                                                }
+                                            }
+
+                                            Rectangle {
+                                                implicitWidth: 46
+                                                implicitHeight: 26
+                                                radius: 7
+                                                color: root.cBgSoft
+                                                border.width: 1
+                                                border.color: root.withAlpha(root.cOutline, 0.35)
+                                                Text {
+                                                    anchors.centerIn: parent
+                                                    text: "Free"
+                                                    color: root.cSub
+                                                    font.family: root.fSans
+                                                    font.pixelSize: 9
+                                                }
+                                                MouseArea {
+                                                    anchors.fill: parent
+                                                    cursorShape: Qt.PointingHandCursor
+                                                    onClicked: {
+                                                        if (root.limiterBusy) return
+                                                        root.runLimiter(["limiter-free-client", modelData.ip])
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // Invisible click area on header row area only so expanded TextFields stay interactive
+                                MouseArea {
+                                    visible: devDelegate.canExpand
+                                    anchors {
+                                        left: parent.left
+                                        right: parent.right
+                                        top: parent.top
+                                    }
+                                    height: 44
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        root.expandedClientIp = devDelegate.isExpanded ? "" : modelData.ip
                                     }
                                 }
                             }
