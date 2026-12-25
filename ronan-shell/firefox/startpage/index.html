@@ -382,6 +382,38 @@
       transform: scale(0.97);
     }
 
+    .dir-link-main {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .dir-link-main > span {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .dir-icon {
+      width: 16px;
+      height: 16px;
+      border-radius: 3px;
+      object-fit: contain;
+      flex-shrink: 0;
+      opacity: 0.92;
+      transition: opacity 120ms var(--ease-out);
+    }
+
+    .dir-link:hover .dir-icon,
+    .dir-link:focus-visible .dir-icon {
+      opacity: 1;
+    }
+
+    .dir-icon-invert {
+      filter: invert(1) brightness(1.08);
+    }
+
     .dir-arrow {
       opacity: 0;
       color: var(--accent);
@@ -650,44 +682,44 @@
       <div class="dir-col">
         <h2 class="dir-heading">AI</h2>
         <ul class="dir-list">
-          <li><a class="dir-link" href="https://openrouter.ai/"><span>OpenRouter</span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
-          <li><a class="dir-link" href="https://www.perplexity.ai/"><span>Perplexity</span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
-          <li><a class="dir-link" href="https://chatgpt.com/"><span>ChatGPT</span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
-          <li><a class="dir-link" href="https://claude.ai/"><span>Claude</span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
-          <li><a class="dir-link" href="https://gemini.google.com/"><span>Gemini</span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
+          <li><a class="dir-link" href="https://openrouter.ai/"><span class="dir-link-main"><img class="dir-icon" src="icons/openrouter.png" alt="" width="16" height="16" /><span>OpenRouter</span></span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
+          <li><a class="dir-link" href="https://www.perplexity.ai/"><span class="dir-link-main"><img class="dir-icon" src="icons/pplx.png" alt="" width="16" height="16" /><span>Perplexity</span></span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
+          <li><a class="dir-link" href="https://chatgpt.com/"><span class="dir-link-main"><img class="dir-icon" src="icons/chatgpt.png" alt="" width="16" height="16" /><span>ChatGPT</span></span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
+          <li><a class="dir-link" href="https://claude.ai/"><span class="dir-link-main"><img class="dir-icon" src="icons/claude.png" alt="" width="16" height="16" /><span>Claude</span></span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
+          <li><a class="dir-link" href="https://gemini.google.com/"><span class="dir-link-main"><img class="dir-icon" src="icons/gemini.png" alt="" width="16" height="16" /><span>Gemini</span></span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
         </ul>
       </div>
 
       <div class="dir-col">
         <h2 class="dir-heading">Security</h2>
         <ul class="dir-list">
-          <li><a class="dir-link" href="https://app.hackthebox.com/"><span>Hack The Box</span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
-          <li><a class="dir-link" href="https://www.shodan.io/"><span>Shodan</span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
-          <li><a class="dir-link" href="https://www.virustotal.com/"><span>VirusTotal</span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
-          <li><a class="dir-link" href="https://www.exploit-db.com/"><span>Exploit-DB</span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
-          <li><a class="dir-link" href="https://hackerone.com/"><span>HackerOne</span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
+          <li><a class="dir-link" href="https://app.hackthebox.com/"><span class="dir-link-main"><img class="dir-icon" src="icons/htb.png" alt="" width="16" height="16" /><span>Hack The Box</span></span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
+          <li><a class="dir-link" href="https://www.shodan.io/"><span class="dir-link-main"><img class="dir-icon" src="icons/shodan.jpg" alt="" width="16" height="16" /><span>Shodan</span></span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
+          <li><a class="dir-link" href="https://www.virustotal.com/"><span class="dir-link-main"><img class="dir-icon" src="icons/vt.png" alt="" width="16" height="16" /><span>VirusTotal</span></span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
+          <li><a class="dir-link" href="https://www.exploit-db.com/"><span class="dir-link-main"><img class="dir-icon" src="icons/edb.png" alt="" width="16" height="16" /><span>Exploit-DB</span></span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
+          <li><a class="dir-link" href="https://hackerone.com/"><span class="dir-link-main"><img class="dir-icon" src="icons/hackerone.png" alt="" width="16" height="16" /><span>HackerOne</span></span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
         </ul>
       </div>
 
       <div class="dir-col">
         <h2 class="dir-heading">Dev</h2>
         <ul class="dir-list">
-          <li><a class="dir-link" href="https://github.com/"><span>GitHub</span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
-          <li><a class="dir-link" href="https://wiki.archlinux.org/"><span>ArchWiki</span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
-          <li><a class="dir-link" href="https://aur.archlinux.org/"><span>AUR</span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
-          <li><a class="dir-link" href="https://stackoverflow.com/"><span>Stack Overflow</span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
-          <li><a class="dir-link" href="https://developer.mozilla.org/"><span>MDN Docs</span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
+          <li><a class="dir-link" href="https://github.com/"><span class="dir-link-main"><img class="dir-icon" src="icons/gh.png" alt="" width="16" height="16" /><span>GitHub</span></span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
+          <li><a class="dir-link" href="https://wiki.archlinux.org/"><span class="dir-link-main"><img class="dir-icon" src="icons/aw.png" alt="" width="16" height="16" /><span>ArchWiki</span></span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
+          <li><a class="dir-link" href="https://aur.archlinux.org/"><span class="dir-link-main"><img class="dir-icon" src="icons/aur.png" alt="" width="16" height="16" /><span>AUR</span></span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
+          <li><a class="dir-link" href="https://stackoverflow.com/"><span class="dir-link-main"><img class="dir-icon" src="icons/so.png" alt="" width="16" height="16" /><span>Stack Overflow</span></span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
+          <li><a class="dir-link" href="https://developer.mozilla.org/"><span class="dir-link-main"><img class="dir-icon" src="icons/mdn.png" alt="" width="16" height="16" /><span>MDN Docs</span></span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
         </ul>
       </div>
 
       <div class="dir-col">
         <h2 class="dir-heading">Daily</h2>
         <ul class="dir-list">
-          <li><a class="dir-link" href="https://www.youtube.com/"><span>YouTube</span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
-          <li><a class="dir-link" href="https://web.whatsapp.com/"><span>WhatsApp</span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
-          <li><a class="dir-link" href="https://discord.com/app"><span>Discord</span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
-          <li><a class="dir-link" href="https://www.reddit.com/"><span>Reddit</span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
-          <li><a class="dir-link" href="https://open.spotify.com/"><span>Spotify</span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
+          <li><a class="dir-link" href="https://www.youtube.com/"><span class="dir-link-main"><img class="dir-icon" src="icons/yt.png" alt="" width="16" height="16" /><span>YouTube</span></span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
+          <li><a class="dir-link" href="https://web.whatsapp.com/"><span class="dir-link-main"><img class="dir-icon" src="icons/whatsapp.png" alt="" width="16" height="16" /><span>WhatsApp</span></span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
+          <li><a class="dir-link" href="https://discord.com/app"><span class="dir-link-main"><img class="dir-icon" src="icons/discord.png" alt="" width="16" height="16" /><span>Discord</span></span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
+          <li><a class="dir-link" href="https://www.reddit.com/"><span class="dir-link-main"><img class="dir-icon" src="icons/rd.png" alt="" width="16" height="16" /><span>Reddit</span></span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
+          <li><a class="dir-link" href="https://open.spotify.com/"><span class="dir-link-main"><img class="dir-icon" src="icons/spotify.png" alt="" width="16" height="16" /><span>Spotify</span></span><svg class="dir-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></a></li>
         </ul>
       </div>
     </nav>

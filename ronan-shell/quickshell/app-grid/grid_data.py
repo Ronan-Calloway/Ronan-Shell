@@ -163,6 +163,7 @@ def _flatten_menu_nodes(nodes, source_label, cat_prefix="", out=None, seen=None)
                 "glyph": node.get("glyph") or "󰣆",
                 "category": cat_prefix or source_label,
                 "source": source_label,
+                "pin_id": node.get("pin_id") or menu_data._custom_pin_id(lbl, ex),
             })
     return out
 
@@ -248,6 +249,7 @@ def _build_home_apps(tree, container_names_low):
             "glyph": "󰣆",
             "category": cat_by_did.get(did, "Other"),
             "source": "Host",
+            "pin_id": did,
         })
 
     apps.sort(key=lambda a: a["name"].lower())
@@ -396,6 +398,7 @@ def _build_bsd_payload():
                 "category": cat,
                 "source": vname,
                 "vm": vname,
+                "pin_id": menu_data._custom_pin_id(aname, exec_cmd),
             })
 
     return {

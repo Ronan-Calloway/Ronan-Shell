@@ -6,6 +6,7 @@ launchers (`launcher.py`, `kali-launcher.py`, `db-launcher.py`, `nix-launcher.py
 `bsd-launcher.py`) with resolved `file://` icon paths and no empty directories.
 """
 import glob
+import hashlib
 import json
 import os
 import re
@@ -122,6 +123,12 @@ def _to_file_uri(path):
     if path.startswith("file://"):
         return path
     return "file://" + path
+
+
+def _custom_pin_id(label, exec_cmd):
+    raw = f"{(label or '').strip().lower()}|{(exec_cmd or '').strip()}"
+    slug = hashlib.sha1(raw.encode("utf-8")).hexdigest()[:10]
+    return f"ronan-pin-{slug}.desktop"
 
 
 def _lookup_icon_name(name, size=24):
@@ -242,6 +249,7 @@ def _app_node_from_gio(app_info, fallback_glyph="󰣆", sub_override="", kali_pa
         icon_path = _kali_fallback_icon(name + " " + sub, is_dir=False, parent_icon=kali_parent_icon)
     if not icon_path:
         icon_path = _resolve_icon("application-x-executable")
+    did = (app_info.get_id() or "").strip() if hasattr(app_info, "get_id") else ""
     return {
         "type": "app",
         "label": name,
@@ -250,6 +258,8 @@ def _app_node_from_gio(app_info, fallback_glyph="󰣆", sub_override="", kali_pa
         "glyph": fallback_glyph,
         "exec": exec_cmd,
         "terminal": terminal,
+        "desktop_id": did,
+        "pin_id": did or _custom_pin_id(name, exec_cmd),
     }
 
 
@@ -472,15 +482,19 @@ def _build_db(tree):
         icon = db.get("icon") or "󰆦"
         enter_flags = "--root " if is_root else ""
 
+        term_cmd = f"{shlex.quote(kitty)} -e distrobox enter {enter_flags}{shlex.quote(cname)}"
+        term_lbl = f"Open {cname} Terminal"
         children = [
             {
                 "type": "app",
-                "label": f"Open {cname} Terminal",
+                "label": term_lbl,
                 "sub": status,
                 "icon_path": _resolve_icon("utilities-terminal"),
                 "glyph": "󰆍",
-                "exec": f"{shlex.quote(kitty)} -e distrobox enter {enter_flags}{shlex.quote(cname)}",
+                "exec": term_cmd,
                 "terminal": False,
+                "desktop_id": "",
+                "pin_id": _custom_pin_id(term_lbl, term_cmd),
             },
         ]
 
@@ -531,6 +545,8 @@ def _build_db(tree):
                         "glyph": "󰣆",
                         "exec": cmd,
                         "terminal": bool(a.get("terminal", False)),
+                        "desktop_id": "",
+                        "pin_id": _custom_pin_id(aname, cmd),
                     })
                 for cat in sorted(grouped):
                     cat_apps = sorted(grouped[cat], key=lambda x: x["label"].lower())
@@ -673,6 +689,8 @@ def _build_nix():
                     "glyph": "",
                     "exec": cmd,
                     "terminal": False,
+                    "desktop_id": "",
+                    "pin_id": _custom_pin_id(aname, cmd),
                 })
             if grouped:
                 for cat in sorted(grouped):
@@ -799,15 +817,19 @@ def _build_bsd():
         name = inst.get("name", "default")
         running = bool(inst.get("running", False))
         state = inst.get("state", "Stopped")
+        shell_exec = f"{shlex.quote(kitty)} -e {shlex.quote(bsdctl)} shell {shlex.quote(name)}"
+        shell_lbl = f"SSH Shell ({name})"
         children = [
             {
                 "type": "app",
-                "label": f"SSH Shell ({name})",
+                "label": shell_lbl,
                 "sub": inst.get("ssh", "FreeBSD shell"),
                 "icon_path": _resolve_icon("utilities-terminal"),
                 "glyph": "󰆍",
-                "exec": f"{shlex.quote(kitty)} -e {shlex.quote(bsdctl)} shell {shlex.quote(name)}",
+                "exec": shell_exec,
                 "terminal": False,
+                "desktop_id": "",
+                "pin_id": _custom_pin_id(shell_lbl, shell_exec),
             },
         ]
         apps_path = os.path.join(CACHE_DIR, "bsd-cache", f"{name}.json")
@@ -822,14 +844,17 @@ def _build_bsd():
                     if not aname or not aexec:
                         continue
                     cat = a.get("category") or "Other"
+                    bcmd = f"{shlex.quote(bsdctl)} gui {shlex.quote(name)} -- {aexec}"
                     grouped.setdefault(cat, []).append({
                         "type": "app",
                         "label": aname,
                         "sub": cat,
                         "icon_path": _resolve_bsd_icon(a.get("icon", "")),
                         "glyph": "",
-                        "exec": f"{shlex.quote(bsdctl)} gui {shlex.quote(name)} -- {aexec}",
+                        "exec": bcmd,
                         "terminal": False,
+                        "desktop_id": "",
+                        "pin_id": _custom_pin_id(aname, bcmd),
                     })
                 for cat in sorted(grouped):
                     cat_apps = sorted(grouped[cat], key=lambda x: x["label"].lower())
@@ -871,6 +896,17 @@ def _build_bsd():
     }
 
 
+def _annotate_pin_ids(nodes):
+    for node in nodes:
+        if node.get("type") == "dir":
+            _annotate_pin_ids(node.get("children") or [])
+        elif node.get("type") == "app":
+            if "desktop_id" not in node:
+                node["desktop_id"] = ""
+            if not node.get("pin_id"):
+                node["pin_id"] = node["desktop_id"] or _custom_pin_id(node.get("label"), node.get("exec"))
+
+
 def main():
     kind = sys.argv[1] if len(sys.argv) > 1 else "launcher"
     if kind in ("launcher", "kali-launcher", "db-launcher"):
@@ -888,6 +924,7 @@ def main():
         data = _build_kali(tree)
     else:
         data = _build_launcher(tree)
+    _annotate_pin_ids(data.get("items") or [])
     print(json.dumps(data, ensure_ascii=False))
 
 

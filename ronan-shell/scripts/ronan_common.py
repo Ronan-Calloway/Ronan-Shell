@@ -297,7 +297,14 @@ def sync_avatar_cache():
         shutil.copyfile(avatar, raw_dest)
     except OSError:
         pass
-    pix = circular_pixbuf(avatar, 128, fit="cover")
+    native_sz = 512
+    try:
+        orig = GdkPixbuf.Pixbuf.new_from_file(avatar)
+        if orig is not None:
+            native_sz = max(256, min(orig.get_width(), orig.get_height()))
+    except GLib.Error:
+        pass
+    pix = circular_pixbuf(avatar, native_sz, fit="cover")
     if pix is not None:
         try:
             pix.savev(circle_dest, "png", [], [])

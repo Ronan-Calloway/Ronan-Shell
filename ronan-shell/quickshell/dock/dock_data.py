@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Resolve dock pins, container-aware Niri windows, and pin-management actions for Quickshell Dock."""
 
+import hashlib
 import json
 import os
 import re
@@ -53,8 +54,43 @@ def _load_pins():
 
 def _save_pins(pins):
     os.makedirs(os.path.dirname(PINS_FILE), exist_ok=True)
-    with open(PINS_FILE, "w", encoding="utf-8") as fh:
+    tmp = PINS_FILE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
         json.dump(pins, fh, indent=2)
+    os.replace(tmp, PINS_FILE)
+
+
+def custom_pin_id(name, exec_cmd):
+    raw = f"{(name or '').strip().lower()}|{(exec_cmd or '').strip()}"
+    slug = hashlib.sha1(raw.encode("utf-8")).hexdigest()[:10]
+    return f"ronan-pin-{slug}.desktop"
+
+
+def _ensure_custom_desktop(pin_id, name, exec_cmd, icon_path, terminal=False):
+    local_dir = os.path.join(HOME, ".local", "share", "applications")
+    os.makedirs(local_dir, exist_ok=True)
+    dest = os.path.join(local_dir, pin_id)
+    icon_val = (icon_path or "").strip()
+    if icon_val.startswith("file://"):
+        icon_val = icon_val[7:]
+    if not icon_val:
+        icon_val = "application-x-executable"
+    safe_name = (name or pin_id).replace("\n", " ").strip()
+    safe_exec = (exec_cmd or "").replace("\n", " ").strip()
+    lines = [
+        "[Desktop Entry]",
+        "Type=Application",
+        "Version=1.0",
+        f"Name={safe_name}",
+        f"Exec={safe_exec}",
+        f"Icon={icon_val}",
+        f"Terminal={'true' if terminal else 'false'}",
+        "NoDisplay=true",
+    ]
+    tmp = dest + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        fh.write("\n".join(lines) + "\n")
+    os.replace(tmp, dest)
 
 
 def _resolve_icon(gicon, fallback_name=""):
@@ -63,6 +99,13 @@ def _resolve_icon(gicon, fallback_name=""):
     if theme is None:
         return ""
     if gicon is not None:
+        if isinstance(gicon, _Gio.FileIcon):
+            try:
+                fp = gicon.get_file().get_path()
+                if fp and os.path.isfile(fp):
+                    return "file://" + fp
+            except Exception:
+                pass
         info = theme.lookup_by_gicon(gicon, 64, _Gtk.IconLookupFlags.FORCE_SVG)
         if info is not None:
             fn = info.get_filename()
@@ -340,6 +383,66 @@ def main():
             pins = [p for p in pins if p != did]
             _save_pins(pins)
             force = True
+
+    elif len(sys.argv) >= 3 and sys.argv[1] in ("--toggle-pin-item", "--pin-item", "--unpin-item"):
+        action = sys.argv[1]
+        try:
+            payload = json.loads(sys.argv[2])
+        except ValueError:
+            payload = {}
+        name = (payload.get("name") or payload.get("label") or "").strip()
+        exec_cmd = (payload.get("exec") or "").strip()
+        icon_path = (payload.get("icon") or payload.get("icon_path") or "").strip()
+        terminal = bool(payload.get("terminal", False))
+
+        cand_did = (payload.get("desktop_id") or payload.get("pin_id") or payload.get("id") or "").strip()
+        did = ""
+        if cand_did.endswith(".desktop") and _load_desktop(cand_did) is not None:
+            did = cand_did
+        elif cand_did.startswith("ronan-pin-") and cand_did.endswith(".desktop"):
+            did = cand_did
+        else:
+            did = custom_pin_id(name, exec_cmd)
+
+        pins = _load_pins()
+        currently_pinned = did in pins
+        if action == "--pin-item":
+            want_pin = True
+        elif action == "--unpin-item":
+            want_pin = False
+        else:
+            want_pin = not currently_pinned
+
+        if want_pin:
+            if not currently_pinned:
+                if _load_desktop(did) is None and exec_cmd:
+                    _ensure_custom_desktop(did, name, exec_cmd, icon_path, terminal=terminal)
+                pins.append(did)
+                _save_pins(pins)
+                try:
+                    os.remove(PINS_CACHE_FILE)
+                except OSError:
+                    pass
+                force = True
+            pinned_now = True
+        else:
+            if currently_pinned:
+                pins = [p for p in pins if p != did]
+                _save_pins(pins)
+                if did.startswith("ronan-pin-"):
+                    try:
+                        os.remove(os.path.join(HOME, ".local", "share", "applications", did))
+                    except OSError:
+                        pass
+                try:
+                    os.remove(PINS_CACHE_FILE)
+                except OSError:
+                    pass
+                force = True
+            pinned_now = False
+
+        print(json.dumps({"ok": True, "pinned": pinned_now, "pin_id": did, "pins": pins}, separators=(",", ":")))
+        return
 
     print(json.dumps(_build_payload(force_pins=force), separators=(",", ":")))
 
