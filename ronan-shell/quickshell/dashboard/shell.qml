@@ -1072,7 +1072,9 @@ ShellRoot {
                                 source: "file://" + root.avatarCirclePath
                                 fillMode: Image.PreserveAspectCrop
                                 asynchronous: true
+                                mipmap: true
                                 smooth: true
+                                antialiasing: true
                                 visible: status === Image.Ready
                             }
                             Text {

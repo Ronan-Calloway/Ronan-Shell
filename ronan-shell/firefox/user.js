@@ -105,3 +105,17 @@ user_pref("browser.send_pings", false);
 user_pref("permissions.default.desktop-notification", 2);
 user_pref("permissions.default.geo", 2);
 user_pref("security.OCSP.require", false);
+
+// --- Disable Mozilla Ad-Attribution (PPA) & Built-in ML/AI ---
+user_pref("dom.private-attribution.submission.enabled", false);
+user_pref("browser.ml.enable", false);
+user_pref("browser.ml.chat.enabled", false);
+
+// --- Strict TLS, Mixed Content & Phishing UI Hardening ---
+user_pref("dom.security.https_only_mode_send_http_background_request", false);
+user_pref("security.ssl.require_safe_negotiation", true);
+user_pref("security.ssl.treat_unsafe_negotiation_as_broken", true);
+user_pref("security.cert_pinning.enforcement_level", 2);
+user_pref("network.auth.subresource-http-auth-allow", 1);
+user_pref("security.mixed_content.block_display_content", true);
+user_pref("browser.urlbar.trimURLs", false);

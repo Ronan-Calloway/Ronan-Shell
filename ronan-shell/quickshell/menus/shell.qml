@@ -29,6 +29,24 @@ ShellRoot {
         onFileChanged: reload()
     }
 
+    FileView {
+        id: dockPinsFile
+        path: root.homeDir + "/.config/ronan-shell/dock-pins.json"
+        watchChanges: true
+        blockLoading: true
+        printErrors: false
+        onFileChanged: reload()
+    }
+
+    readonly property var dockPins: {
+        const raw = dockPinsFile.text()
+        if (!raw || raw.length === 0) return []
+        try {
+            const arr = JSON.parse(raw)
+            return Array.isArray(arr) ? arr : []
+        } catch (e) { return [] }
+    }
+
     readonly property var pal: {
         const raw = paletteFile.text()
         if (!raw || raw.length === 0) return ({})
@@ -93,6 +111,41 @@ ShellRoot {
 
     property string searchQuery: ""
 
+    // Right-click context menu state (Pin/Unpin to Dock)
+    property bool ctxVisible: false
+    property var ctxItem: null
+    property real ctxX: 0
+    property real ctxY: 0
+
+    function isPinnedToDock(item) {
+        if (!item) return false
+        const pid = item.pin_id || item.desktop_id || ""
+        return pid.length > 0 && dockPins.indexOf(pid) !== -1
+    }
+
+    function openCtxMenu(item, gx, gy) {
+        if (!item || item.type === "dir") return
+        ctxItem = item
+        ctxX = Math.max(8, Math.min(overlay.width - 196, gx + 4))
+        ctxY = Math.max(30, Math.min(overlay.height - 96, gy))
+        ctxVisible = true
+    }
+
+    function toggleDockPin(item) {
+        if (!item || !item.exec) return
+        const payload = JSON.stringify({
+            desktop_id: item.desktop_id || "",
+            pin_id: item.pin_id || "",
+            name: item.label || "",
+            exec: item.exec || "",
+            icon: item.icon_path || "",
+            terminal: !!item.terminal
+        })
+        dockPinProc.command = ["python3", root.homeDir + "/.config/ronan-shell/quickshell/dock/dock_data.py", "--toggle-pin-item", payload]
+        dockPinProc.running = false
+        dockPinProc.running = true
+    }
+
     function defaultMetaFor(kind) {
         if (kind === "kali-launcher") return { title: "Kali Linux Tools", glyph: "" }
         if (kind === "db-launcher") return { title: "Distrobox Containers", glyph: "󰆦" }
@@ -120,7 +173,9 @@ ShellRoot {
                             icon_path: it.icon_path || "",
                             glyph: it.glyph || "󰣆",
                             exec: it.exec || "",
-                            terminal: !!it.terminal
+                            terminal: !!it.terminal,
+                            desktop_id: it.desktop_id || "",
+                            pin_id: it.pin_id || ""
                         })
                     }
                 }
@@ -184,6 +239,7 @@ ShellRoot {
 
     function closeMenu() {
         opened = false
+        ctxVisible = false
         clearSub1()
         searchQuery = ""
     }
@@ -308,6 +364,15 @@ ShellRoot {
         id: launchProc
     }
 
+    Process {
+        id: dockPinProc
+        stdout: StdioCollector {
+            onStreamFinished: {
+                dockPinsFile.reload()
+            }
+        }
+    }
+
     component PowerBtn: Rectangle {
         id: pbtn
         property string glyph: ""
@@ -359,6 +424,7 @@ ShellRoot {
         property bool shown: false
         signal itemHovered(int idx, var item, real rowY)
         signal itemClicked(int idx, var item, real rowY)
+        signal itemRightClicked(int idx, var item, real gx, real gy)
 
         width: showFooter ? 324 : 258
         height: Math.min(showFooter ? 520 : 500, mainRow.implicitHeight + 16)
@@ -499,24 +565,24 @@ ShellRoot {
                         color: root.withAlpha(root.cOutline, 0.35)
                     }
 
-                    // Crisp high-res circular user avatar (512px source decoded at exact physical DPI, no mipmap blur)
+                    // Crisp high-res circular user avatar (512px source, mipmap downscale without blur)
                     Rectangle {
                         Layout.alignment: Qt.AlignHCenter
                         Layout.preferredWidth: 38
                         Layout.preferredHeight: 38
                         radius: 19
                         color: root.cBgSoft
+                        antialiasing: true
                         border.width: 1
                         border.color: root.withAlpha(root.cAccent, 0.78)
                         Image {
                             anchors.fill: parent
                             anchors.margins: 1
                             source: "file://" + root.avatarPath
-                            fillMode: Image.PreserveAspectFit
-                            sourceSize.width: Math.max(32, Math.round(width * (Screen.devicePixelRatio || 1)))
-                            sourceSize.height: Math.max(32, Math.round(height * (Screen.devicePixelRatio || 1)))
-                            mipmap: false
+                            fillMode: Image.PreserveAspectCrop
+                            mipmap: true
                             smooth: true
+                            antialiasing: true
                             asynchronous: true
                         }
                     }
@@ -766,14 +832,21 @@ ShellRoot {
                         id: rowMouse
                         anchors.fill: parent
                         hoverEnabled: true
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
                         cursorShape: Qt.PointingHandCursor
                         onEntered: {
+                            if (root.ctxVisible) return
                             const pt = row.mapToItem(overlay, 0, 0)
                             box.itemHovered(row.index, row.modelData, pt.y)
                         }
-                        onClicked: {
+                        onClicked: mouse => {
                             const pt = row.mapToItem(overlay, 0, 0)
-                            box.itemClicked(row.index, row.modelData, pt.y)
+                            if (mouse.button === Qt.RightButton) {
+                                if (!row.isDir) box.itemRightClicked(row.index, row.modelData, pt.x + mouse.x, pt.y + mouse.y)
+                            } else {
+                                root.ctxVisible = false
+                                box.itemClicked(row.index, row.modelData, pt.y)
+                            }
                         }
                     }
                 }
@@ -797,12 +870,18 @@ ShellRoot {
             id: overlay
             anchors.fill: parent
             focus: true
-            Keys.onEscapePressed: root.closeMenu()
+            Keys.onEscapePressed: {
+                if (root.ctxVisible) root.ctxVisible = false
+                else root.closeMenu()
+            }
 
-            // Click outside closes menu
+            // Click outside closes menu (or closes open right-click popover first)
             MouseArea {
                 anchors.fill: parent
-                onClicked: root.closeMenu()
+                onClicked: {
+                    if (root.ctxVisible) root.ctxVisible = false
+                    else root.closeMenu()
+                }
             }
 
             // Root cascading box (anchored cleanly under the Waybar top-left buttons)
@@ -854,6 +933,9 @@ ShellRoot {
                         root.launchItem(item)
                     }
                 }
+                onItemRightClicked: function(idx, item, gx, gy) {
+                    root.openCtxMenu(item, gx, gy)
+                }
             }
 
             // Level-1 submenu box (ONLY appears when hovering/clicking a folder with items!)
@@ -894,6 +976,9 @@ ShellRoot {
                         root.launchItem(item)
                     }
                 }
+                onItemRightClicked: function(idx, item, gx, gy) {
+                    root.openCtxMenu(item, gx, gy)
+                }
             }
 
             // Level-2 submenu box (ONLY appears when hovering/clicking a nested folder!)
@@ -932,6 +1017,9 @@ ShellRoot {
                         root.launchItem(item)
                     }
                 }
+                onItemRightClicked: function(idx, item, gx, gy) {
+                    root.openCtxMenu(item, gx, gy)
+                }
             }
 
             // Level-3 submenu box (deep hierarchies like Apps -> Kali Linux -> 01 - Info Gathering -> tool)
@@ -947,6 +1035,86 @@ ShellRoot {
 
                 onItemClicked: function(idx, item, rowY) {
                     if (item.type !== "dir") root.launchItem(item)
+                }
+                onItemRightClicked: function(idx, item, gx, gy) {
+                    root.openCtxMenu(item, gx, gy)
+                }
+            }
+
+            // ---- Right-Click Pin to Dock Context Popover ----
+            Rectangle {
+                id: ctxMenu
+                visible: root.opened && root.ctxVisible && root.ctxItem !== null
+                x: root.ctxX
+                y: root.ctxY
+                width: 188
+                height: 76
+                radius: 12
+                color: root.withAlpha(root.cBgDeep, 0.94)
+                border.width: 1
+                border.color: root.withAlpha(root.cAccent, 0.50)
+                z: 80
+
+                Column {
+                    anchors.fill: parent
+                    anchors.margins: 6
+                    spacing: 4
+
+                    Rectangle {
+                        width: parent.width
+                        height: 30
+                        radius: 8
+                        color: ctxLaunchMa.containsMouse ? root.withAlpha(root.cAccent, 0.16) : "transparent"
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.left: parent.left
+                            anchors.leftMargin: 10
+                            text: "󰀻  Launch"
+                            color: root.cText
+                            font.family: root.fSans
+                            font.pixelSize: 11
+                        }
+                        MouseArea {
+                            id: ctxLaunchMa
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                const it = root.ctxItem
+                                root.ctxVisible = false
+                                root.launchItem(it)
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        width: parent.width
+                        height: 30
+                        radius: 8
+                        color: ctxDockPinMa.containsMouse ? root.withAlpha(root.cAccent, 0.16) : "transparent"
+                        readonly property bool pinnedNow: root.ctxItem ? root.isPinnedToDock(root.ctxItem) : false
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.left: parent.left
+                            anchors.leftMargin: 10
+                            text: parent.pinnedNow ? "󰐄  Unpin from Dock" : "󰐃  Pin to Dock"
+                            color: parent.pinnedNow ? root.cRed : root.cAccent
+                            font.family: root.fSans
+                            font.pixelSize: 11
+                            font.weight: Font.DemiBold
+                        }
+                        MouseArea {
+                            id: ctxDockPinMa
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                const it = root.ctxItem
+                                root.ctxVisible = false
+                                root.toggleDockPin(it)
+                            }
+                        }
+                    }
                 }
             }
         }

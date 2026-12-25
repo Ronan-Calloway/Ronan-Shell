@@ -1362,30 +1362,29 @@ ShellRoot {
                             Layout.preferredHeight: 40
                             Layout.alignment: Qt.AlignVCenter
 
-                            ClippingWrapperRectangle {
+                            Rectangle {
                                 anchors.fill: parent
                                 radius: 20
                                 color: root.cBgCardSoft
-                                Item {
-                                    implicitWidth: 40
-                                    implicitHeight: 40
-                                    Image {
-                                        id: headerAvatar
-                                        anchors.fill: parent
-                                        source: "file://" + root.avatarPath
-                                        fillMode: Image.PreserveAspectCrop
-                                        asynchronous: true
-                                        smooth: true
-                                        visible: status === Image.Ready
-                                    }
-                                    Text {
-                                        anchors.centerIn: parent
-                                        text: "●"
-                                        color: root.cAccent
-                                        font.family: root.fMono
-                                        font.pixelSize: 13
-                                        visible: headerAvatar.status !== Image.Ready
-                                    }
+                                antialiasing: true
+                                Image {
+                                    id: headerAvatar
+                                    anchors.fill: parent
+                                    source: "file://" + root.avatarPath
+                                    fillMode: Image.PreserveAspectCrop
+                                    mipmap: true
+                                    smooth: true
+                                    antialiasing: true
+                                    asynchronous: true
+                                    visible: status === Image.Ready
+                                }
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "●"
+                                    color: root.cAccent
+                                    font.family: root.fMono
+                                    font.pixelSize: 13
+                                    visible: headerAvatar.status !== Image.Ready
                                 }
                             }
                         }
@@ -1408,7 +1407,7 @@ ShellRoot {
                             }
                             Text {
                                 Layout.fillWidth: true
-                                text: "up " + root.uptimeText
+                                text: root.uptimeText
                                 elide: Text.ElideRight
                                 maximumLineCount: 1
                                 color: root.cSub

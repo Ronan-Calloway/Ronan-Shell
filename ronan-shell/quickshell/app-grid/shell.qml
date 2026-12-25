@@ -27,6 +27,24 @@ ShellRoot {
         onFileChanged: reload()
     }
 
+    FileView {
+        id: dockPinsFile
+        path: root.homeDir + "/.config/ronan-shell/dock-pins.json"
+        watchChanges: true
+        blockLoading: true
+        printErrors: false
+        onFileChanged: reload()
+    }
+
+    readonly property var dockPins: {
+        const raw = dockPinsFile.text()
+        if (!raw || raw.length === 0) return []
+        try {
+            const arr = JSON.parse(raw)
+            return Array.isArray(arr) ? arr : []
+        } catch (e) { return [] }
+    }
+
     readonly property var pal: {
         const raw = paletteFile.text()
         if (!raw || raw.length === 0) return ({})
@@ -199,6 +217,28 @@ ShellRoot {
         return appId && pinnedIds.indexOf(appId) !== -1
     }
 
+    function isPinnedToDock(app) {
+        if (!app) return false
+        const pid = app.pin_id || app.id || ""
+        return pid.length > 0 && dockPins.indexOf(pid) !== -1
+    }
+
+    function toggleDockPin(app) {
+        if (!app || !app.exec) return
+        const payload = JSON.stringify({
+            desktop_id: (app.id && app.id.endsWith(".desktop")) ? app.id : "",
+            pin_id: app.pin_id || "",
+            id: app.id || "",
+            name: app.name || "",
+            exec: app.exec || "",
+            icon: app.icon_path || "",
+            terminal: !!app.terminal
+        })
+        dockPinProc.command = ["python3", root.homeDir + "/.config/ronan-shell/quickshell/dock/dock_data.py", "--toggle-pin-item", payload]
+        dockPinProc.running = false
+        dockPinProc.running = true
+    }
+
     function launchApp(app) {
         if (!app || !app.exec) return
         const cmd = app.terminal
@@ -229,8 +269,8 @@ ShellRoot {
         if (!app || !item) return
         const pt = item.mapToItem(drawerCard, mouseX, mouseY)
         ctxApp = app
-        ctxX = Math.max(14, Math.min(pt.x, drawerCard.width - 190))
-        ctxY = Math.max(60, Math.min(pt.y, drawerCard.height - 104))
+        ctxX = Math.max(14, Math.min(pt.x, drawerCard.width - 210))
+        ctxY = Math.max(60, Math.min(pt.y, drawerCard.height - 130))
         ctxVisible = true
     }
 
@@ -500,6 +540,15 @@ ShellRoot {
                 const res = JSON.parse(pinProc.buf)
                 if (res && res.pinned_ids) root.pinnedIds = res.pinned_ids
             } catch (e) {}
+        }
+    }
+
+    Process {
+        id: dockPinProc
+        stdout: StdioCollector {
+            onStreamFinished: {
+                dockPinsFile.reload()
+            }
         }
     }
 
@@ -1766,23 +1815,23 @@ ShellRoot {
                     // User Badge
                     Row {
                         spacing: 9
-                        ClippingWrapperRectangle {
+                        Rectangle {
                             width: 28
                             height: 28
                             radius: 14
                             color: root.cBgSoft
+                            antialiasing: true
                             border.width: 1
                             border.color: root.withAlpha(root.cAccent, 0.5)
-                            Item {
-                                implicitWidth: 28
-                                implicitHeight: 28
-                                Image {
-                                    anchors.fill: parent
-                                    source: "file://" + root.avatarPath
-                                    fillMode: Image.PreserveAspectCrop
-                                    smooth: true
-                                    asynchronous: true
-                                }
+                            Image {
+                                anchors.fill: parent
+                                anchors.margins: 1
+                                source: "file://" + root.avatarPath
+                                fillMode: Image.PreserveAspectCrop
+                                mipmap: true
+                                smooth: true
+                                antialiasing: true
+                                asynchronous: true
                             }
                         }
                         Column {
@@ -1903,8 +1952,8 @@ ShellRoot {
                 visible: root.ctxVisible && root.ctxApp !== null
                 x: root.ctxX
                 y: root.ctxY
-                width: 176
-                height: 76
+                width: 196
+                height: ctxCol.implicitHeight + 12
                 radius: 14
                 color: root.cBgCard
                 border.width: 1
@@ -1912,7 +1961,10 @@ ShellRoot {
                 z: 50
 
                 Column {
-                    anchors.fill: parent
+                    id: ctxCol
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
                     anchors.margins: 6
                     spacing: 4
 
@@ -1947,6 +1999,35 @@ ShellRoot {
                         width: parent.width
                         height: 30
                         radius: 8
+                        color: ctxDockPinMa.containsMouse ? root.withAlpha(root.cAccent, 0.18) : "transparent"
+                        readonly property bool dockPinnedNow: root.ctxApp ? root.isPinnedToDock(root.ctxApp) : false
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.left: parent.left
+                            anchors.leftMargin: 10
+                            text: parent.dockPinnedNow ? "󰐄  Unpin from Dock" : "󰐃  Pin to Dock"
+                            color: parent.dockPinnedNow ? root.cRed : root.cAccent
+                            font.family: root.fSans
+                            font.pixelSize: 12
+                            font.weight: Font.DemiBold
+                        }
+                        MouseArea {
+                            id: ctxDockPinMa
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                const a = root.ctxApp
+                                root.ctxVisible = false
+                                root.toggleDockPin(a)
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        width: parent.width
+                        height: 30
+                        radius: 8
                         color: ctxPinMa.containsMouse ? root.withAlpha(root.cAccent, 0.18) : "transparent"
                         readonly property bool pinnedNow: root.ctxApp ? root.isPinned(root.ctxApp.id) : false
                         Text {
@@ -1954,10 +2035,9 @@ ShellRoot {
                             anchors.left: parent.left
                             anchors.leftMargin: 10
                             text: parent.pinnedNow ? "󰐄  Unpin from Home" : "󰐃  Pin to Home"
-                            color: parent.pinnedNow ? root.cRed : root.cAccent
+                            color: parent.pinnedNow ? root.cRed : root.cSub
                             font.family: root.fSans
                             font.pixelSize: 12
-                            font.weight: Font.DemiBold
                         }
                         MouseArea {
                             id: ctxPinMa

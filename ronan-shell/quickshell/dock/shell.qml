@@ -23,6 +23,17 @@ ShellRoot {
         onFileChanged: reload()
     }
 
+    FileView {
+        id: pinsFile
+        path: Quickshell.env("HOME") + "/.config/ronan-shell/dock-pins.json"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: {
+            reload()
+            if (root.dragIdx === -1) root.refreshDock([])
+        }
+    }
+
     readonly property var pal: {
         const raw = paletteFile.text()
         if (!raw || raw.length === 0) return ({})
