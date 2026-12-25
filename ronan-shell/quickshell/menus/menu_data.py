@@ -17,28 +17,95 @@ import sys
 
 HOME = os.path.expanduser("~")
 CACHE_DIR = os.path.join(HOME, ".cache", "ronan-shell")
+CACHE_VERSION = 2
 
-for _p in (
-    "/home/ronancalloway/Ronan-Shell-Modern/ronan-shell/scripts",
-    os.path.join(HOME, ".config", "ronan-shell", "scripts"),
-):
-    if os.path.isdir(_p) and _p not in sys.path:
-        sys.path.insert(0, _p)
+_GTK_READY = False
+Gio = None
+GLib = None
+Gtk = None
+ronan_common = None
+_ICON_THEME = None
 
-import gi
 
-gi.require_version("Gio", "2.0")
-gi.require_version("Gtk", "3.0")
-from gi.repository import Gio, GLib, Gtk
+def _ensure_gtk():
+    global _GTK_READY, Gio, GLib, Gtk, ronan_common, _ICON_THEME
+    if _GTK_READY:
+        return
+    for _p in (
+        "/home/ronancalloway/Ronan-Shell-Modern/ronan-shell/scripts",
+        os.path.join(HOME, ".config", "ronan-shell", "scripts"),
+    ):
+        if os.path.isdir(_p) and _p not in sys.path:
+            sys.path.insert(0, _p)
+    import gi
+    gi.require_version("Gio", "2.0")
+    gi.require_version("Gtk", "3.0")
+    from gi.repository import Gio as _Gio, GLib as _GLib, Gtk as _Gtk
+    import ronan_common as _rc
+    Gio = _Gio
+    GLib = _GLib
+    Gtk = _Gtk
+    ronan_common = _rc
+    try:
+        Gtk.init_check([])
+    except Exception:
+        pass
+    _ICON_THEME = Gtk.IconTheme.get_default()
+    _GTK_READY = True
 
-import ronan_common
 
-try:
-    Gtk.init_check([])
-except Exception:
-    pass
+def compute_menu_signature(extra_paths=()):
+    """Compute a fast signature across XDG app dirs (mtime) and cache JSONs (content hash)."""
+    stat_paths = [
+        os.path.abspath(__file__),
+        "/usr/share/applications",
+        "/usr/local/share/applications",
+        os.path.join(HOME, ".local", "share", "applications"),
+        "/var/lib/flatpak/exports/share/applications",
+        os.path.join(HOME, ".local", "share", "flatpak", "exports", "share", "applications"),
+        "/etc/xdg/menus",
+        os.path.join(HOME, ".config", "menus"),
+        "/run/systemd/machines",
+    ]
+    content_paths = [
+        os.path.join(CACHE_DIR, "db-list-cache.json"),
+        os.path.join(CACHE_DIR, "nix-apps.json"),
+    ]
+    for p in extra_paths:
+        if p.endswith(".json"):
+            content_paths.append(p)
+        else:
+            stat_paths.append(p)
 
-_ICON_THEME = Gtk.IconTheme.get_default()
+    for sub_dir in (os.path.join(CACHE_DIR, "db-cache"), os.path.join(CACHE_DIR, "bsd-cache")):
+        if os.path.isdir(sub_dir):
+            try:
+                for fn in sorted(os.listdir(sub_dir)):
+                    if fn.endswith(".json"):
+                        content_paths.append(os.path.join(sub_dir, fn))
+            except OSError:
+                pass
+
+    h = hashlib.sha256()
+    h.update(f"v{CACHE_VERSION}\n".encode("utf-8"))
+    for p in sorted(set(stat_paths)):
+        try:
+            st = os.stat(p)
+            h.update(f"S|{p}|{st.st_mtime_ns}|{st.st_size}\n".encode("utf-8"))
+        except OSError:
+            h.update(f"S|{p}|missing\n".encode("utf-8"))
+    for p in sorted(set(content_paths)):
+        try:
+            with open(p, "rb") as fh:
+                data = fh.read()
+            h.update(f"C|{p}|{len(data)}|".encode("utf-8"))
+            h.update(data)
+            h.update(b"\n")
+        except OSError:
+            h.update(f"C|{p}|missing\n".encode("utf-8"))
+    return h.hexdigest()
+
+
 _ICON_CACHE = {}
 _FIELD_CODE_RE = re.compile(r"\s+%[fFuUdDnNickvm]")
 _KALI_GENERIC_LOGO = os.path.join(HOME, ".config", "ronan-shell", "assets", "kali-logo.svg")
@@ -132,6 +199,7 @@ def _custom_pin_id(label, exec_cmd):
 
 
 def _lookup_icon_name(name, size=24):
+    _ensure_gtk()
     if not name:
         return ""
     if name in _ICON_CACHE:
@@ -159,6 +227,7 @@ def _lookup_icon_name(name, size=24):
 
 
 def _resolve_icon(gicon_or_name, size=24):
+    _ensure_gtk()
     if not gicon_or_name:
         return ""
     if isinstance(gicon_or_name, str):
@@ -224,6 +293,7 @@ def _prune(items):
 
 
 def _app_node_from_gio(app_info, fallback_glyph="󰣆", sub_override="", kali_parent_icon=""):
+    _ensure_gtk()
     name = app_info.get_display_name() or app_info.get_name() or ""
     raw_exec = ""
     if hasattr(app_info, "get_string"):
@@ -264,6 +334,7 @@ def _app_node_from_gio(app_info, fallback_glyph="󰣆", sub_override="", kali_pa
 
 
 def _walk_gmenu_directory(directory, fallback_glyph="󰣆", in_kali=False, parent_kali_icon=""):
+    _ensure_gtk()
     dirs = []
     apps = []
     for is_dir, item in ronan_common.iter_children(directory):
@@ -305,6 +376,7 @@ def _walk_gmenu_directory(directory, fallback_glyph="󰣆", in_kali=False, paren
 
 
 def _build_launcher(tree):
+    _ensure_gtk()
     root = tree.get_root_directory()
     items = _walk_gmenu_directory(root) if root is not None else []
     items = _prune(items)
@@ -360,6 +432,7 @@ def _build_launcher(tree):
 
 
 def _build_kali(tree):
+    _ensure_gtk()
     root = tree.get_root_directory()
     kali_dir = None
     if root is not None:
@@ -412,6 +485,7 @@ def _convert_host_subdir_to_nodes(sub, is_root_flag=False):
 
 
 def _build_db(tree):
+    _ensure_gtk()
     dbs = _load_db_list()
     names_low = {db["name"].lower(): db["name"] for db in dbs if db.get("name")}
     by_db = {db["name"]: {"subdirs": [], "apps": []} for db in dbs if db.get("name")}
@@ -617,6 +691,7 @@ def _build_db(tree):
 
 
 def _build_nix():
+    _ensure_gtk()
     running = False
     if shutil.which("machinectl"):
         try:
@@ -800,6 +875,7 @@ def _query_bsd_instances_fallback(bsdctl):
 
 
 def _build_bsd():
+    _ensure_gtk()
     items = []
     inst_path = os.path.join(CACHE_DIR, "bsd-cache", "instances.json")
     instances = []
@@ -908,7 +984,25 @@ def _annotate_pin_ids(nodes):
 
 
 def main():
-    kind = sys.argv[1] if len(sys.argv) > 1 else "launcher"
+    args = sys.argv[1:]
+    force = "--refresh" in args
+    pos_args = [a for a in args if not a.startswith("--")]
+    kind = pos_args[0] if pos_args else "launcher"
+    safe_kind = re.sub(r"[^a-zA-Z0-9_-]", "_", kind)
+    cache_path = os.path.join(CACHE_DIR, f"menu-cache-{safe_kind}.json")
+    sig = compute_menu_signature()
+
+    if not force and os.path.isfile(cache_path):
+        try:
+            with open(cache_path, "r", encoding="utf-8") as fh:
+                cached = json.load(fh)
+            if isinstance(cached, dict) and cached.get("sig") == sig and isinstance(cached.get("data"), dict):
+                print(json.dumps(cached["data"], ensure_ascii=False))
+                return
+        except (OSError, ValueError):
+            pass
+
+    _ensure_gtk()
     if kind in ("launcher", "kali-launcher", "db-launcher"):
         tree = ronan_common.load_menu()
     else:
@@ -925,6 +1019,16 @@ def main():
     else:
         data = _build_launcher(tree)
     _annotate_pin_ids(data.get("items") or [])
+
+    try:
+        os.makedirs(CACHE_DIR, exist_ok=True)
+        tmp = cache_path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump({"sig": sig, "data": data}, fh, ensure_ascii=False, separators=(",", ":"))
+        os.replace(tmp, cache_path)
+    except OSError:
+        pass
+
     print(json.dumps(data, ensure_ascii=False))
 
 
