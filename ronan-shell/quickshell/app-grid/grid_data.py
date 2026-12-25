@@ -15,25 +15,96 @@ CACHE_DIR = os.path.join(HOME, ".cache", "ronan-shell")
 
 PINS_FILE = os.path.join(CONFIG_DIR, "app-grid-pins.json")
 PHOTOS_FILE = os.path.join(CONFIG_DIR, "app-grid-photos.json")
+GRID_CACHE_FILE = os.path.join(CACHE_DIR, "app-grid-cache.json")
+CACHE_VERSION = 2
 
-_SCRIPT_DIRS = (
-    os.path.join(CONFIG_DIR, "scripts"),
-    "/home/ronancalloway/Ronan-Shell-Workspace/ronan-shell/scripts",
-    os.path.join(CONFIG_DIR, "quickshell", "menus"),
-    "/home/ronancalloway/Ronan-Shell-Workspace/ronan-shell/quickshell/menus",
-)
-for _d in _SCRIPT_DIRS:
-    if os.path.isdir(_d) and _d not in sys.path:
-        sys.path.insert(0, _d)
+_DEPS_READY = False
+Gio = None
+bsd_common = None
+menu_data = None
+ronan_common = None
 
-import gi
 
-gi.require_version("Gio", "2.0")
-from gi.repository import Gio
+def _ensure_deps():
+    global _DEPS_READY, Gio, bsd_common, menu_data, ronan_common
+    if _DEPS_READY:
+        return
+    script_dirs = (
+        os.path.join(CONFIG_DIR, "scripts"),
+        "/home/ronancalloway/Ronan-Shell-Workspace/ronan-shell/scripts",
+        os.path.join(CONFIG_DIR, "quickshell", "menus"),
+        "/home/ronancalloway/Ronan-Shell-Workspace/ronan-shell/quickshell/menus",
+    )
+    for _d in script_dirs:
+        if os.path.isdir(_d) and _d not in sys.path:
+            sys.path.insert(0, _d)
+    import gi
+    gi.require_version("Gio", "2.0")
+    from gi.repository import Gio as _Gio
+    import bsd_common as _bc
+    import menu_data as _md
+    import ronan_common as _rc
+    Gio = _Gio
+    bsd_common = _bc
+    menu_data = _md
+    ronan_common = _rc
+    menu_data._ensure_gtk()
+    _DEPS_READY = True
 
-import bsd_common
-import menu_data
-import ronan_common
+
+def _compute_grid_signature():
+    import hashlib
+    stat_paths = [
+        os.path.abspath(__file__),
+        "/usr/share/applications",
+        "/usr/local/share/applications",
+        os.path.join(HOME, ".local", "share", "applications"),
+        "/var/lib/flatpak/exports/share/applications",
+        os.path.join(HOME, ".local", "share", "flatpak", "exports", "share", "applications"),
+        "/etc/xdg/menus",
+        os.path.join(HOME, ".config", "menus"),
+        "/run/systemd/machines",
+        os.path.join(CONFIG_DIR, "quickshell", "menus", "menu_data.py"),
+    ]
+    content_paths = [
+        PINS_FILE,
+        PHOTOS_FILE,
+        os.path.join(CACHE_DIR, "db-list-cache.json"),
+        os.path.join(CACHE_DIR, "nix-apps.json"),
+    ]
+    for sub_dir in (os.path.join(CACHE_DIR, "db-cache"), os.path.join(CACHE_DIR, "bsd-cache")):
+        if os.path.isdir(sub_dir):
+            try:
+                for fn in sorted(os.listdir(sub_dir)):
+                    if fn.endswith(".json"):
+                        content_paths.append(os.path.join(sub_dir, fn))
+            except OSError:
+                pass
+    h = hashlib.sha256()
+    h.update(f"grid-v{CACHE_VERSION}\n".encode("utf-8"))
+    for p in sorted(set(stat_paths)):
+        try:
+            st = os.stat(p)
+            h.update(f"S|{p}|{st.st_mtime_ns}|{st.st_size}\n".encode("utf-8"))
+        except OSError:
+            h.update(f"S|{p}|missing\n".encode("utf-8"))
+    for p in sorted(set(content_paths)):
+        try:
+            with open(p, "rb") as fh:
+                data = fh.read()
+            h.update(f"C|{p}|{len(data)}|".encode("utf-8"))
+            h.update(data)
+            h.update(b"\n")
+        except OSError:
+            h.update(f"C|{p}|missing\n".encode("utf-8"))
+    return h.hexdigest()
+
+
+def _invalidate_grid_cache():
+    try:
+        os.remove(GRID_CACHE_FILE)
+    except OSError:
+        pass
 
 # Default curated photo slots: only pick existing centered character assets; leave remaining slot(s) clean/empty.
 _DEFAULT_PHOTO_CANDIDATES = [
@@ -409,6 +480,7 @@ def _build_bsd_payload():
 
 
 def dump_all():
+    _ensure_deps()
     tree = ronan_common.load_menu()
     dbs = menu_data._load_db_list()
     container_names_low = {db["name"].lower() for db in dbs if db.get("name")}
@@ -435,9 +507,30 @@ def dump_all():
 def main():
     args = sys.argv[1:]
     if not args or args[0] == "--dump":
-        print(json.dumps(dump_all(), ensure_ascii=False))
+        force = "--refresh" in args
+        sig = _compute_grid_signature()
+        if not force and os.path.isfile(GRID_CACHE_FILE):
+            try:
+                with open(GRID_CACHE_FILE, "r", encoding="utf-8") as fh:
+                    cached = json.load(fh)
+                if isinstance(cached, dict) and cached.get("sig") == sig and isinstance(cached.get("data"), dict):
+                    print(json.dumps(cached["data"], ensure_ascii=False))
+                    return 0
+            except (OSError, ValueError):
+                pass
+        data = dump_all()
+        try:
+            os.makedirs(CACHE_DIR, exist_ok=True)
+            tmp = GRID_CACHE_FILE + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as fh:
+                json.dump({"sig": sig, "data": data}, fh, ensure_ascii=False, separators=(",", ":"))
+            os.replace(tmp, GRID_CACHE_FILE)
+        except OSError:
+            pass
+        print(json.dumps(data, ensure_ascii=False))
         return 0
 
+    _ensure_deps()
     cmd = args[0]
     if cmd == "--toggle-pin" and len(args) >= 2:
         target_id = args[1]
@@ -448,6 +541,7 @@ def main():
         else:
             pins.append(target_id)
         save_pins(pins)
+        _invalidate_grid_cache()
         print(json.dumps({"ok": True, "pinned_ids": pins}, ensure_ascii=False))
         return 0
 
@@ -461,6 +555,7 @@ def main():
         else:
             photos[idx] = ""
         save_photos(photos)
+        _invalidate_grid_cache()
         print(json.dumps({"ok": True, "photos": photos}, ensure_ascii=False))
         return 0
 
@@ -490,6 +585,7 @@ def main():
             if os.path.isfile(chosen):
                 photos[idx] = "file://" + chosen
                 save_photos(photos)
+                _invalidate_grid_cache()
                 print(json.dumps({"ok": True, "changed": True, "photos": photos}, ensure_ascii=False))
                 return 0
         print(json.dumps({"ok": True, "changed": False, "photos": photos}, ensure_ascii=False))
@@ -503,6 +599,7 @@ def main():
                 apps = bsd_common.scan_bsd_apps_live(vname)
                 if apps:
                     bsd_common.sync_missing_icons_async(vname, apps)
+        _invalidate_grid_cache()
         print(json.dumps(_build_bsd_payload(), ensure_ascii=False))
         return 0
 
@@ -516,6 +613,7 @@ def main():
         except (OSError, subprocess.SubprocessError):
             pass
         bsd_common.list_bsd_instances()
+        _invalidate_grid_cache()
         print(json.dumps(_build_bsd_payload(), ensure_ascii=False))
         return 0
 

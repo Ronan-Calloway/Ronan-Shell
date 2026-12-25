@@ -305,7 +305,7 @@ ShellRoot {
     // Pre-warm all 5 menu caches sequentially on separate bgProc so interactive clicks never collide
     property int prewarmStep: 0
     Timer {
-        interval: 450
+        interval: 120
         running: true
         repeat: true
         onTriggered: {
