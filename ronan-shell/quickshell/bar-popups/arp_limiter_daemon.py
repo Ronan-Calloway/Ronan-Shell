@@ -160,6 +160,55 @@ def _get_iface_ipv4(iface):
     return ""
 
 
+def _detect_global_ipv6(iface):
+    try:
+        res = _run(["ip", "-j", "-6", "addr", "show", "dev", iface], timeout=3)
+        if res.returncode == 0 and res.stdout.strip():
+            for entry in json.loads(res.stdout):
+                for info in entry.get("addr_info", []):
+                    if info.get("family") == "inet6" and info.get("scope") == "global":
+                        return True
+    except (OSError, subprocess.SubprocessError, ValueError):
+        pass
+    return False
+
+
+def _iface_is_up(iface):
+    try:
+        with open(f"/sys/class/net/{iface}/operstate", "r", encoding="utf-8") as fh:
+            state = fh.read().strip().lower()
+            return state in ("up", "unknown")
+    except OSError:
+        return False
+
+
+def _list_ipv4_neighbors(iface):
+    """Return list of (ip, mac, states) for usable IPv4 neighbor entries."""
+    entries = []
+    try:
+        res = _run(["ip", "-j", "neigh", "show", "dev", iface], timeout=3)
+        if res.returncode != 0 or not res.stdout.strip():
+            return entries
+        for item in json.loads(res.stdout):
+            dst = str(item.get("dst", "")).strip()
+            if not dst or ":" in dst:
+                continue
+            try:
+                ip = _validate_ipv4(dst)
+            except ValueError:
+                continue
+            mac = _validate_mac(item.get("lladdr", ""))
+            states = item.get("state") or []
+            if isinstance(states, str):
+                states = [states]
+            if not mac or all(s in ("FAILED", "INCOMPLETE") for s in states):
+                continue
+            entries.append((ip, mac, states))
+    except (OSError, subprocess.SubprocessError, ValueError):
+        pass
+    return entries
+
+
 class ArpLimiterDaemon:
     def __init__(self, iface, gateway_ip, self_ip, uid, gid):
         self.iface = _validate_iface(iface)
@@ -173,10 +222,13 @@ class ArpLimiterDaemon:
         self.uid = int(uid)
         self.gid = int(gid)
         self.orig_ip_forward = _read_ip_forward()
-        self.spoof_interval = 2.0
+        self.spoof_interval = 1.0
+        self.ipv6_global = _detect_global_ipv6(self.iface)
 
         self._lock = threading.Lock()
         self._running = True
+        self._lock_network = False
+        self._lock_expires_at = None
         self._next_id = 10
         self._next_event_id = 1
         self._events = []
@@ -191,6 +243,8 @@ class ArpLimiterDaemon:
         # }
         self._hosts = {}
         self._spoof_thread = None
+        self._last_reconcile = 0.0
+        self._last_net_check = 0.0
 
     def _alloc_id(self):
         # caller holds self._lock
@@ -366,8 +420,132 @@ class ArpLimiterDaemon:
                 self._prev_bytes.pop(ip, None)
                 self._host_rates.pop(ip, None)
 
+    def _append_event_locked(self, ip, mac, mode, reason):
+        ev_id = self._next_event_id
+        self._next_event_id += 1
+        self._events.append({
+            "id": ev_id,
+            "ip": ip,
+            "mac": mac,
+            "mode": mode,
+            "reason": reason,
+            "ts": time.time(),
+        })
+        if len(self._events) > 20:
+            self._events = self._events[-20:]
+
+    def _add_block_rule_locked(self, ip, mac, expires_at):
+        self._clear_host_rules_locked(ip)
+        _run(["nft", "add", "rule", "ip", NFT_TABLE, "forward", "ip", "saddr", ip, "counter", "drop"], check=True)
+        _run(["nft", "add", "rule", "ip", NFT_TABLE, "forward", "ip", "daddr", ip, "counter", "drop"], check=True)
+        self._hosts[ip] = {
+            "mac": mac,
+            "mode": "block",
+            "down_mbps": 0.0,
+            "up_mbps": 0.0,
+            "down_kbps": 0,
+            "up_kbps": 0,
+            "down_id": None,
+            "up_id": None,
+            "expires_at": expires_at,
+        }
+
+    def _reconcile_neighbors_locked(self):
+        """Migrate rules if a tracked MAC changed IP, and auto-block new devices when Lock Network is ON."""
+        if not self._hosts and not self._lock_network:
+            return False
+
+        neighs = _list_ipv4_neighbors(self.iface)
+        if not neighs:
+            return False
+
+        # Prefer active/reachable states if a MAC appears under more than one IP
+        state_rank = {"REACHABLE": 4, "DELAY": 3, "PROBE": 2, "STALE": 1}
+        best_ip_for_mac = {}
+        for ip, mac, states in neighs:
+            if ip == self.self_ip or ip == self.gateway_ip:
+                continue
+            score = max((state_rank.get(s, 0) for s in states), default=0)
+            prev = best_ip_for_mac.get(mac)
+            if prev is None or score > prev[1]:
+                best_ip_for_mac[mac] = (ip, score)
+
+        changed = False
+
+        # 1. MAC-based migration if a tracked device changed IP (DHCP renewal / static IP)
+        for old_ip, info in list(self._hosts.items()):
+            mac = info.get("mac", "")
+            if not mac or mac not in best_ip_for_mac:
+                continue
+            new_ip, score = best_ip_for_mac[mac]
+            if new_ip == old_ip or score < 1:
+                continue
+            if new_ip in self._hosts:
+                continue
+            try:
+                self._clear_host_rules_locked(old_ip)
+                self._hosts.pop(old_ip, None)
+                self._prev_bytes.pop(old_ip, None)
+                self._host_rates.pop(old_ip, None)
+
+                if info["mode"] == "block":
+                    self._add_block_rule_locked(new_ip, mac, info.get("expires_at"))
+                else:
+                    down_id = self._alloc_id() if info.get("down_kbps", 0) > 0 else None
+                    up_id = self._alloc_id() if info.get("up_kbps", 0) > 0 else None
+                    if down_id is not None:
+                        self._apply_tc_class(down_id, info["down_kbps"], "daddr", new_ip)
+                    if up_id is not None:
+                        self._apply_tc_class(up_id, info["up_kbps"], "saddr", new_ip)
+                    self._hosts[new_ip] = dict(info, down_id=down_id, up_id=up_id)
+                self._send_spoof(new_ip, mac)
+                self._append_event_locked(new_ip, mac, info["mode"], "migrated")
+                changed = True
+            except Exception:
+                self._delete_nft_rules_for_ip(new_ip)
+
+        # 2. Auto-block newly joined devices while Network Lock (Block All) is active
+        if self._lock_network:
+            now = time.time()
+            if self._lock_expires_at is not None and now >= self._lock_expires_at:
+                self._lock_network = False
+                self._lock_expires_at = None
+                changed = True
+            else:
+                for ip, mac, _states in neighs:
+                    if ip == self.self_ip or ip == self.gateway_ip or ip in self._hosts:
+                        continue
+                    try:
+                        self._add_block_rule_locked(ip, mac, self._lock_expires_at)
+                        self._send_spoof(ip, mac)
+                        self._append_event_locked(ip, mac, "block", "auto_blocked")
+                        changed = True
+                    except Exception:
+                        self._delete_nft_rules_for_ip(ip)
+
+        return changed
+
+    def _network_still_valid(self):
+        if not _iface_is_up(self.iface):
+            return False
+        cur_ip = _get_iface_ipv4(self.iface)
+        cur_gw = _get_default_gateway(self.iface)
+        if not cur_ip or cur_ip != self.self_ip:
+            return False
+        if cur_gw and cur_gw != self.gateway_ip:
+            return False
+        return True
+
     def _spoof_loop(self):
         while self._running:
+            mono = time.monotonic()
+            if mono - self._last_net_check >= 4.0:
+                self._last_net_check = mono
+                if not self._network_still_valid():
+                    self._running = False
+                    return
+                self.ipv6_global = _detect_global_ipv6(self.iface)
+
             now = time.time()
             expired = []
             with self._lock:
@@ -390,14 +568,24 @@ class ArpLimiterDaemon:
                     self._send_spoof(ip, mac)
                 except Exception:
                     pass
+
             with self._lock:
-                if self._hosts:
+                dirty = False
+                if mono - self._last_reconcile >= 4.0:
+                    self._last_reconcile = mono
+                    try:
+                        dirty = self._reconcile_neighbors_locked()
+                    except Exception:
+                        pass
+                if self._hosts or dirty:
                     try:
                         self._sample_nft_rates_locked()
                         self._write_state_locked()
                     except Exception:
                         pass
-            time.sleep(self.spoof_interval)
+                interval = 1.0 if 0 < len(self._hosts) <= 12 else 2.0
+
+            time.sleep(interval)
 
     def start_spoofer(self):
         self._spoof_thread = threading.Thread(target=self._spoof_loop, daemon=True)
@@ -430,6 +618,8 @@ class ArpLimiterDaemon:
             "self_ip": self.self_ip,
             "gateway": self.gateway_ip,
             "gateway_mac": self.gateway_mac,
+            "ipv6_global": bool(self.ipv6_global),
+            "lock_network": bool(self._lock_network),
             "count": len(client_limits),
             "client_limits": client_limits,
             "events": list(self._events[-10:]),
@@ -564,29 +754,18 @@ class ArpLimiterDaemon:
                     mac = _validate_mac(t.get("mac", "")) or _resolve_mac_arp(self.iface, ip)
                     if not mac:
                         continue
-                    self._clear_host_rules_locked(ip)
                     try:
-                        _run(["nft", "add", "rule", "ip", NFT_TABLE, "forward", "ip", "saddr", ip, "counter", "drop"], check=True)
-                        _run(["nft", "add", "rule", "ip", NFT_TABLE, "forward", "ip", "daddr", ip, "counter", "drop"], check=True)
+                        self._add_block_rule_locked(ip, mac, expires_at)
                     except Exception:
                         self._delete_nft_rules_for_ip(ip)
                         continue
-                    self._hosts[ip] = {
-                        "mac": mac,
-                        "mode": "block",
-                        "down_mbps": 0.0,
-                        "up_mbps": 0.0,
-                        "down_kbps": 0,
-                        "up_kbps": 0,
-                        "down_id": None,
-                        "up_id": None,
-                        "expires_at": expires_at,
-                    }
                     try:
                         self._send_spoof(ip, mac)
                     except Exception:
                         pass
                     blocked_ips.append(ip)
+                self._lock_network = True
+                self._lock_expires_at = expires_at
                 st = self._write_state_locked()
             st["ok"] = True
             st["blocked_ips"] = blocked_ips
@@ -594,6 +773,8 @@ class ArpLimiterDaemon:
 
         if cmd == "free-all":
             with self._lock:
+                self._lock_network = False
+                self._lock_expires_at = None
                 targets = [(ip, info["mac"]) for ip, info in self._hosts.items()]
                 for ip, _ in targets:
                     self._clear_host_rules_locked(ip)
@@ -621,24 +802,16 @@ class ArpLimiterDaemon:
 
     def _free_host(self, ip, reason="manual"):
         with self._lock:
+            if reason == "manual":
+                self._lock_network = False
+                self._lock_expires_at = None
             info = self._hosts.get(ip)
             self._clear_host_rules_locked(ip)
             self._hosts.pop(ip, None)
             self._prev_bytes.pop(ip, None)
             self._host_rates.pop(ip, None)
             if info and reason == "expired":
-                ev_id = self._next_event_id
-                self._next_event_id += 1
-                self._events.append({
-                    "id": ev_id,
-                    "ip": ip,
-                    "mac": info.get("mac", ""),
-                    "mode": info.get("mode", "limit"),
-                    "reason": "expired",
-                    "ts": time.time(),
-                })
-                if len(self._events) > 20:
-                    self._events = self._events[-20:]
+                self._append_event_locked(ip, info.get("mac", ""), info.get("mode", "limit"), "expired")
             st = self._write_state_locked()
         if info:
             try:
@@ -791,15 +964,35 @@ def main():
             "--gid", str(args.gid),
         ]
         log_path = os.path.join(RUN_DIR, "daemon.log")
-        with open(log_path, "ab") as log_fh:
-            subprocess.Popen(
-                cmd,
-                stdin=subprocess.DEVNULL,
-                stdout=log_fh,
-                stderr=log_fh,
-                start_new_session=True,
-                close_fds=True,
+        launched_via_systemd = False
+        try:
+            res = subprocess.run(
+                [
+                    "systemd-run",
+                    "--quiet",
+                    "--collect",
+                    "--unit=ronan-arp-limiter-live",
+                    f"--property=StandardOutput=append:{log_path}",
+                    f"--property=StandardError=append:{log_path}",
+                ] + cmd,
+                capture_output=True,
+                text=True,
+                timeout=5,
             )
+            launched_via_systemd = (res.returncode == 0)
+        except (OSError, subprocess.SubprocessError):
+            launched_via_systemd = False
+
+        if not launched_via_systemd:
+            with open(log_path, "ab") as log_fh:
+                subprocess.Popen(
+                    cmd,
+                    stdin=subprocess.DEVNULL,
+                    stdout=log_fh,
+                    stderr=log_fh,
+                    start_new_session=True,
+                    close_fds=True,
+                )
         if _wait_for_socket(timeout=5.0):
             sys.exit(0)
         print("ARP limiter daemon gagal start. Cek /run/ronan-shell-limiter/daemon.log", file=sys.stderr)

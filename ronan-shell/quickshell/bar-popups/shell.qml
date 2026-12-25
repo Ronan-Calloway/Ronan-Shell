@@ -108,6 +108,8 @@ ShellRoot {
     property bool localLimitActive: false
     property bool arpActive: false
     property int arpCount: 0
+    property bool lockNetwork: false
+    property bool ipv6Global: false
     property var liveClients: ({})
     property string expandedClientIp: ""
 
@@ -296,6 +298,7 @@ ShellRoot {
     }
 
     readonly property bool allBlocked: {
+        if (root.lockNetwork && root.arpActive) return true
         let remoteCount = 0
         for (let i = 0; i < lanDevices.length; i++) {
             const d = lanDevices[i]
@@ -388,6 +391,8 @@ ShellRoot {
                 root.lanDevices = Array.isArray(obj.devices) ? obj.devices : []
                 root.arpActive = !!obj.arp_active
                 root.arpCount = Number(obj.arp_count || 0)
+                root.lockNetwork = !!obj.lock_network
+                root.ipv6Global = !!obj.ipv6_global
                 if (obj.local_limit) {
                     root.localDownMbps = Number(obj.local_limit.down_mbps || 0)
                     root.localUpMbps = Number(obj.local_limit.up_mbps || 0)
@@ -418,6 +423,8 @@ ShellRoot {
                 root.wifiIsHotspot = !!obj.is_hotspot
                 root.arpActive = !!obj.arp_active
                 root.arpCount = Number(obj.arp_count || 0)
+                root.lockNetwork = !!obj.lock_network
+                root.ipv6Global = !!obj.ipv6_global
                 if (obj.local_limit) {
                     root.localDownMbps = Number(obj.local_limit.down_mbps || 0)
                     root.localUpMbps = Number(obj.local_limit.up_mbps || 0)
@@ -463,6 +470,8 @@ ShellRoot {
                 const obj = JSON.parse(buf)
                 if (typeof obj.arp_active === "boolean") root.arpActive = obj.arp_active
                 if (typeof obj.arp_count === "number") root.arpCount = obj.arp_count
+                if (typeof obj.lock_network === "boolean") root.lockNetwork = obj.lock_network
+                if (typeof obj.ipv6_global === "boolean") root.ipv6Global = obj.ipv6_global
                 root.liveClients = (obj.clients && typeof obj.clients === "object") ? obj.clients : ({})
             } catch (e) {}
         }
@@ -1552,9 +1561,11 @@ ShellRoot {
                                     spacing: 1
                                     Text {
                                         text: root.arpActive
-                                            ? ("ARP Limiter ON (" + root.arpCount + ")")
+                                            ? (root.lockNetwork
+                                                ? ("ARP Limiter ON · LOCK (" + root.arpCount + ")")
+                                                : ("ARP Limiter ON (" + root.arpCount + ")"))
                                             : "ARP Limiter OFF"
-                                        color: root.arpActive ? root.cText : root.cSub
+                                        color: root.arpActive ? (root.lockNetwork ? root.cRed : root.cText) : root.cSub
                                         font.family: root.fSans
                                         font.pixelSize: 10
                                         font.weight: Font.Bold
@@ -1638,6 +1649,54 @@ ShellRoot {
                                         onClicked: Quickshell.execDetached(["xdg-open", "http://" + root.wifiGateway])
                                     }
                                 }
+                            }
+                        }
+
+                        // IPv6 Global warning banner (honest limitation: ARP/nft here only covers IPv4)
+                        Rectangle {
+                            visible: root.ipv6Global && !root.wifiIsHotspot
+                            Layout.fillWidth: true
+                            radius: 9
+                            color: root.withAlpha(root.cAccent, 0.12)
+                            border.width: 1
+                            border.color: root.withAlpha(root.cAccent, 0.40)
+                            implicitHeight: ipv6WarnTxt.implicitHeight + 8
+
+                            Text {
+                                id: ipv6WarnTxt
+                                anchors.fill: parent
+                                anchors.margins: 4
+                                anchors.leftMargin: 8
+                                anchors.rightMargin: 8
+                                text: "⚠ IPv6 global terdeteksi: limit/block di PC ini hanya mencakup IPv4. Gunakan kontrol Router untuk cakupan penuh."
+                                color: root.cAccent
+                                font.family: root.fSans
+                                font.pixelSize: 8
+                                wrapMode: Text.WordWrap
+                            }
+                        }
+
+                        // Network Lock subtle hint while Block All is guarding against newly joined devices
+                        Rectangle {
+                            visible: root.lockNetwork && root.arpActive && !root.wifiIsHotspot
+                            Layout.fillWidth: true
+                            radius: 9
+                            color: root.withAlpha(root.cRed, 0.10)
+                            border.width: 1
+                            border.color: root.withAlpha(root.cRed, 0.35)
+                            implicitHeight: lockHintTxt.implicitHeight + 8
+
+                            Text {
+                                id: lockHintTxt
+                                anchors.fill: parent
+                                anchors.margins: 4
+                                anchors.leftMargin: 8
+                                anchors.rightMargin: 8
+                                text: "🔒 Lock Network aktif: device baru & perubahan IP (MAC sama) otomatis diblokir."
+                                color: root.cRed
+                                font.family: root.fSans
+                                font.pixelSize: 8
+                                wrapMode: Text.WordWrap
                             }
                         }
 
