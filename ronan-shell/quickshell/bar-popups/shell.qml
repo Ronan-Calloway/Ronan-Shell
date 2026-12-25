@@ -87,7 +87,11 @@ ShellRoot {
     property string wifiIface: ""
     property string wifiIp: ""
     property string wifiGateway: ""
+    property string wifiDns: ""
+    property int wifiSignalDbm: 0
     property bool wifiIsHotspot: false
+    property string expandedWifiSsid: ""
+    property string copiedTag: ""
     property var pwTargetNet: null
     property bool showPwChars: false
     property string connectingSsid: ""
@@ -151,6 +155,8 @@ ShellRoot {
             connectingSsid = ""
             limiterError = ""
             expandedClientIp = ""
+            expandedWifiSsid = ""
+            copiedTag = ""
         }
     }
 
@@ -253,6 +259,19 @@ ShellRoot {
         Quickshell.execDetached(["sh", "-c", "printf '%s' \"$1\" | wl-copy", "sh", root.qrPass])
         root.qrCopied = true
         copyResetTimer.restart()
+    }
+
+    function copyTextValue(val, tag) {
+        if (!val) return
+        Quickshell.execDetached(["sh", "-c", "printf '%s' \"$1\" | wl-copy", "sh", String(val)])
+        root.copiedTag = tag
+        copiedTagTimer.restart()
+    }
+
+    Timer {
+        id: copiedTagTimer
+        interval: 1400
+        onTriggered: root.copiedTag = ""
     }
 
     function formatSpeed(kbps) {
@@ -358,6 +377,8 @@ ShellRoot {
                 root.wifiIface = obj.iface || ""
                 root.wifiIp = obj.ip || ""
                 root.wifiGateway = obj.gateway || ""
+                root.wifiDns = obj.dns || ""
+                root.wifiSignalDbm = Number(obj.signal_dbm || 0)
                 root.wifiIsHotspot = !!obj.is_hotspot
                 root.wifiList = Array.isArray(obj.networks) ? obj.networks : []
                 root.wifiError = obj.error || ""
@@ -978,17 +999,21 @@ ShellRoot {
                             model: root.wifiEnabled ? root.wifiList : []
 
                             delegate: Rectangle {
+                                id: wifiNetDelegate
                                 required property var modelData
                                 readonly property bool isActive: !!modelData.in_use
                                 readonly property bool isBusy: root.connectingSsid === modelData.ssid
+                                readonly property bool isExpanded: root.expandedWifiSsid === modelData.ssid
                                 width: ListView.view.width
-                                height: 48
+                                implicitHeight: wifiItemCol.implicitHeight + 12
                                 radius: 14
                                 color: isActive
                                     ? root.withAlpha(root.cAccent, 0.12)
                                     : (netRowHover.containsMouse ? root.withAlpha(root.cText, 0.05) : root.cBgCard)
                                 border.width: 1
-                                border.color: isActive ? root.withAlpha(root.cAccent, 0.36) : root.withAlpha(root.cOutline, 0.24)
+                                border.color: isExpanded
+                                    ? root.withAlpha(root.cAccent, 0.50)
+                                    : (isActive ? root.withAlpha(root.cAccent, 0.36) : root.withAlpha(root.cOutline, 0.24))
 
                                 MouseArea {
                                     id: netRowHover
@@ -997,140 +1022,351 @@ ShellRoot {
                                     acceptedButtons: Qt.NoButton
                                 }
 
-                                RowLayout {
-                                    anchors.fill: parent
-                                    anchors.leftMargin: 10
-                                    anchors.rightMargin: 8
-                                    spacing: 8
-
-                                    // Signal strength icon
-                                    Text {
-                                        text: modelData.signal >= 70 ? "󰤨" : (modelData.signal >= 40 ? "󰤥" : "󰤟")
-                                        color: isActive ? root.cAccent : root.cSub
-                                        font.family: root.fMono
-                                        font.pixelSize: 16
+                                ColumnLayout {
+                                    id: wifiItemCol
+                                    anchors {
+                                        left: parent.left
+                                        right: parent.right
+                                        top: parent.top
+                                        margins: 6
+                                        leftMargin: 10
+                                        rightMargin: 8
                                     }
+                                    spacing: 6
 
-                                    // Lock icon
-                                    Text {
-                                        visible: (modelData.security || "").length > 0
-                                        text: "󰌾"
-                                        color: isActive ? root.cAccent : root.cSub
-                                        font.family: root.fMono
-                                        font.pixelSize: 11
-                                    }
-
-                                    // SSID + Metadata
-                                    ColumnLayout {
+                                    RowLayout {
                                         Layout.fillWidth: true
-                                        spacing: 1
+                                        Layout.preferredHeight: 36
+                                        spacing: 7
+
+                                        // Signal strength icon
                                         Text {
+                                            text: modelData.signal >= 70 ? "󰤨" : (modelData.signal >= 40 ? "󰤥" : "󰤟")
+                                            color: isActive ? root.cAccent : root.cSub
+                                            font.family: root.fMono
+                                            font.pixelSize: 16
+                                        }
+
+                                        // Lock icon
+                                        Text {
+                                            visible: (modelData.security || "").length > 0
+                                            text: "󰌾"
+                                            color: isActive ? root.cAccent : root.cSub
+                                            font.family: root.fMono
+                                            font.pixelSize: 11
+                                        }
+
+                                        // SSID + Metadata (click to expand details)
+                                        ColumnLayout {
                                             Layout.fillWidth: true
-                                            text: modelData.ssid
-                                            color: isActive ? root.cAccent : root.cText
-                                            font.family: root.fSans
-                                            font.pixelSize: 12
-                                            font.weight: isActive ? Font.Bold : Font.Medium
-                                            elide: Text.ElideRight
+                                            spacing: 1
+                                            Text {
+                                                Layout.fillWidth: true
+                                                text: modelData.ssid
+                                                color: isActive ? root.cAccent : root.cText
+                                                font.family: root.fSans
+                                                font.pixelSize: 12
+                                                font.weight: isActive ? Font.Bold : Font.Medium
+                                                elide: Text.ElideRight
+                                            }
+                                            Text {
+                                                Layout.fillWidth: true
+                                                text: isActive
+                                                    ? ("Connected · " + modelData.signal + "% · " + (modelData.band || modelData.security || "Open"))
+                                                    : ((modelData.saved ? "Saved" : (modelData.security || "Open")) + " · " + modelData.signal + "%" + (modelData.band ? (" · " + modelData.band) : ""))
+                                                color: isActive ? root.cGreen : (modelData.saved ? root.cAccent : root.cSub)
+                                                font.family: root.fMono
+                                                font.pixelSize: 9
+                                                elide: Text.ElideRight
+                                            }
                                         }
-                                        Text {
-                                            Layout.fillWidth: true
-                                            text: isActive
-                                                ? ("Connected · " + modelData.signal + "% · " + (modelData.security || "Open"))
-                                                : ((modelData.saved ? "Saved" : (modelData.security || "Open")) + " · " + modelData.signal + "%")
-                                            color: isActive ? root.cGreen : (modelData.saved ? root.cAccent : root.cSub)
-                                            font.family: root.fMono
-                                            font.pixelSize: 9
-                                            elide: Text.ElideRight
+
+                                        // Info dropdown arrow toggle (▸ / ▾)
+                                        Rectangle {
+                                            implicitWidth: 24
+                                            implicitHeight: 24
+                                            radius: 12
+                                            color: wifiNetDelegate.isExpanded
+                                                ? root.withAlpha(root.cAccent, 0.24)
+                                                : (infoBtnHover.containsMouse ? root.withAlpha(root.cText, 0.08) : "transparent")
+                                            border.width: wifiNetDelegate.isExpanded ? 1 : 0
+                                            border.color: root.withAlpha(root.cAccent, 0.45)
+                                            Text {
+                                                anchors.centerIn: parent
+                                                text: wifiNetDelegate.isExpanded ? "▾" : "▸"
+                                                color: wifiNetDelegate.isExpanded ? root.cAccent : root.cSub
+                                                font.family: root.fMono
+                                                font.pixelSize: 12
+                                            }
+                                            MouseArea {
+                                                id: infoBtnHover
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: {
+                                                    root.expandedWifiSsid = wifiNetDelegate.isExpanded ? "" : modelData.ssid
+                                                }
+                                            }
+                                        }
+
+                                        // QR sub-view button (shown on active or saved network)
+                                        Rectangle {
+                                            visible: isActive || !!modelData.saved
+                                            implicitWidth: 26
+                                            implicitHeight: 26
+                                            radius: 13
+                                            color: qrBtnHover.containsMouse ? root.withAlpha(root.cAccent, 0.25) : root.cBgSoft
+                                            border.width: 1
+                                            border.color: root.withAlpha(root.cAccent, isActive ? 0.45 : 0.25)
+                                            Text {
+                                                anchors.centerIn: parent
+                                                text: "󰐲"
+                                                color: root.cAccent
+                                                font.family: root.fMono
+                                                font.pixelSize: 12
+                                            }
+                                            MouseArea {
+                                                id: qrBtnHover
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: root.showQr(modelData.ssid)
+                                            }
+                                        }
+
+                                        // Quick Forget circle (saved non-active networks)
+                                        Rectangle {
+                                            visible: !isActive && !!modelData.saved
+                                            implicitWidth: 26
+                                            implicitHeight: 26
+                                            radius: 13
+                                            color: forgetBtnHover.containsMouse ? root.withAlpha(root.cRed, 0.22) : root.cBgSoft
+                                            border.width: 1
+                                            border.color: root.withAlpha(root.cOutline, 0.30)
+                                            Text {
+                                                anchors.centerIn: parent
+                                                text: "󰆴"
+                                                color: forgetBtnHover.containsMouse ? root.cRed : root.cSub
+                                                font.family: root.fMono
+                                                font.pixelSize: 11
+                                            }
+                                            MouseArea {
+                                                id: forgetBtnHover
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: root.runWifi(["wifi-forget", modelData.ssid])
+                                            }
+                                        }
+
+                                        // Caelestia circular Connect / Disconnect button
+                                        Rectangle {
+                                            implicitWidth: 28
+                                            implicitHeight: 28
+                                            radius: 14
+                                            color: isActive
+                                                ? root.cAccent
+                                                : (connBtnHover.containsMouse ? root.withAlpha(root.cAccent, 0.22) : root.cBgSoft)
+                                            border.width: isActive ? 0 : 1
+                                            border.color: root.withAlpha(root.cAccent, 0.35)
+                                            Text {
+                                                anchors.centerIn: parent
+                                                text: isBusy ? "…" : (isActive ? "󰌺" : "󰌹")
+                                                color: isActive ? root.cOnAccent : root.cText
+                                                font.family: root.fMono
+                                                font.pixelSize: 13
+                                                font.weight: Font.Bold
+                                            }
+                                            MouseArea {
+                                                id: connBtnHover
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: {
+                                                    if (isBusy) return
+                                                    if (isActive) {
+                                                        root.runWifi(["wifi-disconnect", modelData.ssid])
+                                                    } else if (modelData.saved || (modelData.security || "").length === 0) {
+                                                        root.connectingSsid = modelData.ssid
+                                                        root.runWifi(["wifi-connect", modelData.ssid, ""])
+                                                    } else {
+                                                        root.pwTargetNet = modelData
+                                                        root.showPwChars = false
+                                                        pwDialogField.text = ""
+                                                        root.openWifiView("password")
+                                                        pwFocusTimer.restart()
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
 
-                                    // QR sub-view button (shown on active or saved network -> opens full QR sub-view without shrinking list)
+                                    // Expandable detail panel for EVERY Wi-Fi network (active, saved, or nearby)
                                     Rectangle {
-                                        visible: isActive || !!modelData.saved
-                                        implicitWidth: 28
-                                        implicitHeight: 28
-                                        radius: 14
-                                        color: qrBtnHover.containsMouse ? root.withAlpha(root.cAccent, 0.25) : root.cBgSoft
+                                        visible: wifiNetDelegate.isExpanded
+                                        Layout.fillWidth: true
+                                        radius: 10
+                                        color: root.withAlpha(root.cBgDeep, 0.72)
                                         border.width: 1
-                                        border.color: root.withAlpha(root.cAccent, isActive ? 0.45 : 0.25)
-                                        Text {
-                                            anchors.centerIn: parent
-                                            text: "󰐲"
-                                            color: root.cAccent
-                                            font.family: root.fMono
-                                            font.pixelSize: 13
-                                        }
-                                        MouseArea {
-                                            id: qrBtnHover
-                                            anchors.fill: parent
-                                            hoverEnabled: true
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: root.showQr(modelData.ssid)
-                                        }
-                                    }
+                                        border.color: root.withAlpha(root.cOutline, 0.28)
+                                        implicitHeight: detailCol.implicitHeight + 12
 
-                                    // Quick Forget circle (saved non-active networks)
-                                    Rectangle {
-                                        visible: !isActive && !!modelData.saved
-                                        implicitWidth: 28
-                                        implicitHeight: 28
-                                        radius: 14
-                                        color: forgetBtnHover.containsMouse ? root.withAlpha(root.cRed, 0.22) : root.cBgSoft
-                                        border.width: 1
-                                        border.color: root.withAlpha(root.cOutline, 0.30)
-                                        Text {
-                                            anchors.centerIn: parent
-                                            text: "󰆴"
-                                            color: forgetBtnHover.containsMouse ? root.cRed : root.cSub
-                                            font.family: root.fMono
-                                            font.pixelSize: 12
-                                        }
-                                        MouseArea {
-                                            id: forgetBtnHover
+                                        ColumnLayout {
+                                            id: detailCol
                                             anchors.fill: parent
-                                            hoverEnabled: true
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: root.runWifi(["wifi-forget", modelData.ssid])
-                                        }
-                                    }
+                                            anchors.margins: 6
+                                            anchors.leftMargin: 9
+                                            anchors.rightMargin: 9
+                                            spacing: 3
 
-                                    // Caelestia circular Connect / Disconnect button
-                                    Rectangle {
-                                        implicitWidth: 30
-                                        implicitHeight: 30
-                                        radius: 15
-                                        color: isActive
-                                            ? root.cAccent
-                                            : (connBtnHover.containsMouse ? root.withAlpha(root.cAccent, 0.22) : root.cBgSoft)
-                                        border.width: isActive ? 0 : 1
-                                        border.color: root.withAlpha(root.cAccent, 0.35)
-                                        Text {
-                                            anchors.centerIn: parent
-                                            text: isBusy ? "…" : (isActive ? "󰌺" : "󰌹")
-                                            color: isActive ? root.cOnAccent : root.cText
-                                            font.family: root.fMono
-                                            font.pixelSize: 14
-                                            font.weight: Font.Bold
-                                        }
-                                        MouseArea {
-                                            id: connBtnHover
-                                            anchors.fill: parent
-                                            hoverEnabled: true
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: {
-                                                if (isBusy) return
-                                                if (isActive) {
-                                                    root.runWifi(["wifi-disconnect", modelData.ssid])
-                                                } else if (modelData.saved || (modelData.security || "").length === 0) {
-                                                    root.connectingSsid = modelData.ssid
-                                                    root.runWifi(["wifi-connect", modelData.ssid, ""])
-                                                } else {
-                                                    root.pwTargetNet = modelData
-                                                    root.showPwChars = false
-                                                    pwDialogField.text = ""
-                                                    root.openWifiView("password")
-                                                    pwFocusTimer.restart()
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                Text { text: "Keamanan"; color: root.cSub; font.family: root.fSans; font.pixelSize: 9; Layout.preferredWidth: 74 }
+                                                Text {
+                                                    Layout.fillWidth: true
+                                                    text: (modelData.security && modelData.security.length > 0) ? modelData.security : "Open (Tanpa Password)"
+                                                    color: (modelData.security && modelData.security.length > 0) ? root.cText : root.cRed
+                                                    font.family: root.fMono
+                                                    font.pixelSize: 9
+                                                    font.weight: Font.Bold
+                                                    elide: Text.ElideRight
+                                                }
+                                            }
+
+                                            RowLayout {
+                                                visible: !!(modelData.rsn_flags || modelData.wpa_flags)
+                                                Layout.fillWidth: true
+                                                Text { text: "Enkripsi"; color: root.cSub; font.family: root.fSans; font.pixelSize: 9; Layout.preferredWidth: 74 }
+                                                Text {
+                                                    Layout.fillWidth: true
+                                                    text: modelData.rsn_flags || modelData.wpa_flags || "-"
+                                                    color: root.cSub
+                                                    font.family: root.fMono
+                                                    font.pixelSize: 8
+                                                    elide: Text.ElideRight
+                                                }
+                                            }
+
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                Text { text: "Band / Ch"; color: root.cSub; font.family: root.fSans; font.pixelSize: 9; Layout.preferredWidth: 74 }
+                                                Text {
+                                                    Layout.fillWidth: true
+                                                    text: (modelData.band || "-")
+                                                        + (modelData.channel ? (" · Ch " + modelData.channel) : "")
+                                                        + (modelData.freq ? (" (" + modelData.freq + ")") : "")
+                                                    color: root.cText
+                                                    font.family: root.fMono
+                                                    font.pixelSize: 9
+                                                    elide: Text.ElideRight
+                                                }
+                                            }
+
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                Text { text: "Kecepatan"; color: root.cSub; font.family: root.fSans; font.pixelSize: 9; Layout.preferredWidth: 74 }
+                                                Text {
+                                                    Layout.fillWidth: true
+                                                    text: (modelData.rate || "-") + " (maks. AP)"
+                                                    color: root.cAccent
+                                                    font.family: root.fMono
+                                                    font.pixelSize: 9
+                                                    elide: Text.ElideRight
+                                                }
+                                            }
+
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                Text { text: "Sinyal"; color: root.cSub; font.family: root.fSans; font.pixelSize: 9; Layout.preferredWidth: 74 }
+                                                Text {
+                                                    Layout.fillWidth: true
+                                                    text: modelData.signal + "%"
+                                                        + (isActive && root.wifiSignalDbm !== 0 ? (" (" + root.wifiSignalDbm + " dBm)") : "")
+                                                        + (modelData.mode ? (" · " + modelData.mode) : "")
+                                                    color: modelData.signal >= 70 ? root.cGreen : (modelData.signal >= 40 ? root.cAccent : root.cRed)
+                                                    font.family: root.fMono
+                                                    font.pixelSize: 9
+                                                    elide: Text.ElideRight
+                                                }
+                                            }
+
+                                            RowLayout {
+                                                visible: !!(modelData.bssid && modelData.bssid.length > 0)
+                                                Layout.fillWidth: true
+                                                spacing: 4
+                                                Text { text: "BSSID"; color: root.cSub; font.family: root.fSans; font.pixelSize: 9; Layout.preferredWidth: 74 }
+                                                Text {
+                                                    Layout.fillWidth: true
+                                                    text: modelData.bssid || "-"
+                                                    color: root.cSub
+                                                    font.family: root.fMono
+                                                    font.pixelSize: 9
+                                                    elide: Text.ElideRight
+                                                }
+                                                Rectangle {
+                                                    implicitWidth: 38
+                                                    implicitHeight: 16
+                                                    radius: 6
+                                                    color: root.cBgSoft
+                                                    Text {
+                                                        anchors.centerIn: parent
+                                                        text: root.copiedTag === ("bssid:" + modelData.ssid) ? "OK" : "Copy"
+                                                        color: root.copiedTag === ("bssid:" + modelData.ssid) ? root.cGreen : root.cAccent
+                                                        font.family: root.fMono
+                                                        font.pixelSize: 7
+                                                    }
+                                                    MouseArea {
+                                                        anchors.fill: parent
+                                                        cursorShape: Qt.PointingHandCursor
+                                                        onClicked: root.copyTextValue(modelData.bssid, "bssid:" + modelData.ssid)
+                                                    }
+                                                }
+                                            }
+
+                                            RowLayout {
+                                                visible: isActive && root.wifiIp.length > 0
+                                                Layout.fillWidth: true
+                                                spacing: 4
+                                                Text { text: "IP / GW"; color: root.cSub; font.family: root.fSans; font.pixelSize: 9; Layout.preferredWidth: 74 }
+                                                Text {
+                                                    Layout.fillWidth: true
+                                                    text: root.wifiIp + (root.wifiGateway ? (" / " + root.wifiGateway) : "")
+                                                    color: root.cText
+                                                    font.family: root.fMono
+                                                    font.pixelSize: 9
+                                                    elide: Text.ElideRight
+                                                }
+                                                Rectangle {
+                                                    implicitWidth: 38
+                                                    implicitHeight: 16
+                                                    radius: 6
+                                                    color: root.cBgSoft
+                                                    Text {
+                                                        anchors.centerIn: parent
+                                                        text: root.copiedTag === "ip" ? "OK" : "Copy"
+                                                        color: root.copiedTag === "ip" ? root.cGreen : root.cAccent
+                                                        font.family: root.fMono
+                                                        font.pixelSize: 7
+                                                    }
+                                                    MouseArea {
+                                                        anchors.fill: parent
+                                                        cursorShape: Qt.PointingHandCursor
+                                                        onClicked: root.copyTextValue(root.wifiIp, "ip")
+                                                    }
+                                                }
+                                            }
+
+                                            RowLayout {
+                                                visible: isActive && root.wifiDns.length > 0
+                                                Layout.fillWidth: true
+                                                Text { text: "DNS"; color: root.cSub; font.family: root.fSans; font.pixelSize: 9; Layout.preferredWidth: 74 }
+                                                Text {
+                                                    Layout.fillWidth: true
+                                                    text: root.wifiDns
+                                                    color: root.cSub
+                                                    font.family: root.fMono
+                                                    font.pixelSize: 8
+                                                    elide: Text.ElideRight
                                                 }
                                             }
                                         }

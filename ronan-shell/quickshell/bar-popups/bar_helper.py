@@ -6,6 +6,7 @@ import hashlib
 import ipaddress
 import json
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -146,6 +147,51 @@ def _active_wifi_meta():
 
 # ==================== WI-FI ====================
 
+def _split_nmcli_line(line):
+    parts = re.split(r"(?<!\\):", line)
+    return [p.replace("\\:", ":").replace("\\\\", "\\").strip() for p in parts]
+
+
+def _freq_to_band(freq_str):
+    m = re.search(r"(\d+)", freq_str or "")
+    if not m:
+        return ""
+    mhz = int(m.group(1))
+    if 2400 <= mhz <= 2500:
+        return "2.4 GHz"
+    if 4900 <= mhz <= 5900:
+        return "5 GHz"
+    if 5925 <= mhz <= 7125:
+        return "6 GHz"
+    return ""
+
+
+def _active_dns(iface):
+    if not iface:
+        return ""
+    try:
+        raw = _out(["nmcli", "-t", "-g", "IP4.DNS", "device", "show", iface], timeout=2)
+        vals = [v.strip() for v in raw.replace("|", "\n").splitlines() if v.strip()]
+        return ", ".join(vals[:3])
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def _active_signal_dbm(iface):
+    if not iface or not os.path.isfile("/proc/net/wireless"):
+        return 0
+    try:
+        with open("/proc/net/wireless", "r", encoding="utf-8") as fh:
+            for line in fh:
+                if line.strip().startswith(iface + ":"):
+                    cols = line.split()
+                    if len(cols) >= 4:
+                        return int(round(float(cols[3].rstrip("."))))
+    except (OSError, ValueError):
+        pass
+    return 0
+
+
 def wifi_state(rescan=False):
     enabled = False
     try:
@@ -162,7 +208,7 @@ def wifi_state(rescan=False):
     saved = set()
     try:
         for line in _out(["nmcli", "-t", "-f", "NAME,TYPE", "connection", "show"]).splitlines():
-            parts = line.split(":")
+            parts = _split_nmcli_line(line)
             if len(parts) >= 2 and "wireless" in parts[1]:
                 saved.add(parts[0])
     except (OSError, subprocess.SubprocessError):
@@ -172,28 +218,47 @@ def wifi_state(rescan=False):
     active_ssid = ""
     if enabled:
         try:
-            cmd = ["nmcli", "-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY", "device", "wifi", "list"]
+            cmd = [
+                "nmcli", "-t",
+                "-f", "IN-USE,SSID,BSSID,MODE,CHAN,FREQ,RATE,SIGNAL,SECURITY,WPA-FLAGS,RSN-FLAGS",
+                "device", "wifi", "list",
+            ]
             if not rescan:
                 cmd.extend(["--rescan", "no"])
             raw = _out(cmd)
             for line in raw.splitlines():
-                parts = line.split(":")
-                if len(parts) < 4:
+                parts = _split_nmcli_line(line)
+                if len(parts) < 11:
                     continue
-                in_use = parts[0].strip() == "*"
-                ssid = parts[1].strip()
+                in_use = parts[0] == "*"
+                ssid = parts[1]
                 if not ssid:
                     continue
-                sig = int(parts[2]) if parts[2].isdigit() else 0
-                sec = parts[3].strip()
+                bssid = parts[2]
+                mode = parts[3]
+                chan = parts[4]
+                freq = parts[5]
+                rate = parts[6]
+                sig = int(parts[7]) if parts[7].isdigit() else 0
+                sec = parts[8]
+                wpa_flags = parts[9]
+                rsn_flags = parts[10]
                 if in_use:
                     active_ssid = ssid
                 prev = nets.get(ssid)
                 if prev is None or in_use or sig > prev["signal"]:
                     nets[ssid] = {
                         "ssid": ssid,
+                        "bssid": bssid,
+                        "mode": mode,
+                        "channel": chan,
+                        "freq": freq,
+                        "band": _freq_to_band(freq),
+                        "rate": rate,
                         "signal": sig,
                         "security": sec,
+                        "wpa_flags": "" if wpa_flags in ("(none)", "--") else wpa_flags,
+                        "rsn_flags": "" if rsn_flags in ("(none)", "--") else rsn_flags,
                         "in_use": in_use,
                         "saved": ssid in saved,
                     }
@@ -204,6 +269,9 @@ def wifi_state(rescan=False):
     if not active_ssid and meta["is_hotspot"] and meta["conn_name"]:
         active_ssid = meta["conn_name"]
 
+    dns = _active_dns(meta["iface"]) if (enabled and active_ssid) else ""
+    sig_dbm = _active_signal_dbm(meta["iface"]) if (enabled and active_ssid) else 0
+
     ordered = sorted(nets.values(), key=lambda x: (0 if x["in_use"] else 1, -x["signal"], x["ssid"].lower()))
     result = {
         "enabled": enabled,
@@ -211,6 +279,8 @@ def wifi_state(rescan=False):
         "iface": meta["iface"],
         "ip": meta["ip"],
         "gateway": meta["gateway"],
+        "dns": dns,
+        "signal_dbm": sig_dbm,
         "is_hotspot": meta["is_hotspot"],
         "networks": ordered[:18],
     }
