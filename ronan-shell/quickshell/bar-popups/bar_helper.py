@@ -422,19 +422,53 @@ def _arp_socket_cmd(payload, timeout=10.0):
         return None
 
 
+def _has_global_ipv6(iface):
+    if not iface:
+        return False
+    try:
+        raw = json.loads(_out(["ip", "-j", "-6", "addr", "show", "dev", iface], timeout=2))
+        for entry in raw:
+            for info in entry.get("addr_info", []):
+                if info.get("family") == "inet6" and info.get("scope") == "global":
+                    return True
+    except (OSError, subprocess.SubprocessError, ValueError):
+        pass
+    return False
+
+
 def _arp_state(meta):
     iface = meta.get("iface", "")
     if not os.path.exists(ARP_SOCK):
-        return {"active": False, "count": 0, "client_limits": {}}
+        return {
+            "active": False,
+            "count": 0,
+            "lock_network": False,
+            "ipv6_global": _has_global_ipv6(iface),
+            "client_limits": {},
+        }
     data = _read_json(ARP_STATE_FILE, {})
     if not data or not data.get("active"):
-        return {"active": False, "count": 0, "client_limits": {}}
+        return {
+            "active": False,
+            "count": 0,
+            "lock_network": False,
+            "ipv6_global": _has_global_ipv6(iface),
+            "client_limits": {},
+        }
     if iface and data.get("iface") and data.get("iface") != iface:
-        return {"active": False, "count": 0, "client_limits": {}}
+        return {
+            "active": False,
+            "count": 0,
+            "lock_network": False,
+            "ipv6_global": _has_global_ipv6(iface),
+            "client_limits": {},
+        }
     clients = data.get("client_limits") or {}
     return {
         "active": True,
         "count": len(clients),
+        "lock_network": bool(data.get("lock_network", False)),
+        "ipv6_global": bool(data.get("ipv6_global", False)) or _has_global_ipv6(iface),
         "client_limits": clients,
     }
 
@@ -514,6 +548,8 @@ def _verified_limiter_state(meta):
         "htb_live": htb_live,
         "arp_active": arp_st["active"],
         "arp_count": arp_st["count"],
+        "lock_network": arp_st["lock_network"],
+        "ipv6_global": arp_st["ipv6_global"],
         "local_limit": local_limit,
         "client_limits": client_limits,
     }
@@ -540,6 +576,8 @@ def lan_scan():
             "subnet": "",
             "arp_active": lim["arp_active"],
             "arp_count": lim["arp_count"],
+            "lock_network": lim["lock_network"],
+            "ipv6_global": lim["ipv6_global"],
             "local_limit": lim["local_limit"],
             "client_limits": lim["client_limits"],
             "devices": [],
@@ -679,6 +717,8 @@ def lan_scan():
         "subnet": str(net),
         "arp_active": lim["arp_active"],
         "arp_count": lim["arp_count"],
+        "lock_network": lim["lock_network"],
+        "ipv6_global": lim["ipv6_global"],
         "local_limit": lim["local_limit"],
         "client_limits": client_limits,
         "devices": devices,
@@ -1022,19 +1062,26 @@ def _dispatch_limiter_events(events):
             continue
         if ts > max_ts:
             max_ts = ts
-        if ev.get("reason") == "expired":
-            ip = str(ev.get("ip", ""))
-            mac = str(ev.get("mac", "")).lower()
-            label = host_cache.get(mac) or host_cache.get(ip) or ip
+        reason = ev.get("reason", "")
+        ip = str(ev.get("ip", ""))
+        mac = str(ev.get("mac", "")).lower()
+        label = host_cache.get(mac) or host_cache.get(ip) or ip
+        title = ""
+        body = ""
+        if reason == "expired":
             mode = "Blokir" if ev.get("mode") == "block" else "Limit"
+            title = f"{mode} selesai"
+            body = f"{label} ({ip}) sudah kembali bebas."
+        elif reason == "auto_blocked":
+            title = "Device baru diblokir"
+            body = f"{label} ({ip}) otomatis diblokir (Lock Network ON)."
+        elif reason == "migrated":
+            title = "Rule dipindahkan"
+            body = f"{label} pindah IP ke {ip}; rule tetap aktif."
+        if title:
             try:
                 subprocess.Popen(
-                    [
-                        "notify-send",
-                        "-a", "Ronan Shell Wi-Fi",
-                        f"{mode} selesai",
-                        f"{label} ({ip}) sudah kembali bebas.",
-                    ],
+                    ["notify-send", "-a", "Ronan Shell Wi-Fi", title, body],
                     stdout=subprocess.DEVNULL,
                     stderr=subprocess.DEVNULL,
                 )
@@ -1047,10 +1094,24 @@ def _dispatch_limiter_events(events):
 
 def limiter_live():
     if not os.path.exists(ARP_SOCK):
-        return {"ok": True, "arp_active": False, "arp_count": 0, "clients": {}}
+        return {
+            "ok": True,
+            "arp_active": False,
+            "arp_count": 0,
+            "lock_network": False,
+            "ipv6_global": _has_global_ipv6(_active_wifi_meta().get("iface", "")),
+            "clients": {},
+        }
     data = _read_json(ARP_STATE_FILE, {})
     if not data or not data.get("active"):
-        return {"ok": True, "arp_active": False, "arp_count": 0, "clients": {}}
+        return {
+            "ok": True,
+            "arp_active": False,
+            "arp_count": 0,
+            "lock_network": False,
+            "ipv6_global": _has_global_ipv6(_active_wifi_meta().get("iface", "")),
+            "clients": {},
+        }
 
     _dispatch_limiter_events(data.get("events") or [])
     now_ts = time.time()
@@ -1070,6 +1131,8 @@ def limiter_live():
         "ok": True,
         "arp_active": True,
         "arp_count": len(clients),
+        "lock_network": bool(data.get("lock_network", False)),
+        "ipv6_global": bool(data.get("ipv6_global", False)),
         "clients": clients,
     }
 
