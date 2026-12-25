@@ -1,26 +1,55 @@
 #!/usr/bin/env python3
-"""Audio (up to 200%) and Wi-Fi (scan, connect, forget, QR) helper for Quickshell bar popups."""
+"""Audio (up to 200%), Wi-Fi (scan, connect, forget, QR), LAN monitor & tc bandwidth limiter helper."""
 
+import concurrent.futures
 import hashlib
+import ipaddress
 import json
 import os
+import socket
 import subprocess
 import sys
+import time
 
 RUNTIME_DIR = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "ronan-shell")
 os.makedirs(RUNTIME_DIR, exist_ok=True)
 
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+TC_HELPER = os.path.join(SCRIPT_DIR, "tc_limiter.sh")
+LIMITER_STATE_FILE = os.path.join(RUNTIME_DIR, "limiter-state.json")
+NET_SPEED_FILE = os.path.join(RUNTIME_DIR, "net-speed.json")
+OUI_PATH = "/usr/share/hwdata/oui.txt"
 
-def _out(cmd):
-    return subprocess.check_output(cmd, text=True, stderr=subprocess.DEVNULL).strip()
 
+def _out(cmd, timeout=5):
+    return subprocess.check_output(cmd, text=True, stderr=subprocess.DEVNULL, timeout=timeout).strip()
+
+
+def _read_json(path, default):
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+            return data if isinstance(data, dict) else default
+    except (OSError, ValueError):
+        return default
+
+
+def _write_json(path, data):
+    try:
+        with open(path + ".tmp", "w", encoding="utf-8") as fh:
+            json.dump(data, fh, separators=(",", ":"))
+        os.replace(path + ".tmp", path)
+    except OSError:
+        pass
+
+
+# ==================== VOLUME ====================
 
 def volume_state():
     vol = 0
     muted = False
     try:
         raw = _out(["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"])
-        # Format: "Volume: 0.77" or "Volume: 1.45 [MUTED]"
         parts = raw.split()
         if len(parts) >= 2:
             vol = round(float(parts[1]) * 100)
@@ -29,6 +58,89 @@ def volume_state():
         pass
     return {"vol": max(0, min(200, vol)), "muted": muted}
 
+
+# ==================== INTERFACE & ACTIVE META ====================
+
+def _active_wifi_meta():
+    iface = ""
+    conn_name = ""
+    fallback_iface = ""
+    try:
+        for line in _out(["nmcli", "-t", "-f", "DEVICE,TYPE,STATE,CONNECTION", "device"]).splitlines():
+            parts = line.split(":", 3)
+            if len(parts) < 4:
+                continue
+            dev, dtype, state, conn = parts[0].strip(), parts[1].strip(), parts[2].strip(), parts[3].strip()
+            if dtype == "wifi":
+                if not fallback_iface:
+                    fallback_iface = dev
+                if state.startswith("connected"):
+                    iface = dev
+                    conn_name = conn
+                    break
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+    if not iface:
+        iface = fallback_iface
+
+    ip_addr = ""
+    cidr = ""
+    self_mac = ""
+    gateway = ""
+    is_hotspot = False
+
+    if iface:
+        try:
+            with open(f"/sys/class/net/{iface}/address", "r", encoding="utf-8") as fh:
+                self_mac = fh.read().strip().lower()
+        except OSError:
+            pass
+
+        try:
+            addr_data = json.loads(_out(["ip", "-j", "-4", "addr", "show", "dev", iface]))
+            for entry in addr_data:
+                for info in entry.get("addr_info", []):
+                    if info.get("family") == "inet" and info.get("local"):
+                        ip_addr = info["local"]
+                        prefix = info.get("prefixlen", 24)
+                        cidr = f"{ip_addr}/{prefix}"
+                        break
+                if ip_addr:
+                    break
+        except (OSError, subprocess.SubprocessError, ValueError):
+            pass
+
+        try:
+            routes = json.loads(_out(["ip", "-j", "route", "show", "default", "dev", iface]))
+            for r in routes:
+                if r.get("gateway"):
+                    gateway = r["gateway"]
+                    break
+        except (OSError, subprocess.SubprocessError, ValueError):
+            pass
+
+    if conn_name and conn_name != "--":
+        try:
+            mode = _out(["nmcli", "-g", "802-11-wireless.mode", "connection", "show", conn_name]).lower()
+            ipv4_method = _out(["nmcli", "-g", "ipv4.method", "connection", "show", conn_name]).lower()
+            if mode == "ap" or ipv4_method == "shared":
+                is_hotspot = True
+        except (OSError, subprocess.SubprocessError):
+            pass
+
+    return {
+        "iface": iface,
+        "conn_name": conn_name if conn_name != "--" else "",
+        "ip": ip_addr,
+        "cidr": cidr,
+        "self_mac": self_mac,
+        "gateway": gateway,
+        "is_hotspot": is_hotspot,
+    }
+
+
+# ==================== WI-FI ====================
 
 def wifi_state(rescan=False):
     enabled = False
@@ -84,26 +196,30 @@ def wifi_state(rescan=False):
         except (OSError, subprocess.SubprocessError, ValueError):
             pass
 
+    meta = _active_wifi_meta()
+    if not active_ssid and meta["is_hotspot"] and meta["conn_name"]:
+        active_ssid = meta["conn_name"]
+
     ordered = sorted(nets.values(), key=lambda x: (0 if x["in_use"] else 1, -x["signal"], x["ssid"].lower()))
-    result = {"enabled": enabled, "active_ssid": active_ssid, "networks": ordered[:18]}
-    cache_path = os.path.join(RUNTIME_DIR, "wifi-cache.json")
-    try:
-        with open(cache_path + ".tmp", "w", encoding="utf-8") as fh:
-            json.dump(result, fh, separators=(",", ":"))
-        os.replace(cache_path + ".tmp", cache_path)
-    except OSError:
-        pass
+    result = {
+        "enabled": enabled,
+        "active_ssid": active_ssid,
+        "iface": meta["iface"],
+        "ip": meta["ip"],
+        "gateway": meta["gateway"],
+        "is_hotspot": meta["is_hotspot"],
+        "networks": ordered[:18],
+    }
+    _write_json(os.path.join(RUNTIME_DIR, "wifi-cache.json"), result)
     return result
 
 
 def wifi_cached():
     cache_path = os.path.join(RUNTIME_DIR, "wifi-cache.json")
     if os.path.isfile(cache_path):
-        try:
-            with open(cache_path, "r", encoding="utf-8") as fh:
-                return json.load(fh)
-        except (OSError, ValueError):
-            pass
+        data = _read_json(cache_path, None)
+        if data is not None:
+            return data
     return wifi_state(rescan=False)
 
 
@@ -140,6 +256,389 @@ def wifi_qr(ssid):
         return {"ok": True, "svg": "file://" + svg_path, "ssid": ssid, "password": pw}
     except (OSError, subprocess.SubprocessError) as exc:
         return {"ok": False, "error": str(exc)}
+
+
+# ==================== OUI LOOKUP, LAN SCAN & NET SPEED ====================
+
+def _lookup_oui_vendors(macs):
+    prefixes = {}
+    for mac in macs:
+        clean = mac.replace(":", "").replace("-", "").upper()
+        if len(clean) >= 6:
+            prefixes[clean[:6]] = ""
+    if not prefixes or not os.path.isfile(OUI_PATH):
+        return {}
+
+    remaining = set(prefixes.keys())
+    try:
+        with open(OUI_PATH, "r", encoding="utf-8", errors="ignore") as fh:
+            for line in fh:
+                if "(base 16)" not in line:
+                    continue
+                head = line[:6].upper()
+                if head in remaining:
+                    parts = line.split("(base 16)", 1)
+                    if len(parts) == 2:
+                        vendor = parts[1].strip()
+                        prefixes[head] = vendor
+                        remaining.discard(head)
+                        if not remaining:
+                            break
+    except OSError:
+        pass
+    return prefixes
+
+
+def _probe_udp_host(ip):
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.settimeout(0.05)
+            sock.sendto(b"\x00", (ip, 9))
+    except OSError:
+        pass
+
+
+def _resolve_hostname(ip):
+    try:
+        host, _, _ = socket.gethostbyaddr(ip)
+        return host
+    except (OSError, socket.herror, socket.gaierror):
+        return ""
+
+
+def _has_htb_qdisc(iface):
+    if not iface:
+        return False
+    for dev in (iface, "ifb0"):
+        if not os.path.exists(f"/sys/class/net/{dev}"):
+            continue
+        try:
+            out = _out(["tc", "qdisc", "show", "dev", dev], timeout=2)
+            if "qdisc htb " in out:
+                return True
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return False
+
+
+def _verified_limiter_state(meta):
+    iface = meta.get("iface", "")
+    stored = _read_json(LIMITER_STATE_FILE, {})
+    htb_live = _has_htb_qdisc(iface)
+
+    local_limit = stored.get("local_limit") or {"down_mbps": 0, "up_mbps": 0, "active": False}
+    client_limits = stored.get("client_limits") or {}
+
+    if not htb_live or (iface and stored.get("iface") and stored.get("iface") != iface):
+        local_limit = {"down_mbps": 0, "up_mbps": 0, "active": False}
+        client_limits = {}
+    else:
+        d = float(local_limit.get("down_mbps", 0) or 0)
+        u = float(local_limit.get("up_mbps", 0) or 0)
+        local_limit = {"down_mbps": d, "up_mbps": u, "active": (d > 0 or u > 0)}
+
+    return {
+        "iface": iface,
+        "ssid": meta.get("conn_name", ""),
+        "ip": meta.get("ip", ""),
+        "gateway": meta.get("gateway", ""),
+        "is_hotspot": bool(meta.get("is_hotspot", False)),
+        "htb_live": htb_live,
+        "local_limit": local_limit,
+        "client_limits": client_limits,
+    }
+
+
+def lan_scan():
+    meta = _active_wifi_meta()
+    iface = meta["iface"]
+    self_ip = meta["ip"]
+    self_mac = meta["self_mac"]
+    gateway = meta["gateway"]
+    lim = _verified_limiter_state(meta)
+
+    if not iface or not self_ip:
+        return {
+            "ok": False,
+            "error": "Tidak ada koneksi Wi-Fi aktif",
+            "iface": iface,
+            "ssid": meta["conn_name"],
+            "is_hotspot": meta["is_hotspot"],
+            "self_ip": self_ip,
+            "self_mac": self_mac,
+            "gateway": gateway,
+            "subnet": "",
+            "local_limit": lim["local_limit"],
+            "client_limits": lim["client_limits"],
+            "devices": [],
+        }
+
+    net = ipaddress.IPv4Network(f"{self_ip}/24", strict=False)
+    targets = [str(ip) for ip in net.hosts() if str(ip) != self_ip]
+
+    # Non-root parallel UDP probe to populate kernel ARP neighbor table within /24
+    with concurrent.futures.ThreadPoolExecutor(max_workers=64) as pool:
+        list(pool.map(_probe_udp_host, targets))
+    time.sleep(0.12)
+
+    neigh_map = {}
+    try:
+        raw_neigh = json.loads(_out(["ip", "-j", "neigh", "show", "dev", iface], timeout=3))
+        for item in raw_neigh:
+            dst = item.get("dst", "")
+            mac = (item.get("lladdr") or "").lower()
+            states = item.get("state") or []
+            if isinstance(states, str):
+                states = [states]
+            if not dst or ":" in dst:
+                continue  # skip IPv6 entries
+            if not mac or all(s in ("FAILED", "INCOMPLETE") for s in states):
+                continue
+            state_str = states[0] if states else "REACHABLE"
+            neigh_map[dst] = {"ip": dst, "mac": mac, "state": state_str}
+    except (OSError, subprocess.SubprocessError, ValueError):
+        pass
+
+    devices_by_ip = {}
+    devices_by_ip[self_ip] = {
+        "ip": self_ip,
+        "mac": self_mac,
+        "state": "SELF",
+        "is_self": True,
+        "is_gateway": False,
+    }
+
+    for ip, info in neigh_map.items():
+        if ip == self_ip:
+            continue
+        devices_by_ip[ip] = {
+            "ip": ip,
+            "mac": info["mac"],
+            "state": info["state"],
+            "is_self": False,
+            "is_gateway": (ip == gateway),
+        }
+
+    if gateway and gateway not in devices_by_ip:
+        devices_by_ip[gateway] = {
+            "ip": gateway,
+            "mac": "",
+            "state": "GATEWAY",
+            "is_self": False,
+            "is_gateway": True,
+        }
+
+    macs = [d["mac"] for d in devices_by_ip.values() if d["mac"]]
+    oui_map = _lookup_oui_vendors(macs)
+
+    # Best-effort fast reverse DNS lookup bounded strictly so scan stays fast
+    os.environ.setdefault("RES_OPTIONS", "timeout:1 attempts:1")
+    hostnames = {}
+    ips_to_resolve = list(devices_by_ip.keys())
+    with concurrent.futures.ThreadPoolExecutor(max_workers=24) as pool:
+        fut_map = {pool.submit(_resolve_hostname, ip): ip for ip in ips_to_resolve}
+        done, _ = concurrent.futures.wait(fut_map.keys(), timeout=0.65)
+        for fut in done:
+            ip = fut_map[fut]
+            try:
+                hostnames[ip] = fut.result() or ""
+            except Exception:
+                hostnames[ip] = ""
+
+    local_host = socket.gethostname()
+    client_limits = lim["client_limits"]
+    devices = []
+    for ip, d in devices_by_ip.items():
+        clean_mac = d["mac"].replace(":", "").replace("-", "").upper()
+        vendor = oui_map.get(clean_mac[:6], "") if len(clean_mac) >= 6 else ""
+        host = local_host if d["is_self"] else hostnames.get(ip, "")
+        c_lim = client_limits.get(ip, {})
+        devices.append({
+            "ip": ip,
+            "mac": d["mac"],
+            "hostname": host,
+            "vendor": vendor,
+            "state": d["state"],
+            "is_self": d["is_self"],
+            "is_gateway": d["is_gateway"],
+            "limit_down_mbps": float(c_lim.get("down_mbps", 0) or 0),
+            "limit_up_mbps": float(c_lim.get("up_mbps", 0) or 0),
+        })
+
+    devices.sort(key=lambda x: (
+        0 if x["is_self"] else (1 if x["is_gateway"] else 2),
+        tuple(int(p) for p in x["ip"].split(".")) if x["ip"].count(".") == 3 else (0,),
+    ))
+
+    return {
+        "ok": True,
+        "iface": iface,
+        "ssid": meta["conn_name"],
+        "is_hotspot": meta["is_hotspot"],
+        "self_ip": self_ip,
+        "self_mac": self_mac,
+        "gateway": gateway,
+        "subnet": str(net),
+        "local_limit": lim["local_limit"],
+        "client_limits": client_limits,
+        "devices": devices,
+    }
+
+
+def net_speed():
+    meta = _active_wifi_meta()
+    iface = meta["iface"]
+    if not iface or not os.path.isdir(f"/sys/class/net/{iface}/statistics"):
+        return {"iface": iface, "rx_kbps": 0.0, "tx_kbps": 0.0}
+
+    try:
+        with open(f"/sys/class/net/{iface}/statistics/rx_bytes", "r", encoding="utf-8") as fh:
+            rx = int(fh.read().strip())
+        with open(f"/sys/class/net/{iface}/statistics/tx_bytes", "r", encoding="utf-8") as fh:
+            tx = int(fh.read().strip())
+    except (OSError, ValueError):
+        return {"iface": iface, "rx_kbps": 0.0, "tx_kbps": 0.0}
+
+    now = time.monotonic()
+    prev = _read_json(NET_SPEED_FILE, {})
+    rx_kbps = 0.0
+    tx_kbps = 0.0
+    if prev.get("iface") == iface and isinstance(prev.get("t"), (int, float)):
+        dt = now - float(prev["t"])
+        if 0.1 <= dt <= 30.0:
+            drx = max(0, rx - int(prev.get("rx", rx)))
+            dtx = max(0, tx - int(prev.get("tx", tx)))
+            rx_kbps = round((drx * 8.0) / (dt * 1000.0), 1)
+            tx_kbps = round((dtx * 8.0) / (dt * 1000.0), 1)
+
+    _write_json(NET_SPEED_FILE, {"iface": iface, "t": now, "rx": rx, "tx": tx})
+    return {"iface": iface, "rx_kbps": rx_kbps, "tx_kbps": tx_kbps}
+
+
+# ==================== TC BANDWIDTH LIMITER ====================
+
+def _run_pkexec_tc(args):
+    if not os.path.isfile(TC_HELPER):
+        return False, f"Helper script tidak ditemukan: {TC_HELPER}"
+    try:
+        proc = subprocess.run(["pkexec", TC_HELPER] + args, capture_output=True, text=True, timeout=60)
+    except subprocess.TimeoutExpired:
+        return False, "Timeout menunggu otentikasi polkit."
+    except OSError as exc:
+        return False, str(exc)
+
+    if proc.returncode == 0:
+        return True, ""
+    if proc.returncode in (126, 127):
+        return False, "Otentikasi dibatalkan oleh pengguna."
+    msg = (proc.stderr or proc.stdout or f"tc gagal (exit {proc.returncode})").strip()
+    return False, msg
+
+
+def _mbps_to_kbps(val):
+    try:
+        v = max(0.0, float(val))
+    except (TypeError, ValueError):
+        v = 0.0
+    return round(v, 2), max(0, int(round(v * 1000)))
+
+
+def limiter_set_local(down_val, up_val):
+    meta = _active_wifi_meta()
+    iface = meta["iface"]
+    if not iface:
+        res = _verified_limiter_state(meta)
+        res["ok"] = False
+        res["error"] = "Tidak ada interface Wi-Fi aktif."
+        return res
+
+    down_mbps, down_kbps = _mbps_to_kbps(down_val)
+    up_mbps, up_kbps = _mbps_to_kbps(up_val)
+
+    ok, err = _run_pkexec_tc(["set-local", iface, str(down_kbps), str(up_kbps)])
+    if ok:
+        _write_json(LIMITER_STATE_FILE, {
+            "iface": iface,
+            "local_limit": {
+                "down_mbps": down_mbps,
+                "up_mbps": up_mbps,
+                "active": (down_kbps > 0 or up_kbps > 0),
+            },
+            "client_limits": {},
+        })
+    res = _verified_limiter_state(meta)
+    res["ok"] = ok
+    res["error"] = err
+    return res
+
+
+def limiter_set_client(ip, down_val, up_val):
+    meta = _active_wifi_meta()
+    iface = meta["iface"]
+    if not iface or not meta["is_hotspot"]:
+        res = _verified_limiter_state(meta)
+        res["ok"] = False
+        res["error"] = "Limit per-device hanya tersedia saat PC ini menjadi Hotspot AP."
+        return res
+
+    try:
+        ipaddress.IPv4Address(ip)
+    except ValueError:
+        res = _verified_limiter_state(meta)
+        res["ok"] = False
+        res["error"] = f"IP tidak valid: {ip}"
+        return res
+
+    down_mbps, _ = _mbps_to_kbps(down_val)
+    up_mbps, _ = _mbps_to_kbps(up_val)
+
+    stored = _read_json(LIMITER_STATE_FILE, {})
+    client_limits = dict(stored.get("client_limits") or {})
+    if down_mbps <= 0 and up_mbps <= 0:
+        client_limits.pop(ip, None)
+    else:
+        client_limits[ip] = {"down_mbps": down_mbps, "up_mbps": up_mbps}
+
+    specs = []
+    for cip, vals in client_limits.items():
+        dk = max(0, int(round(float(vals.get("down_mbps", 0) or 0) * 1000)))
+        uk = max(0, int(round(float(vals.get("up_mbps", 0) or 0) * 1000)))
+        if dk > 0 or uk > 0:
+            specs.append(f"{cip}:{dk}:{uk}")
+
+    ok, err = _run_pkexec_tc(["set-hotspot", iface] + specs)
+    if ok:
+        _write_json(LIMITER_STATE_FILE, {
+            "iface": iface,
+            "local_limit": {"down_mbps": 0, "up_mbps": 0, "active": False},
+            "client_limits": client_limits,
+        })
+    res = _verified_limiter_state(meta)
+    res["ok"] = ok
+    res["error"] = err
+    return res
+
+
+def limiter_clear():
+    meta = _active_wifi_meta()
+    iface = meta["iface"]
+    if not iface:
+        res = _verified_limiter_state(meta)
+        res["ok"] = True
+        res["error"] = ""
+        return res
+
+    ok, err = _run_pkexec_tc(["clear", iface])
+    if ok:
+        _write_json(LIMITER_STATE_FILE, {
+            "iface": iface,
+            "local_limit": {"down_mbps": 0, "up_mbps": 0, "active": False},
+            "client_limits": {},
+        })
+    res = _verified_limiter_state(meta)
+    res["ok"] = ok
+    res["error"] = err
+    return res
 
 
 def main():
@@ -185,8 +684,19 @@ def main():
         print(json.dumps(wifi_state(rescan=False), separators=(",", ":")))
     elif cmd == "wifi-qr" and len(sys.argv) > 2:
         print(json.dumps(wifi_qr(sys.argv[2]), separators=(",", ":")))
+    elif cmd == "lan-scan":
+        print(json.dumps(lan_scan(), separators=(",", ":")))
+    elif cmd == "net-speed":
+        print(json.dumps(net_speed(), separators=(",", ":")))
+    elif cmd == "limiter-state":
+        print(json.dumps(_verified_limiter_state(_active_wifi_meta()), separators=(",", ":")))
+    elif cmd == "limiter-set-local" and len(sys.argv) > 3:
+        print(json.dumps(limiter_set_local(sys.argv[2], sys.argv[3]), separators=(",", ":")))
+    elif cmd == "limiter-set-client" and len(sys.argv) > 4:
+        print(json.dumps(limiter_set_client(sys.argv[2], sys.argv[3], sys.argv[4]), separators=(",", ":")))
+    elif cmd == "limiter-clear":
+        print(json.dumps(limiter_clear(), separators=(",", ":")))
 
 
 if __name__ == "__main__":
     main()
-
