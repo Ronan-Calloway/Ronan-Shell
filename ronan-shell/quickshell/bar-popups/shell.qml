@@ -108,6 +108,7 @@ ShellRoot {
     property bool localLimitActive: false
     property bool arpActive: false
     property int arpCount: 0
+    property var liveClients: ({})
     property string expandedClientIp: ""
 
     Behavior on volAnim {
@@ -230,6 +231,12 @@ ShellRoot {
         speedProc.running = true
     }
 
+    function runLimiterLive() {
+        if (liveProc.running) return
+        liveProc.command = ["python3", root.helperPath, "limiter-live"]
+        liveProc.running = true
+    }
+
     function openWifiView(viewName) {
         root.wifiView = viewName
         root.wifiError = ""
@@ -277,6 +284,28 @@ ShellRoot {
         triggeredOnStart: true
         running: (root.mode === "wifi" && !root.wifiClosing) && root.wifiEnabled && root.wifiIface.length > 0 && (root.wifiView === "wireless" || root.wifiView === "limiter")
         onTriggered: root.runNetSpeed()
+    }
+
+    Timer {
+        id: liveTimer
+        interval: 2000
+        repeat: true
+        triggeredOnStart: true
+        running: (root.mode === "wifi" && !root.wifiClosing) && root.wifiView === "limiter" && root.arpActive
+        onTriggered: root.runLimiterLive()
+    }
+
+    readonly property bool allBlocked: {
+        let remoteCount = 0
+        for (let i = 0; i < lanDevices.length; i++) {
+            const d = lanDevices[i]
+            if (d.is_self || d.is_gateway) continue
+            remoteCount++
+            const live = liveClients ? liveClients[d.ip] : null
+            const blk = live ? !!live.blocked : !!d.blocked
+            if (!blk) return false
+        }
+        return remoteCount > 0
     }
 
     readonly property var activeNetworkObj: {
@@ -417,6 +446,24 @@ ShellRoot {
                 const obj = JSON.parse(buf)
                 if (typeof obj.rx_kbps === "number") root.netRxKbps = obj.rx_kbps
                 if (typeof obj.tx_kbps === "number") root.netTxKbps = obj.tx_kbps
+            } catch (e) {}
+        }
+    }
+
+    Process {
+        id: liveProc
+        property string buf: ""
+        onStarted: buf = ""
+        stdout: SplitParser {
+            splitMarker: ""
+            onRead: data => { liveProc.buf += data }
+        }
+        onExited: {
+            try {
+                const obj = JSON.parse(buf)
+                if (typeof obj.arp_active === "boolean") root.arpActive = obj.arp_active
+                if (typeof obj.arp_count === "number") root.arpCount = obj.arp_count
+                root.liveClients = (obj.clients && typeof obj.clients === "object") ? obj.clients : ({})
             } catch (e) {}
         }
     }
@@ -1619,6 +1666,39 @@ ShellRoot {
                                 elide: Text.ElideRight
                             }
                             Rectangle {
+                                visible: !root.wifiIsHotspot && root.lanDevices.length > 2
+                                implicitWidth: root.allBlocked ? 74 : 62
+                                implicitHeight: 22
+                                radius: 8
+                                color: root.allBlocked
+                                    ? root.cRed
+                                    : root.withAlpha(root.cRed, 0.16)
+                                border.width: 1
+                                border.color: root.allBlocked
+                                    ? root.cRed
+                                    : root.withAlpha(root.cRed, 0.45)
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: root.limiterBusy ? "..." : (root.allBlocked ? "Unblock All" : "Block All")
+                                    color: root.allBlocked ? "#ffffff" : root.cRed
+                                    font.family: root.fSans
+                                    font.pixelSize: 9
+                                    font.weight: Font.Bold
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        if (root.limiterBusy) return
+                                        if (root.allBlocked) {
+                                            root.runLimiter(["limiter-free-all"])
+                                        } else {
+                                            root.runLimiter(["limiter-block-all", "0"])
+                                        }
+                                    }
+                                }
+                            }
+                            Rectangle {
                                 implicitWidth: 56
                                 implicitHeight: 22
                                 radius: 8
@@ -1656,10 +1736,16 @@ ShellRoot {
                                 id: devDelegate
                                 required property var modelData
                                 readonly property bool isExpanded: root.expandedClientIp === modelData.ip
-                                readonly property bool isBlocked: !!modelData.blocked
+                                readonly property var liveInfo: root.liveClients ? root.liveClients[modelData.ip] : null
+                                readonly property bool isBlocked: liveInfo ? !!liveInfo.blocked : !!modelData.blocked
+                                readonly property real effDownMbps: liveInfo ? Number(liveInfo.down_mbps || 0) : Number(modelData.limit_down_mbps || 0)
+                                readonly property real effUpMbps: liveInfo ? Number(liveInfo.up_mbps || 0) : Number(modelData.limit_up_mbps || 0)
+                                readonly property int effRemSec: liveInfo ? Number(liveInfo.remaining_sec || 0) : Number(modelData.remaining_sec || 0)
+                                readonly property real effRxKbps: liveInfo ? Number(liveInfo.rx_kbps || 0) : Number(modelData.rx_kbps || 0)
+                                readonly property real effTxKbps: liveInfo ? Number(liveInfo.tx_kbps || 0) : Number(modelData.tx_kbps || 0)
                                 readonly property bool hasSelfLimit: modelData.is_self && root.localLimitActive
-                                readonly property bool hasClientLimit: isBlocked || hasSelfLimit || (modelData.limit_down_mbps || 0) > 0 || (modelData.limit_up_mbps || 0) > 0
-                                readonly property string remLabel: root.formatRemaining(modelData.remaining_sec || 0)
+                                readonly property bool hasClientLimit: isBlocked || hasSelfLimit || effDownMbps > 0 || effUpMbps > 0
+                                readonly property string remLabel: root.formatRemaining(effRemSec)
                                 readonly property bool canExpand: !modelData.is_gateway
                                 property real draftDurationMin: 0
 
@@ -1733,7 +1819,7 @@ ShellRoot {
                                                             : (hasSelfLimit
                                                                 ? ("↓" + root.localDownMbps + "M ↑" + root.localUpMbps + "M")
                                                                 : (hasClientLimit
-                                                                    ? ("↓" + modelData.limit_down_mbps + "M ↑" + modelData.limit_up_mbps + "M" + (devDelegate.remLabel ? (" · " + devDelegate.remLabel) : ""))
+                                                                    ? ("↓" + devDelegate.effDownMbps + "M ↑" + devDelegate.effUpMbps + "M" + (devDelegate.remLabel ? (" · " + devDelegate.remLabel) : ""))
                                                                     : (modelData.is_self ? "THIS PC" : "ROUTER")))
                                                         color: isBlocked ? root.cRed : ((modelData.is_self || hasClientLimit) ? root.cAccent : root.cGreen)
                                                         font.family: root.fMono
@@ -1747,6 +1833,9 @@ ShellRoot {
                                                 text: modelData.ip
                                                     + (modelData.mac ? (" · " + modelData.mac) : "")
                                                     + (modelData.vendor && modelData.hostname ? (" · " + modelData.vendor) : "")
+                                                    + (!modelData.is_self && hasClientLimit && !isBlocked
+                                                        ? (" · ↓" + root.formatSpeed(devDelegate.effRxKbps) + " ↑" + root.formatSpeed(devDelegate.effTxKbps))
+                                                        : "")
                                                 color: root.cSub
                                                 font.family: root.fMono
                                                 font.pixelSize: 9

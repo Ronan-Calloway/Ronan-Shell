@@ -19,6 +19,7 @@ TC_HELPER = os.path.join(SCRIPT_DIR, "tc_limiter.sh")
 ARP_DAEMON = os.path.join(SCRIPT_DIR, "arp_limiter_daemon.py")
 ARP_SOCK = "/run/ronan-shell-limiter/daemon.sock"
 ARP_STATE_FILE = "/run/ronan-shell-limiter/state.json"
+SEEN_EVENTS_FILE = os.path.join(RUNTIME_DIR, "seen-limiter-events.json")
 LIMITER_STATE_FILE = os.path.join(RUNTIME_DIR, "limiter-state.json")
 NET_SPEED_FILE = os.path.join(RUNTIME_DIR, "net-speed.json")
 OUI_PATH = "/usr/share/hwdata/oui.txt"
@@ -658,6 +659,8 @@ def lan_scan():
             "limit_up_mbps": float(c_lim.get("up_mbps", 0) or 0),
             "blocked": bool(c_lim.get("blocked", False)),
             "remaining_sec": rem_sec,
+            "rx_kbps": float(c_lim.get("rx_kbps", 0.0) or 0.0),
+            "tx_kbps": float(c_lim.get("tx_kbps", 0.0) or 0.0),
         })
 
     devices.sort(key=lambda x: (
@@ -889,6 +892,71 @@ def limiter_block_client(ip, mac="", duration_min=0):
     return res
 
 
+def limiter_block_all(duration_min=0):
+    meta = _active_wifi_meta()
+    iface = meta["iface"]
+    if not iface:
+        res = _verified_limiter_state(meta)
+        res["ok"] = False
+        res["error"] = "Tidak ada interface Wi-Fi aktif."
+        return res
+    if meta["is_hotspot"]:
+        res = _verified_limiter_state(meta)
+        res["ok"] = False
+        res["error"] = "Block All hanya tersedia di mode Client (Wi-Fi rumah)."
+        return res
+
+    scan = lan_scan()
+    targets = [
+        {"ip": d["ip"], "mac": d.get("mac", "")}
+        for d in (scan.get("devices") or [])
+        if not d.get("is_self") and not d.get("is_gateway") and d.get("ip")
+    ]
+    if not targets:
+        res = _verified_limiter_state(meta)
+        res["ok"] = False
+        res["error"] = "Tidak ada device lain yang terdeteksi untuk diblokir."
+        return res
+
+    ok, err = _ensure_arp_daemon(meta)
+    if not ok:
+        res = _verified_limiter_state(meta)
+        res["ok"] = False
+        res["error"] = err
+        return res
+
+    try:
+        dur_min = max(0.0, float(duration_min or 0))
+    except (TypeError, ValueError):
+        dur_min = 0.0
+
+    resp = _arp_socket_cmd(
+        {"cmd": "block-all", "targets": targets, "duration_min": dur_min},
+        timeout=20.0,
+    )
+    res = _verified_limiter_state(meta)
+    if resp and resp.get("ok"):
+        res["ok"] = True
+        res["error"] = ""
+    else:
+        res["ok"] = False
+        res["error"] = (resp or {}).get("error", "Gagal menjalankan Block All.")
+    return res
+
+
+def limiter_free_all():
+    meta = _active_wifi_meta()
+    resp = _arp_socket_cmd({"cmd": "free-all"}, timeout=12.0)
+    res = _verified_limiter_state(meta)
+    if resp is None or resp.get("ok"):
+        res["ok"] = True
+        res["error"] = ""
+    else:
+        res["ok"] = False
+        res["error"] = resp.get("error", "Gagal membuka blokir semua device.")
+    return res
+
+
 def limiter_free_client(ip):
     meta = _active_wifi_meta()
     if meta["is_hotspot"]:
@@ -936,6 +1004,74 @@ def limiter_arp_stop():
         res["ok"] = False
         res["error"] = resp.get("error", "Gagal menghentikan ARP limiter daemon.")
     return res
+
+
+def _dispatch_limiter_events(events):
+    if not isinstance(events, list) or not events:
+        return
+    seen_data = _read_json(SEEN_EVENTS_FILE, {})
+    last_ts = float(seen_data.get("last_ts", 0.0) or 0.0)
+    max_ts = last_ts
+    host_cache = _read_json(HOSTNAME_CACHE_FILE, {})
+
+    for ev in events:
+        if not isinstance(ev, dict):
+            continue
+        ts = float(ev.get("ts", 0.0) or 0.0)
+        if ts <= last_ts:
+            continue
+        if ts > max_ts:
+            max_ts = ts
+        if ev.get("reason") == "expired":
+            ip = str(ev.get("ip", ""))
+            mac = str(ev.get("mac", "")).lower()
+            label = host_cache.get(mac) or host_cache.get(ip) or ip
+            mode = "Blokir" if ev.get("mode") == "block" else "Limit"
+            try:
+                subprocess.Popen(
+                    [
+                        "notify-send",
+                        "-a", "Ronan Shell Wi-Fi",
+                        f"{mode} selesai",
+                        f"{label} ({ip}) sudah kembali bebas.",
+                    ],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
+            except OSError:
+                pass
+
+    if max_ts > last_ts:
+        _write_json(SEEN_EVENTS_FILE, {"last_ts": max_ts})
+
+
+def limiter_live():
+    if not os.path.exists(ARP_SOCK):
+        return {"ok": True, "arp_active": False, "arp_count": 0, "clients": {}}
+    data = _read_json(ARP_STATE_FILE, {})
+    if not data or not data.get("active"):
+        return {"ok": True, "arp_active": False, "arp_count": 0, "clients": {}}
+
+    _dispatch_limiter_events(data.get("events") or [])
+    now_ts = time.time()
+    clients = {}
+    for ip, info in (data.get("client_limits") or {}).items():
+        exp = info.get("expires_at")
+        rem_sec = max(0, int(round(float(exp) - now_ts))) if isinstance(exp, (int, float)) else 0
+        clients[ip] = {
+            "down_mbps": float(info.get("down_mbps", 0) or 0),
+            "up_mbps": float(info.get("up_mbps", 0) or 0),
+            "blocked": bool(info.get("blocked", False)),
+            "remaining_sec": rem_sec,
+            "rx_kbps": float(info.get("rx_kbps", 0.0) or 0.0),
+            "tx_kbps": float(info.get("tx_kbps", 0.0) or 0.0),
+        }
+    return {
+        "ok": True,
+        "arp_active": True,
+        "arp_count": len(clients),
+        "clients": clients,
+    }
 
 
 def limiter_clear():
@@ -1032,12 +1168,19 @@ def main():
         mac = sys.argv[3] if len(sys.argv) > 3 else ""
         dur = sys.argv[4] if len(sys.argv) > 4 else "0"
         print(json.dumps(limiter_block_client(sys.argv[2], mac, dur), separators=(",", ":")))
+    elif cmd == "limiter-block-all":
+        dur = sys.argv[2] if len(sys.argv) > 2 else "0"
+        print(json.dumps(limiter_block_all(dur), separators=(",", ":")))
+    elif cmd == "limiter-free-all":
+        print(json.dumps(limiter_free_all(), separators=(",", ":")))
     elif cmd == "limiter-free-client" and len(sys.argv) > 2:
         print(json.dumps(limiter_free_client(sys.argv[2]), separators=(",", ":")))
     elif cmd == "limiter-arp-start":
         print(json.dumps(limiter_arp_start(), separators=(",", ":")))
     elif cmd == "limiter-arp-stop":
         print(json.dumps(limiter_arp_stop(), separators=(",", ":")))
+    elif cmd == "limiter-live":
+        print(json.dumps(limiter_live(), separators=(",", ":")))
     elif cmd == "limiter-clear":
         print(json.dumps(limiter_clear(), separators=(",", ":")))
 

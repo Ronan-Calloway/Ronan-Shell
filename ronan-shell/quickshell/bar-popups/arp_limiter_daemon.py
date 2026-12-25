@@ -178,11 +178,16 @@ class ArpLimiterDaemon:
         self._lock = threading.Lock()
         self._running = True
         self._next_id = 10
+        self._next_event_id = 1
+        self._events = []
+        self._prev_bytes = {}
+        self._host_rates = {}
         # ip -> {
         #   "mac": str, "mode": "limit"|"block",
         #   "down_mbps": float, "up_mbps": float,
         #   "down_kbps": int, "up_kbps": int,
         #   "down_id": int|None, "up_id": int|None,
+        #   "expires_at": float|None,
         # }
         self._hosts = {}
         self._spoof_thread = None
@@ -296,6 +301,71 @@ class ArpLimiterDaemon:
         for p in pkts:
             _sendp(p, iface=self.iface, verbose=0, count=3)
 
+    def _sample_nft_rates_locked(self):
+        """Read nftables byte counters per IP and update rx_kbps (down) / tx_kbps (up)."""
+        if not self._hosts:
+            self._prev_bytes.clear()
+            self._host_rates.clear()
+            return
+        res = _run(["nft", "-j", "list", "table", "ip", NFT_TABLE], timeout=3)
+        if res.returncode != 0 or not res.stdout.strip():
+            return
+        try:
+            items = json.loads(res.stdout).get("nftables", [])
+        except ValueError:
+            return
+
+        totals = {}  # ip -> [down_bytes, up_bytes]
+        for entry in items:
+            rule = entry.get("rule")
+            if not rule:
+                continue
+            chain = rule.get("chain")
+            if chain not in ("forward", "postrouting"):
+                continue
+            ip = ""
+            direction = ""
+            nbytes = None
+            for expr in rule.get("expr", []):
+                m = expr.get("match")
+                if m:
+                    left = m.get("left", {}).get("payload", {})
+                    field = left.get("field")
+                    if field in ("saddr", "daddr") and isinstance(m.get("right"), str):
+                        ip = m["right"]
+                        direction = field
+                c = expr.get("counter")
+                if isinstance(c, dict) and isinstance(c.get("bytes"), (int, float)):
+                    nbytes = int(c["bytes"])
+            if not ip or ip not in self._hosts or nbytes is None:
+                continue
+            pair = totals.setdefault(ip, [0, 0])
+            if direction == "daddr":
+                pair[0] += nbytes
+            elif direction == "saddr":
+                pair[1] += nbytes
+
+        now = time.monotonic()
+        for ip in list(self._hosts.keys()):
+            down_b, up_b = totals.get(ip, [0, 0])
+            prev = self._prev_bytes.get(ip)
+            rx_kbps = 0.0
+            tx_kbps = 0.0
+            if prev is not None:
+                dt = now - prev[0]
+                if 0.2 <= dt <= 30.0:
+                    dd = max(0, down_b - prev[1])
+                    du = max(0, up_b - prev[2])
+                    rx_kbps = round((dd * 8.0) / (dt * 1000.0), 1)
+                    tx_kbps = round((du * 8.0) / (dt * 1000.0), 1)
+            self._prev_bytes[ip] = (now, down_b, up_b)
+            self._host_rates[ip] = {"rx_kbps": rx_kbps, "tx_kbps": tx_kbps}
+
+        for ip in list(self._prev_bytes.keys()):
+            if ip not in self._hosts:
+                self._prev_bytes.pop(ip, None)
+                self._host_rates.pop(ip, None)
+
     def _spoof_loop(self):
         while self._running:
             now = time.time()
@@ -310,7 +380,7 @@ class ArpLimiterDaemon:
                         targets.append((ip, info["mac"]))
             for ip in expired:
                 try:
-                    self._free_host(ip)
+                    self._free_host(ip, reason="expired")
                 except Exception:
                     pass
             for ip, mac in targets:
@@ -320,6 +390,13 @@ class ArpLimiterDaemon:
                     self._send_spoof(ip, mac)
                 except Exception:
                     pass
+            with self._lock:
+                if self._hosts:
+                    try:
+                        self._sample_nft_rates_locked()
+                        self._write_state_locked()
+                    except Exception:
+                        pass
             time.sleep(self.spoof_interval)
 
     def start_spoofer(self):
@@ -334,6 +411,7 @@ class ArpLimiterDaemon:
         for ip, info in self._hosts.items():
             exp = info.get("expires_at")
             rem = max(0, int(round(exp - now))) if exp is not None else 0
+            rates = self._host_rates.get(ip, {})
             client_limits[ip] = {
                 "mac": info["mac"],
                 "mode": info["mode"],
@@ -342,6 +420,8 @@ class ArpLimiterDaemon:
                 "up_mbps": info["up_mbps"],
                 "expires_at": exp,
                 "remaining_sec": rem,
+                "rx_kbps": float(rates.get("rx_kbps", 0.0) or 0.0),
+                "tx_kbps": float(rates.get("tx_kbps", 0.0) or 0.0),
             }
         return {
             "active": True,
@@ -352,6 +432,7 @@ class ArpLimiterDaemon:
             "gateway_mac": self.gateway_mac,
             "count": len(client_limits),
             "client_limits": client_limits,
+            "events": list(self._events[-10:]),
         }
 
     def _write_state_locked(self):
@@ -467,6 +548,67 @@ class ArpLimiterDaemon:
             st["ok"] = True
             return st
 
+        if cmd == "block-all":
+            targets = req.get("targets") or []
+            duration_min = max(0.0, float(req.get("duration_min", 0) or 0))
+            expires_at = (time.time() + duration_min * 60.0) if duration_min > 0 else None
+            blocked_ips = []
+            with self._lock:
+                for t in targets:
+                    if not isinstance(t, dict):
+                        continue
+                    try:
+                        ip = self._check_target_ip(t.get("ip", ""))
+                    except ValueError:
+                        continue
+                    mac = _validate_mac(t.get("mac", "")) or _resolve_mac_arp(self.iface, ip)
+                    if not mac:
+                        continue
+                    self._clear_host_rules_locked(ip)
+                    try:
+                        _run(["nft", "add", "rule", "ip", NFT_TABLE, "forward", "ip", "saddr", ip, "counter", "drop"], check=True)
+                        _run(["nft", "add", "rule", "ip", NFT_TABLE, "forward", "ip", "daddr", ip, "counter", "drop"], check=True)
+                    except Exception:
+                        self._delete_nft_rules_for_ip(ip)
+                        continue
+                    self._hosts[ip] = {
+                        "mac": mac,
+                        "mode": "block",
+                        "down_mbps": 0.0,
+                        "up_mbps": 0.0,
+                        "down_kbps": 0,
+                        "up_kbps": 0,
+                        "down_id": None,
+                        "up_id": None,
+                        "expires_at": expires_at,
+                    }
+                    try:
+                        self._send_spoof(ip, mac)
+                    except Exception:
+                        pass
+                    blocked_ips.append(ip)
+                st = self._write_state_locked()
+            st["ok"] = True
+            st["blocked_ips"] = blocked_ips
+            return st
+
+        if cmd == "free-all":
+            with self._lock:
+                targets = [(ip, info["mac"]) for ip, info in self._hosts.items()]
+                for ip, _ in targets:
+                    self._clear_host_rules_locked(ip)
+                self._hosts.clear()
+                self._prev_bytes.clear()
+                self._host_rates.clear()
+                st = self._write_state_locked()
+            for ip, mac in targets:
+                try:
+                    self._send_restore(ip, mac)
+                except Exception:
+                    pass
+            st["ok"] = True
+            return st
+
         if cmd == "free":
             ip = _validate_ipv4(req.get("ip", ""))
             return self._free_host(ip)
@@ -477,11 +619,26 @@ class ArpLimiterDaemon:
 
         raise ValueError(f"Unknown command: {cmd!r}")
 
-    def _free_host(self, ip):
+    def _free_host(self, ip, reason="manual"):
         with self._lock:
             info = self._hosts.get(ip)
             self._clear_host_rules_locked(ip)
             self._hosts.pop(ip, None)
+            self._prev_bytes.pop(ip, None)
+            self._host_rates.pop(ip, None)
+            if info and reason == "expired":
+                ev_id = self._next_event_id
+                self._next_event_id += 1
+                self._events.append({
+                    "id": ev_id,
+                    "ip": ip,
+                    "mac": info.get("mac", ""),
+                    "mode": info.get("mode", "limit"),
+                    "reason": "expired",
+                    "ts": time.time(),
+                })
+                if len(self._events) > 20:
+                    self._events = self._events[-20:]
             st = self._write_state_locked()
         if info:
             try:
