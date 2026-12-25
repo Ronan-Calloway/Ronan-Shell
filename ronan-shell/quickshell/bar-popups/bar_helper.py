@@ -16,6 +16,9 @@ os.makedirs(RUNTIME_DIR, exist_ok=True)
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 TC_HELPER = os.path.join(SCRIPT_DIR, "tc_limiter.sh")
+ARP_DAEMON = os.path.join(SCRIPT_DIR, "arp_limiter_daemon.py")
+ARP_SOCK = "/run/ronan-shell-limiter/daemon.sock"
+ARP_STATE_FILE = "/run/ronan-shell-limiter/state.json"
 LIMITER_STATE_FILE = os.path.join(RUNTIME_DIR, "limiter-state.json")
 NET_SPEED_FILE = os.path.join(RUNTIME_DIR, "net-speed.json")
 OUI_PATH = "/usr/share/hwdata/oui.txt"
@@ -298,12 +301,85 @@ def _probe_udp_host(ip):
         pass
 
 
+HOSTNAME_CACHE_FILE = os.path.join(RUNTIME_DIR, "hostname-cache.json")
+
+
+def _clean_hostname(name):
+    name = (name or "").strip().rstrip(".")
+    if name.lower().endswith(".local"):
+        name = name[:-6]
+    return name.strip()
+
+
+def _is_randomized_mac(mac):
+    if not mac or ":" not in mac:
+        return False
+    first = mac.split(":", 1)[0].strip()
+    try:
+        return bool(int(first, 16) & 0x02)
+    except ValueError:
+        return False
+
+
+def _resolve_mdns(ip):
+    try:
+        res = subprocess.run(
+            ["avahi-resolve-address", "-4", ip],
+            capture_output=True,
+            text=True,
+            timeout=1.2,
+        )
+        if res.returncode == 0:
+            line = res.stdout.strip().splitlines()
+            if line:
+                parts = line[0].split(None, 1)
+                if len(parts) == 2:
+                    return _clean_hostname(parts[1])
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return ""
+
+
+def _resolve_netbios(ip):
+    try:
+        res = subprocess.run(
+            ["nmblookup", "-A", ip],
+            capture_output=True,
+            text=True,
+            timeout=1.2,
+        )
+        if res.returncode == 0:
+            for line in res.stdout.splitlines():
+                if "<00>" in line and "<GROUP>" not in line:
+                    candidate = line.strip().split()[0].strip()
+                    if candidate and not candidate.startswith("__"):
+                        return candidate
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return ""
+
+
 def _resolve_hostname(ip):
+    # 1. mDNS / Avahi (.local — Android, iOS, macOS, Linux, smart TVs)
+    host = _resolve_mdns(ip)
+    if host and host != ip:
+        return host
+
+    # 2. NetBIOS (Windows PC, NAS, Samba)
+    host = _resolve_netbios(ip)
+    if host and host != ip:
+        return host
+
+    # 3. Standard reverse DNS (router DHCP DNS)
     try:
         host, _, _ = socket.gethostbyaddr(ip)
-        return host
+        host = _clean_hostname(host)
+        if host and host != ip:
+            return host
     except (OSError, socket.herror, socket.gaierror):
-        return ""
+        pass
+
+    return ""
 
 
 def _has_htb_qdisc(iface):
@@ -321,15 +397,106 @@ def _has_htb_qdisc(iface):
     return False
 
 
+def _arp_socket_cmd(payload, timeout=10.0):
+    if not os.path.exists(ARP_SOCK):
+        return None
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
+            sock.settimeout(timeout)
+            sock.connect(ARP_SOCK)
+            sock.sendall((json.dumps(payload, separators=(",", ":")) + "\n").encode("utf-8"))
+            raw = b""
+            while len(raw) < 131072:
+                chunk = sock.recv(4096)
+                if not chunk:
+                    break
+                raw += chunk
+                if b"\n" in raw:
+                    break
+        line = raw.split(b"\n", 1)[0].decode("utf-8", errors="replace").strip()
+        if not line:
+            return None
+        return json.loads(line)
+    except (OSError, ValueError):
+        return None
+
+
+def _arp_state(meta):
+    iface = meta.get("iface", "")
+    if not os.path.exists(ARP_SOCK):
+        return {"active": False, "count": 0, "client_limits": {}}
+    data = _read_json(ARP_STATE_FILE, {})
+    if not data or not data.get("active"):
+        return {"active": False, "count": 0, "client_limits": {}}
+    if iface and data.get("iface") and data.get("iface") != iface:
+        return {"active": False, "count": 0, "client_limits": {}}
+    clients = data.get("client_limits") or {}
+    return {
+        "active": True,
+        "count": len(clients),
+        "client_limits": clients,
+    }
+
+
+def _ensure_arp_daemon(meta):
+    iface = meta.get("iface", "")
+    if not iface:
+        return False, "Tidak ada interface Wi-Fi aktif."
+    existing = _arp_socket_cmd({"cmd": "status"}, timeout=1.5)
+    if existing and existing.get("ok"):
+        if existing.get("iface") == iface:
+            return True, ""
+        # Interface changed; stop old daemon cleanly before starting on new iface
+        _arp_socket_cmd({"cmd": "stop"}, timeout=5.0)
+        time.sleep(0.4)
+
+    if not os.path.isfile(ARP_DAEMON):
+        return False, f"Daemon script tidak ditemukan: {ARP_DAEMON}"
+    cmd = [
+        "pkexec",
+        sys.executable,
+        ARP_DAEMON,
+        "start",
+        "--iface", iface,
+        "--gateway", meta.get("gateway", ""),
+        "--self-ip", meta.get("ip", ""),
+        "--uid", str(os.getuid()),
+        "--gid", str(os.getgid()),
+    ]
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+    except subprocess.TimeoutExpired:
+        return False, "Timeout menunggu otentikasi polkit."
+    except OSError as exc:
+        return False, str(exc)
+
+    if proc.returncode == 0:
+        # Daemon takes over root HTB qdisc; clear stale local-limit state file
+        _write_json(LIMITER_STATE_FILE, {
+            "iface": iface,
+            "local_limit": {"down_mbps": 0, "up_mbps": 0, "active": False},
+            "client_limits": {},
+        })
+        return True, ""
+    if proc.returncode in (126, 127):
+        return False, "Otentikasi dibatalkan oleh pengguna."
+    msg = (proc.stderr or proc.stdout or f"ARP daemon gagal (exit {proc.returncode})").strip()
+    return False, msg
+
+
 def _verified_limiter_state(meta):
     iface = meta.get("iface", "")
     stored = _read_json(LIMITER_STATE_FILE, {})
     htb_live = _has_htb_qdisc(iface)
+    arp_st = _arp_state(meta)
 
     local_limit = stored.get("local_limit") or {"down_mbps": 0, "up_mbps": 0, "active": False}
     client_limits = stored.get("client_limits") or {}
 
-    if not htb_live or (iface and stored.get("iface") and stored.get("iface") != iface):
+    if arp_st["active"] and not meta.get("is_hotspot", False):
+        local_limit = {"down_mbps": 0, "up_mbps": 0, "active": False}
+        client_limits = arp_st["client_limits"]
+    elif not htb_live or (iface and stored.get("iface") and stored.get("iface") != iface):
         local_limit = {"down_mbps": 0, "up_mbps": 0, "active": False}
         client_limits = {}
     else:
@@ -344,6 +511,8 @@ def _verified_limiter_state(meta):
         "gateway": meta.get("gateway", ""),
         "is_hotspot": bool(meta.get("is_hotspot", False)),
         "htb_live": htb_live,
+        "arp_active": arp_st["active"],
+        "arp_count": arp_st["count"],
         "local_limit": local_limit,
         "client_limits": client_limits,
     }
@@ -368,6 +537,8 @@ def lan_scan():
             "self_mac": self_mac,
             "gateway": gateway,
             "subnet": "",
+            "arp_active": lim["arp_active"],
+            "arp_count": lim["arp_count"],
             "local_limit": lim["local_limit"],
             "client_limits": lim["client_limits"],
             "devices": [],
@@ -431,13 +602,15 @@ def lan_scan():
     macs = [d["mac"] for d in devices_by_ip.values() if d["mac"]]
     oui_map = _lookup_oui_vendors(macs)
 
-    # Best-effort fast reverse DNS lookup bounded strictly so scan stays fast
+    # Multi-layer fast hostname resolution: mDNS (avahi) -> NetBIOS (nmblookup) -> rDNS
+    # Cached by MAC/IP so sleeping devices retain their resolved names.
     os.environ.setdefault("RES_OPTIONS", "timeout:1 attempts:1")
+    host_cache = _read_json(HOSTNAME_CACHE_FILE, {})
     hostnames = {}
-    ips_to_resolve = list(devices_by_ip.keys())
+    ips_to_resolve = [ip for ip, d in devices_by_ip.items() if not d["is_self"]]
     with concurrent.futures.ThreadPoolExecutor(max_workers=24) as pool:
         fut_map = {pool.submit(_resolve_hostname, ip): ip for ip in ips_to_resolve}
-        done, _ = concurrent.futures.wait(fut_map.keys(), timeout=0.65)
+        done, _ = concurrent.futures.wait(fut_map.keys(), timeout=1.8)
         for fut in done:
             ip = fut_map[fut]
             try:
@@ -445,14 +618,34 @@ def lan_scan():
             except Exception:
                 hostnames[ip] = ""
 
+    cache_dirty = False
+    for ip, d in devices_by_ip.items():
+        if d["is_self"]:
+            continue
+        cache_key = d["mac"] or ip
+        resolved = hostnames.get(ip, "")
+        if resolved:
+            if host_cache.get(cache_key) != resolved:
+                host_cache[cache_key] = resolved
+                cache_dirty = True
+        elif cache_key in host_cache:
+            hostnames[ip] = host_cache[cache_key]
+    if cache_dirty:
+        _write_json(HOSTNAME_CACHE_FILE, host_cache)
+
     local_host = socket.gethostname()
     client_limits = lim["client_limits"]
+    now_ts = time.time()
     devices = []
     for ip, d in devices_by_ip.items():
         clean_mac = d["mac"].replace(":", "").replace("-", "").upper()
         vendor = oui_map.get(clean_mac[:6], "") if len(clean_mac) >= 6 else ""
+        if not vendor and _is_randomized_mac(d["mac"]):
+            vendor = "Private MAC"
         host = local_host if d["is_self"] else hostnames.get(ip, "")
         c_lim = client_limits.get(ip, {})
+        exp = c_lim.get("expires_at")
+        rem_sec = max(0, int(round(float(exp) - now_ts))) if isinstance(exp, (int, float)) else 0
         devices.append({
             "ip": ip,
             "mac": d["mac"],
@@ -463,6 +656,8 @@ def lan_scan():
             "is_gateway": d["is_gateway"],
             "limit_down_mbps": float(c_lim.get("down_mbps", 0) or 0),
             "limit_up_mbps": float(c_lim.get("up_mbps", 0) or 0),
+            "blocked": bool(c_lim.get("blocked", False)),
+            "remaining_sec": rem_sec,
         })
 
     devices.sort(key=lambda x: (
@@ -479,6 +674,8 @@ def lan_scan():
         "self_mac": self_mac,
         "gateway": gateway,
         "subnet": str(net),
+        "arp_active": lim["arp_active"],
+        "arp_count": lim["arp_count"],
         "local_limit": lim["local_limit"],
         "client_limits": client_limits,
         "devices": devices,
@@ -552,6 +749,10 @@ def limiter_set_local(down_val, up_val):
         res["error"] = "Tidak ada interface Wi-Fi aktif."
         return res
 
+    if _arp_state(meta)["active"]:
+        _arp_socket_cmd({"cmd": "stop"}, timeout=5.0)
+        time.sleep(0.35)
+
     down_mbps, down_kbps = _mbps_to_kbps(down_val)
     up_mbps, up_kbps = _mbps_to_kbps(up_val)
 
@@ -572,13 +773,13 @@ def limiter_set_local(down_val, up_val):
     return res
 
 
-def limiter_set_client(ip, down_val, up_val):
+def limiter_set_client(ip, down_val, up_val, mac="", duration_min=0):
     meta = _active_wifi_meta()
     iface = meta["iface"]
-    if not iface or not meta["is_hotspot"]:
+    if not iface:
         res = _verified_limiter_state(meta)
         res["ok"] = False
-        res["error"] = "Limit per-device hanya tersedia saat PC ini menjadi Hotspot AP."
+        res["error"] = "Tidak ada interface Wi-Fi aktif."
         return res
 
     try:
@@ -591,7 +792,39 @@ def limiter_set_client(ip, down_val, up_val):
 
     down_mbps, _ = _mbps_to_kbps(down_val)
     up_mbps, _ = _mbps_to_kbps(up_val)
+    try:
+        dur_min = max(0.0, float(duration_min or 0))
+    except (TypeError, ValueError):
+        dur_min = 0.0
 
+    # Client mode on home Wi-Fi -> ARP spoof + nft + tc daemon (evillimiter-ng style)
+    if not meta["is_hotspot"]:
+        if down_mbps <= 0 and up_mbps <= 0:
+            return limiter_free_client(ip)
+        ok, err = _ensure_arp_daemon(meta)
+        if not ok:
+            res = _verified_limiter_state(meta)
+            res["ok"] = False
+            res["error"] = err
+            return res
+        resp = _arp_socket_cmd({
+            "cmd": "limit",
+            "ip": ip,
+            "mac": mac,
+            "down_mbps": down_mbps,
+            "up_mbps": up_mbps,
+            "duration_min": dur_min,
+        }, timeout=12.0)
+        res = _verified_limiter_state(meta)
+        if resp and resp.get("ok"):
+            res["ok"] = True
+            res["error"] = ""
+        else:
+            res["ok"] = False
+            res["error"] = (resp or {}).get("error", "Gagal menerapkan limit via ARP daemon.")
+        return res
+
+    # Hotspot AP mode -> direct tc HTB + ifb0 shaping
     stored = _read_json(LIMITER_STATE_FILE, {})
     client_limits = dict(stored.get("client_limits") or {})
     if down_mbps <= 0 and up_mbps <= 0:
@@ -619,10 +852,109 @@ def limiter_set_client(ip, down_val, up_val):
     return res
 
 
+def limiter_block_client(ip, mac="", duration_min=0):
+    meta = _active_wifi_meta()
+    iface = meta["iface"]
+    if not iface:
+        res = _verified_limiter_state(meta)
+        res["ok"] = False
+        res["error"] = "Tidak ada interface Wi-Fi aktif."
+        return res
+    if meta["is_hotspot"]:
+        res = _verified_limiter_state(meta)
+        res["ok"] = False
+        res["error"] = "Gunakan Limit 0.01M atau nonaktifkan Hotspot untuk memutus client AP."
+        return res
+
+    try:
+        dur_min = max(0.0, float(duration_min or 0))
+    except (TypeError, ValueError):
+        dur_min = 0.0
+
+    ok, err = _ensure_arp_daemon(meta)
+    if not ok:
+        res = _verified_limiter_state(meta)
+        res["ok"] = False
+        res["error"] = err
+        return res
+
+    resp = _arp_socket_cmd({"cmd": "block", "ip": ip, "mac": mac, "duration_min": dur_min}, timeout=12.0)
+    res = _verified_limiter_state(meta)
+    if resp and resp.get("ok"):
+        res["ok"] = True
+        res["error"] = ""
+    else:
+        res["ok"] = False
+        res["error"] = (resp or {}).get("error", "Gagal memblokir perangkat.")
+    return res
+
+
+def limiter_free_client(ip):
+    meta = _active_wifi_meta()
+    if meta["is_hotspot"]:
+        return limiter_set_client(ip, 0, 0)
+    resp = _arp_socket_cmd({"cmd": "free", "ip": ip}, timeout=10.0)
+    res = _verified_limiter_state(meta)
+    if resp is None or resp.get("ok"):
+        res["ok"] = True
+        res["error"] = ""
+    else:
+        res["ok"] = False
+        res["error"] = resp.get("error", "Gagal membebaskan perangkat.")
+    return res
+
+
+def limiter_arp_start():
+    meta = _active_wifi_meta()
+    iface = meta["iface"]
+    if not iface:
+        res = _verified_limiter_state(meta)
+        res["ok"] = False
+        res["error"] = "Tidak ada interface Wi-Fi aktif."
+        return res
+    if meta["is_hotspot"]:
+        res = _verified_limiter_state(meta)
+        res["ok"] = False
+        res["error"] = "ARP Limiter hanya untuk mode Client (mode Hotspot AP langsung pakai tc)."
+        return res
+    ok, err = _ensure_arp_daemon(meta)
+    res = _verified_limiter_state(meta)
+    res["ok"] = ok
+    res["error"] = err
+    return res
+
+
+def limiter_arp_stop():
+    meta = _active_wifi_meta()
+    resp = _arp_socket_cmd({"cmd": "stop"}, timeout=8.0)
+    time.sleep(0.35)
+    res = _verified_limiter_state(meta)
+    if resp is None or resp.get("ok"):
+        res["ok"] = True
+        res["error"] = ""
+    else:
+        res["ok"] = False
+        res["error"] = resp.get("error", "Gagal menghentikan ARP limiter daemon.")
+    return res
+
+
 def limiter_clear():
     meta = _active_wifi_meta()
     iface = meta["iface"]
     if not iface:
+        res = _verified_limiter_state(meta)
+        res["ok"] = True
+        res["error"] = ""
+        return res
+
+    if _arp_state(meta)["active"]:
+        _arp_socket_cmd({"cmd": "stop"}, timeout=8.0)
+        time.sleep(0.35)
+        _write_json(LIMITER_STATE_FILE, {
+            "iface": iface,
+            "local_limit": {"down_mbps": 0, "up_mbps": 0, "active": False},
+            "client_limits": {},
+        })
         res = _verified_limiter_state(meta)
         res["ok"] = True
         res["error"] = ""
@@ -693,7 +1025,19 @@ def main():
     elif cmd == "limiter-set-local" and len(sys.argv) > 3:
         print(json.dumps(limiter_set_local(sys.argv[2], sys.argv[3]), separators=(",", ":")))
     elif cmd == "limiter-set-client" and len(sys.argv) > 4:
-        print(json.dumps(limiter_set_client(sys.argv[2], sys.argv[3], sys.argv[4]), separators=(",", ":")))
+        mac = sys.argv[5] if len(sys.argv) > 5 else ""
+        dur = sys.argv[6] if len(sys.argv) > 6 else "0"
+        print(json.dumps(limiter_set_client(sys.argv[2], sys.argv[3], sys.argv[4], mac, dur), separators=(",", ":")))
+    elif cmd == "limiter-block-client" and len(sys.argv) > 2:
+        mac = sys.argv[3] if len(sys.argv) > 3 else ""
+        dur = sys.argv[4] if len(sys.argv) > 4 else "0"
+        print(json.dumps(limiter_block_client(sys.argv[2], mac, dur), separators=(",", ":")))
+    elif cmd == "limiter-free-client" and len(sys.argv) > 2:
+        print(json.dumps(limiter_free_client(sys.argv[2]), separators=(",", ":")))
+    elif cmd == "limiter-arp-start":
+        print(json.dumps(limiter_arp_start(), separators=(",", ":")))
+    elif cmd == "limiter-arp-stop":
+        print(json.dumps(limiter_arp_stop(), separators=(",", ":")))
     elif cmd == "limiter-clear":
         print(json.dumps(limiter_clear(), separators=(",", ":")))
 
