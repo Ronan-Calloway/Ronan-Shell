@@ -33,6 +33,19 @@ ShellRoot {
         onFileChanged: reload()
     }
 
+    FileView {
+        id: appsReloadFile
+        path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/ronan-shell/qs-apps-reload.stamp"
+        watchChanges: true
+        blockLoading: false
+        printErrors: false
+        onFileChanged: {
+            reload()
+            root.loaded = false
+            root.loadApps()
+        }
+    }
+
     readonly property var pal: {
         const raw = paletteFile.text()
         if (!raw || raw.length === 0) return ({})

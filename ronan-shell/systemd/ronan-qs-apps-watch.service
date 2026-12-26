@@ -1,0 +1,7 @@
+[Unit]
+Description=Resync Ronan Shell Quickshell menus & app-grid after .desktop changes
+
+[Service]
+Type=oneshot
+ExecStartPre=/usr/bin/sleep 1
+ExecStart=/usr/bin/python3 %h/.config/ronan-shell/scripts/ronan-menu-sync.py --target host --quiet

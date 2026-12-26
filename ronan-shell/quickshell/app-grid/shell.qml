@@ -36,6 +36,18 @@ ShellRoot {
         onFileChanged: reload()
     }
 
+    FileView {
+        id: appsReloadFile
+        path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/ronan-shell/qs-apps-reload.stamp"
+        watchChanges: true
+        blockLoading: false
+        printErrors: false
+        onFileChanged: {
+            reload()
+            root.reloadData()
+        }
+    }
+
     readonly property var dockPins: {
         const raw = dockPinsFile.text()
         if (!raw || raw.length === 0) return []

@@ -38,6 +38,19 @@ ShellRoot {
         onFileChanged: reload()
     }
 
+    FileView {
+        id: appsReloadFile
+        path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/ronan-shell/qs-apps-reload.stamp"
+        watchChanges: true
+        blockLoading: false
+        printErrors: false
+        onFileChanged: {
+            reload()
+            root.menuCache = ({})
+            root.loadMenu(root.activeKind || "launcher", true)
+        }
+    }
+
     readonly property var dockPins: {
         const raw = dockPinsFile.text()
         if (!raw || raw.length === 0) return []
@@ -453,9 +466,9 @@ ShellRoot {
             height: 1
             gradient: Gradient {
                 orientation: Gradient.Horizontal
-                GradientStop { position: 0.0; color: "#00f5bf56" }
-                GradientStop { position: 0.5; color: "#66f5bf56" }
-                GradientStop { position: 1.0; color: "#00f5bf56" }
+                GradientStop { position: 0.0; color: root.withAlpha(root.cAccent, 0.0) }
+                GradientStop { position: 0.5; color: root.withAlpha(root.cAccent, 0.40) }
+                GradientStop { position: 1.0; color: root.withAlpha(root.cAccent, 0.0) }
             }
         }
 
