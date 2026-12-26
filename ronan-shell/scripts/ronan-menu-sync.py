@@ -1,12 +1,14 @@
 #!/usr/bin/python3
 """Unified Ronan Shell app-menu integrator & cache synchronizer (Host, Kali, Distrobox, BSD, NixOS)."""
 import argparse
+import fcntl
 import importlib.util
 import json
 import os
 import shutil
 import subprocess
 import sys
+import time
 
 SCRIPTS_DIR = os.path.dirname(os.path.realpath(__file__))
 if SCRIPTS_DIR not in sys.path:
@@ -14,6 +16,10 @@ if SCRIPTS_DIR not in sys.path:
 
 RONAN_CTL = os.path.join(SCRIPTS_DIR, "ronan-ctl")
 KALI_SYNC = os.path.join(SCRIPTS_DIR, "sync-kali-menu.py")
+QS_DIR = os.path.normpath(os.path.join(SCRIPTS_DIR, "..", "quickshell"))
+RUNTIME_DIR = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "ronan-shell")
+QS_RELOAD_STAMP = os.path.join(RUNTIME_DIR, "qs-apps-reload.stamp")
+SYNC_LOCK_FILE = os.path.join(RUNTIME_DIR, "qs-apps-sync.lock")
 
 
 def _load_mod(name, filename):
@@ -50,11 +56,48 @@ def _reload_popups(quiet=False):
     return ronan_common.send_popup_cmd("reload-menus", timeout=1.5)
 
 
+def _sync_quickshell_apps(quiet=False):
+    os.makedirs(RUNTIME_DIR, exist_ok=True)
+    lock_fh = open(SYNC_LOCK_FILE, "w", encoding="utf-8")
+    try:
+        fcntl.flock(lock_fh, fcntl.LOCK_EX)
+        menu_py = os.path.join(QS_DIR, "menus", "menu_data.py")
+        grid_py = os.path.join(QS_DIR, "app-grid", "grid_data.py")
+        for script, args in ((menu_py, ["launcher"]), (grid_py, ["--dump"])):
+            if os.path.isfile(script):
+                res = subprocess.run(
+                    ["/usr/bin/python3", script, *args],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.PIPE if not quiet else subprocess.DEVNULL,
+                    text=True,
+                    timeout=30,
+                )
+                if not quiet and res.returncode != 0:
+                    print(f"[ronan-menu-sync] {os.path.basename(script)} exit {res.returncode}", file=sys.stderr)
+
+        tmp = QS_RELOAD_STAMP + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            fh.write(f"{time.time():.6f}\n")
+        os.replace(tmp, QS_RELOAD_STAMP)
+        return True
+    except (OSError, subprocess.SubprocessError) as exc:
+        if not quiet:
+            print(f"[ronan-menu-sync] quickshell sync error: {exc}", file=sys.stderr)
+        return False
+    finally:
+        try:
+            fcntl.flock(lock_fh, fcntl.LOCK_UN)
+        except OSError:
+            pass
+        lock_fh.close()
+
+
 def sync_host(quiet=False):
+    qs_ok = _sync_quickshell_apps(quiet=quiet)
     ok = _reload_popups(quiet=quiet)
     if not quiet:
-        print(f"[ronan-menu-sync] host: {'ok' if ok else 'popups offline'}")
-    return ok
+        print(f"[ronan-menu-sync] host: qs={'ok' if qs_ok else 'err'} popups={'ok' if ok else 'offline'}")
+    return qs_ok or ok
 
 
 def sync_kali(quiet=False):
