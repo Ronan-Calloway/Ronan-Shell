@@ -122,6 +122,28 @@ def _read_disk():
     return round(used / (1024 ** 3)), round(total / (1024 ** 3)), pct
 
 
+def _read_swaps():
+    z_used = z_tot = s_used = s_tot = 0
+    for line in _read_text("/proc/swaps").splitlines()[1:]:
+        parts = line.split()
+        if len(parts) < 4:
+            continue
+        try:
+            tot = int(parts[2])
+            used = int(parts[3])
+        except ValueError:
+            continue
+        if "zram" in parts[0]:
+            z_tot += tot
+            z_used += used
+        else:
+            s_tot += tot
+            s_used += used
+    z_pct = round(100.0 * z_used / z_tot, 1) if z_tot > 0 else 0.0
+    s_pct = round(100.0 * s_used / s_tot, 1) if s_tot > 0 else 0.0
+    return z_pct, s_pct, (z_tot > 0), (s_tot > 0)
+
+
 def _fmt_rate(bps):
     if bps < 1024:
         return f"{int(bps)} B/s"
@@ -415,6 +437,7 @@ def _collect(source):
     ram_pct, ram_used, ram_total = _read_mem()
     bat, bat_status = _read_bat()
     disk_used, disk_total, disk_pct = _read_disk()
+    zram_pct, swap_pct, has_zram, has_swap = _read_swaps()
     ip_addr, rx, tx = _read_net()
     kernel = os.uname().release.split("-")[0]
     os_name, hostname, wm = _read_os_info()
@@ -425,6 +448,10 @@ def _collect(source):
         "ram": ram_pct,
         "ram_used": ram_used,
         "ram_total": ram_total,
+        "zram_pct": zram_pct,
+        "swap_pct": swap_pct,
+        "has_zram": has_zram,
+        "has_swap": has_swap,
         "bat": bat,
         "bat_status": bat_status,
         "temp": _read_temp(),
