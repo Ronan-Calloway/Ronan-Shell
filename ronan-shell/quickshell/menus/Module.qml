@@ -442,9 +442,9 @@ Scope {
         width: showFooter ? 324 : 258
         height: Math.min(showFooter ? 520 : 500, mainRow.implicitHeight + 16)
         radius: 15
-        color: root.withAlpha(root.cBgDeep, 0.78)
+        color: root.withAlpha(root.cBgDeep, 0.62)
         border.width: 1
-        border.color: root.withAlpha(root.cAccent, 0.22)
+        border.color: root.withAlpha(root.cAccent, 0.28)
         clip: true
         visible: opacity > 0.01
 
@@ -876,8 +876,16 @@ Scope {
         anchors { top: true; left: true; right: true; bottom: true }
         color: "transparent"
         exclusionMode: ExclusionMode.Ignore
+        WlrLayershell.namespace: "ronan-qs-menus"
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.keyboardFocus: root.opened ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+        BackgroundEffect.blurRegion: Region {
+            Region { item: rootBox.visible ? rootBox : null; radius: rootBox.radius; intersection: Intersection.Combine }
+            Region { item: sub1Box.visible ? sub1Box : null; radius: sub1Box.radius; intersection: Intersection.Combine }
+            Region { item: sub2Box.visible ? sub2Box : null; radius: sub2Box.radius; intersection: Intersection.Combine }
+            Region { item: sub3Box.visible ? sub3Box : null; radius: sub3Box.radius; intersection: Intersection.Combine }
+            Region { item: ctxMenu.visible ? ctxMenu : null; radius: ctxMenu.radius; intersection: Intersection.Combine }
+        }
 
         Item {
             id: overlay
@@ -1063,7 +1071,7 @@ Scope {
                 width: 188
                 height: 76
                 radius: 12
-                color: root.withAlpha(root.cBgDeep, 0.94)
+                color: root.withAlpha(root.cBgDeep, 0.68)
                 border.width: 1
                 border.color: root.withAlpha(root.cAccent, 0.50)
                 z: 80

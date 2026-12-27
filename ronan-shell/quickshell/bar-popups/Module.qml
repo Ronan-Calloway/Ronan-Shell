@@ -548,6 +548,10 @@ Scope {
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.keyboardFocus: root.mode === "volume" ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         color: "transparent"
+        BackgroundEffect.blurRegion: Region {
+            item: volCard
+            radius: volCard.radius
+        }
 
         anchors {
             top: true
@@ -563,6 +567,7 @@ Scope {
         }
 
         Rectangle {
+            id: volCard
             width: 96
             height: 288
             anchors {
@@ -572,7 +577,7 @@ Scope {
                 rightMargin: 176
             }
             radius: 18
-            color: root.withAlpha(root.cBgDeep, 0.90)
+            color: root.withAlpha(root.cBgDeep, 0.60)
             border.width: 1
             border.color: root.withAlpha(root.cAccent, 0.28)
             opacity: root.volAnim
@@ -702,6 +707,10 @@ Scope {
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.keyboardFocus: root.mode === "wifi" ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         color: "transparent"
+        BackgroundEffect.blurRegion: Region {
+            item: wifiCard
+            radius: wifiCard.radius
+        }
 
         anchors {
             top: true
@@ -727,7 +736,7 @@ Scope {
                 rightMargin: 48
             }
             radius: 22
-            color: root.withAlpha(root.cBgDeep, 0.92)
+            color: root.withAlpha(root.cBgDeep, 0.62)
             border.width: 1
             border.color: root.withAlpha(root.cAccent, 0.28)
             opacity: root.wifiAnim

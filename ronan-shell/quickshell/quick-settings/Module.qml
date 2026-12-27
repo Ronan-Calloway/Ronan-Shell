@@ -41,7 +41,9 @@ Scope {
         return (typeof v === "string" && v.length > 0) ? v : fallback
     }
     function mixColor(a, b, t) {
-        return Qt.rgba(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, a.a + (b.a - a.a) * t)
+        const ca = (typeof a === "string") ? Qt.color(a) : a
+        const cb = (typeof b === "string") ? Qt.color(b) : b
+        return Qt.rgba(ca.r + (cb.r - ca.r) * t, ca.g + (cb.g - ca.g) * t, ca.b + (cb.b - ca.b) * t, ca.a + (cb.a - ca.a) * t)
     }
     function withAlpha(c, alpha) {
         return Qt.rgba(c.r, c.g, c.b, alpha)
@@ -188,7 +190,7 @@ Scope {
     component GlassCard: Rectangle {
         id: card
         radius: 18
-        color: root.cBgCard
+        color: root.withAlpha(root.cBgCard, 0.68)
         border.width: 1
         border.color: root.cBorder
     }
@@ -1294,6 +1296,13 @@ Scope {
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.exclusionMode: ExclusionMode.Ignore
         WlrLayershell.keyboardFocus: root.opened ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+        BackgroundEffect.blurRegion: Region {
+            x: Math.round(panel.x)
+            y: Math.round(panel.y)
+            width: Math.round(panel.width)
+            height: Math.round(panel.height)
+            radius: panel.radius
+        }
 
         readonly property real panelW: Math.min(424, Math.max(360, win.width - 24))
 
@@ -1306,7 +1315,7 @@ Scope {
             Rectangle {
                 anchors.fill: parent
                 color: root.cBgDeep
-                opacity: 0.32 * Math.max(0, Math.min(1, root.reveal))
+                opacity: 0.14 * Math.max(0, Math.min(1, root.reveal))
                 MouseArea {
                     anchors.fill: parent
                     onClicked: {
@@ -1325,7 +1334,7 @@ Scope {
                 anchors.right: parent.right
                 anchors.rightMargin: 12
                 radius: 22
-                color: Qt.rgba(0.08, 0.07, 0.06, 0.94)
+                color: root.withAlpha(root.cBgDeep, 0.62)
                 border.width: 1
                 border.color: root.cBorder
                 transformOrigin: Item.TopRight
@@ -1373,7 +1382,7 @@ Scope {
                             Rectangle {
                                 anchors.fill: parent
                                 radius: 20
-                                color: root.cBgCardSoft
+                                color: root.withAlpha(root.cBgCardSoft, 0.72)
                                 antialiasing: true
                                 Image {
                                     id: headerAvatar
@@ -1740,7 +1749,7 @@ Scope {
                                     Layout.fillWidth: true
                                     Layout.preferredHeight: 74
                                     radius: 16
-                                    color: root.cBgCard
+                                    color: root.withAlpha(root.cBgCard, 0.68)
                                     border.width: 1
                                     border.color: root.cBorder
 
@@ -1758,7 +1767,7 @@ Scope {
                                             ClippingWrapperRectangle {
                                                 anchors.fill: parent
                                                 radius: 12
-                                                color: root.cBgCardSoft
+                                                color: root.withAlpha(root.cBgCardSoft, 0.72)
                                                 Item {
                                                     implicitWidth: 52
                                                     implicitHeight: 52
@@ -1813,7 +1822,7 @@ Scope {
                                                 Layout.preferredHeight: 3
                                                 Layout.topMargin: 3
                                                 radius: 1.5
-                                                color: root.cBgCardSoft
+                                                color: root.withAlpha(root.cBgCardSoft, 0.72)
                                                 Rectangle {
                                                     anchors.left: parent.left
                                                     anchors.top: parent.top
@@ -1879,7 +1888,7 @@ Scope {
                                         Layout.preferredHeight: 32
                                         Layout.preferredWidth: batRow.implicitWidth + 18
                                         radius: 16
-                                        color: root.cBgCardSoft
+                                        color: root.withAlpha(root.cBgCardSoft, 0.72)
                                         border.width: 1
                                         border.color: root.cBorder
                                         RowLayout {
@@ -2441,7 +2450,7 @@ Scope {
                         height: modalCol.implicitHeight + 30
                         anchors.centerIn: parent
                         radius: 18
-                        color: root.cBgCard
+                        color: root.withAlpha(root.cBgCard, 0.68)
                         border.width: 1
                         border.color: root.modalKind === "shutdown" ? "#99ef7480" : root.cBorder
                         scale: root.modalOpen ? 1.0 : 0.9

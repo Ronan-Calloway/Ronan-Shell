@@ -899,11 +899,15 @@ Scope {
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.exclusionMode: ExclusionMode.Ignore
         WlrLayershell.keyboardFocus: root.opened ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+        BackgroundEffect.blurRegion: Region {
+            item: drawerCard
+            radius: drawerCard.radius
+        }
 
         // Subtle scrim backdrop
         Rectangle {
             anchors.fill: parent
-            color: Qt.rgba(0.04, 0.035, 0.03, 0.26 * root.animProgress)
+            color: Qt.rgba(0.04, 0.035, 0.03, 0.16 * root.animProgress)
             MouseArea {
                 anchors.fill: parent
                 onClicked: root.closeDrawer()
@@ -919,7 +923,7 @@ Scope {
             anchors.bottom: parent.bottom
             anchors.bottomMargin: 74
             radius: 24
-            color: root.withAlpha(root.cBgDeep, 0.64)
+            color: root.withAlpha(root.cBgDeep, 0.56)
             border.width: 1
             border.color: root.withAlpha(
                 (root.activeTab === "hacking" || root.activeTab === "bsd") ? root.cRed : root.cAccent,
