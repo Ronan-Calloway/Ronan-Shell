@@ -82,7 +82,7 @@ Scope {
     readonly property color cAccentSoft: withAlpha(cAccent, 0.16)
     readonly property color cAccentSoftStrong: withAlpha(cAccent, 0.32)
     readonly property color cSecondarySoft: withAlpha(cBronze, 0.20)
-    readonly property color cScrim: withAlpha(cBgDeep, 0.72)
+    readonly property color cScrim: withAlpha(cBgDeep, 0.22)
 
     readonly property string fSans: "Departure Mono"
     readonly property string fMono: "Departure Mono"
@@ -551,7 +551,7 @@ Scope {
         signal clicked()
         default property alias content: body.data
         radius: 22
-        color: cardHover.containsMouse && clickable ? root.mixColor(root.cBgCard, root.cBgCardSoft, 0.85) : root.cBgCard
+        color: cardHover.containsMouse && clickable ? root.mixColor(root.cBgCard, root.cBgCardSoft, 0.85) : root.withAlpha(root.cBgCard, 0.62)
         border.width: 1
         border.color: cardHover.containsMouse && clickable ? root.cBorderStrong : root.cBorder
         Behavior on color { ColorAnimation { duration: 160 } }
@@ -736,6 +736,13 @@ Scope {
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.exclusionMode: ExclusionMode.Ignore
         WlrLayershell.keyboardFocus: root.opened ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+        BackgroundEffect.blurRegion: Region {
+            x: Math.round(drawerWrapper.x)
+            y: Math.round(drawerWrapper.y)
+            width: Math.round(drawerWrapper.width)
+            height: Math.round(drawerWrapper.height)
+            radius: drawerBg.radius
+        }
 
         Item {
             anchors.fill: parent
@@ -782,7 +789,7 @@ Scope {
                     id: drawerBg
                     anchors.fill: parent
                     radius: 24
-                    color: root.cBgDeep
+                    color: root.withAlpha(root.cBgDeep, 0.60)
                     border.width: 1
                     border.color: root.cBorder
                     antialiasing: true

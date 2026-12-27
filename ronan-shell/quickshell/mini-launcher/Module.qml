@@ -215,10 +215,14 @@ Scope {
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.exclusionMode: ExclusionMode.Ignore
         WlrLayershell.keyboardFocus: root.opened ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+        BackgroundEffect.blurRegion: Region {
+            item: launcherCard
+            radius: launcherCard.radius
+        }
 
         Rectangle {
             anchors.fill: parent
-            color: Qt.rgba(0.04, 0.035, 0.03, 0.28 * root.animProgress)
+            color: Qt.rgba(0.04, 0.035, 0.03, 0.16 * root.animProgress)
             MouseArea {
                 anchors.fill: parent
                 onClicked: root.closeLauncher()
@@ -226,11 +230,12 @@ Scope {
         }
 
         Rectangle {
+            id: launcherCard
             width: Math.min(parent.width - 48, 700)
             height: Math.min(parent.height - 96, 430)
             anchors.centerIn: parent
             radius: 22
-            color: root.withAlpha(root.cBgDeep, 0.68)
+            color: root.withAlpha(root.cBgDeep, 0.58)
             border.width: 1
             border.color: root.withAlpha(root.cAccent, 0.30)
             opacity: root.animProgress

@@ -41,7 +41,9 @@ ShellRoot {
         return (typeof v === "string" && v.length > 0) ? v : fallback
     }
     function mixColor(a, b, t) {
-        return Qt.rgba(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, a.a + (b.a - a.a) * t)
+        const ca = (typeof a === "string") ? Qt.color(a) : a
+        const cb = (typeof b === "string") ? Qt.color(b) : b
+        return Qt.rgba(ca.r + (cb.r - ca.r) * t, ca.g + (cb.g - ca.g) * t, ca.b + (cb.b - ca.b) * t, ca.a + (cb.a - ca.a) * t)
     }
     function withAlpha(c, alpha) {
         return Qt.rgba(c.r, c.g, c.b, alpha)
