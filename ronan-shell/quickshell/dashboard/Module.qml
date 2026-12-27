@@ -2155,7 +2155,7 @@ Scope {
         id: tabPerf
         Item {
             implicitWidth: 730
-            implicitHeight: 330
+            implicitHeight: 320
 
             ColumnLayout {
                 anchors.fill: parent
@@ -2666,23 +2666,23 @@ Scope {
         id: tabProcs
         Item {
             id: procsRoot
-            implicitWidth: 960
-            implicitHeight: 540
+            implicitWidth: 736
+            implicitHeight: 320
 
             ColumnLayout {
                 anchors.fill: parent
-                spacing: 8
+                spacing: 6
 
                 // ---- Top Header & Controls ----
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 8
+                    spacing: 5
 
                     // Live dot + title + exact count
                     Rectangle {
-                        Layout.preferredHeight: 32
-                        Layout.preferredWidth: procTitleRow.implicitWidth + 20
-                        radius: 12
+                        Layout.preferredHeight: 28
+                        Layout.preferredWidth: procTitleRow.implicitWidth + 14
+                        radius: 10
                         color: root.withAlpha(root.cBgCard, 0.62)
                         border.width: 1
                         border.color: root.cBorder
@@ -2690,13 +2690,13 @@ Scope {
                         Row {
                             id: procTitleRow
                             anchors.centerIn: parent
-                            spacing: 7
+                            spacing: 5
 
                             Rectangle {
                                 anchors.verticalCenter: parent.verticalCenter
-                                width: 8
-                                height: 8
-                                radius: 4
+                                width: 6
+                                height: 6
+                                radius: 3
                                 color: root.procPaused ? root.cBronze : root.cGreen
                                 opacity: livePulse ? 1.0 : 0.45
                                 property bool livePulse: true
@@ -2712,19 +2712,19 @@ Scope {
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: root.procSearch.trim().length > 0
-                                    ? (root.procShownCount + " / " + root.procTotalCount + " proses")
-                                    : (root.procTotalCount + " proses")
+                                    ? (root.procShownCount + "/" + root.procTotalCount)
+                                    : (root.procTotalCount + " proc")
                                 color: root.cTextBright
                                 font.family: root.fMono
-                                font.pixelSize: 11
+                                font.pixelSize: 9
                                 font.bold: true
                             }
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
-                                text: "· " + root.procRunningCount + "R"
+                                text: root.procRunningCount + "R"
                                 color: root.cMuted
                                 font.family: root.fMono
-                                font.pixelSize: 10
+                                font.pixelSize: 8
                                 visible: root.procTotalCount > 0
                             }
                         }
@@ -2732,9 +2732,9 @@ Scope {
 
                     // Mini live system summary chips
                     Rectangle {
-                        Layout.preferredHeight: 32
-                        Layout.preferredWidth: cpuChipTxt.implicitWidth + 18
-                        radius: 12
+                        Layout.preferredHeight: 28
+                        Layout.preferredWidth: cpuChipTxt.implicitWidth + 12
+                        radius: 10
                         color: root.withAlpha(root.cBgCard, 0.62)
                         border.width: 1
                         border.color: root.cBorder
@@ -2744,15 +2744,15 @@ Scope {
                             text: "CPU " + root.procCpuTotal.toFixed(1) + "%"
                             color: root.procCpuTotal >= 75 ? root.cRed : root.cAccent
                             font.family: root.fMono
-                            font.pixelSize: 10
+                            font.pixelSize: 9
                             font.bold: true
                         }
                     }
 
                     Rectangle {
-                        Layout.preferredHeight: 32
-                        Layout.preferredWidth: ramChipTxt.implicitWidth + 18
-                        radius: 12
+                        Layout.preferredHeight: 28
+                        Layout.preferredWidth: ramChipTxt.implicitWidth + 12
+                        radius: 10
                         color: root.withAlpha(root.cBgCard, 0.62)
                         border.width: 1
                         border.color: root.cBorder
@@ -2762,16 +2762,15 @@ Scope {
                             text: "RAM " + root.procMemUsedGb.toFixed(1) + "/" + root.procMemTotalGb.toFixed(1) + "G"
                             color: root.cBronze
                             font.family: root.fMono
-                            font.pixelSize: 10
+                            font.pixelSize: 9
                             font.bold: true
                         }
                     }
 
-                    // Mini live system summary chips — keep GPU/VRAM clear even with zero-width flicker
                     Rectangle {
-                        Layout.preferredHeight: 32
-                        Layout.preferredWidth: gpuChipTxt.implicitWidth + 18
-                        radius: 12
+                        Layout.preferredHeight: 28
+                        Layout.preferredWidth: gpuChipTxt.implicitWidth + 12
+                        radius: 10
                         color: root.withAlpha(root.cBgCard, 0.62)
                         border.width: 1
                         border.color: root.cBorder
@@ -2784,11 +2783,11 @@ Scope {
                                 if (root.procGpuBusyPct >= 0) parts.push("GPU " + Math.round(root.procGpuBusyPct) + "%")
                                 if (root.procVramUsedMb >= 0 && root.procVramTotalMb > 0)
                                     parts.push(Math.round(root.procVramUsedMb) + "/" + Math.round(root.procVramTotalMb) + "M")
-                                return parts.length > 0 ? parts.join(" · ") : "GPU –"
+                                return parts.length > 0 ? parts.join(" ") : "GPU –"
                             }
                             color: root.cGreen
                             font.family: root.fMono
-                            font.pixelSize: 10
+                            font.pixelSize: 9
                             font.bold: true
                         }
                     }
@@ -2797,24 +2796,24 @@ Scope {
 
                     // Search / Filter input
                     Rectangle {
-                        Layout.preferredWidth: 220
-                        Layout.preferredHeight: 32
-                        radius: 12
+                        Layout.preferredWidth: 162
+                        Layout.preferredHeight: 28
+                        radius: 10
                         color: root.withAlpha(root.cBgCardSoft, 0.85)
                         border.width: 1
                         border.color: searchInput.activeFocus ? root.cBorderStrong : root.cBorder
 
                         RowLayout {
                             anchors.fill: parent
-                            anchors.leftMargin: 10
-                            anchors.rightMargin: 8
-                            spacing: 6
+                            anchors.leftMargin: 8
+                            anchors.rightMargin: 6
+                            spacing: 4
 
                             Text {
                                 text: "⌕"
                                 color: searchInput.activeFocus ? root.cAccent : root.cMuted
                                 font.family: root.fMono
-                                font.pixelSize: 13
+                                font.pixelSize: 11
                             }
 
                             TextInput {
@@ -2825,7 +2824,7 @@ Scope {
                                 selectionColor: root.cAccentSoftStrong
                                 selectedTextColor: root.cTextBright
                                 font.family: root.fMono
-                                font.pixelSize: 11
+                                font.pixelSize: 9
                                 clip: true
                                 text: root.procSearch
                                 onTextChanged: {
@@ -2842,10 +2841,10 @@ Scope {
 
                                 Text {
                                     anchors.verticalCenter: parent.verticalCenter
-                                    text: "Filter nama / PID / user..."
+                                    text: "Filter nama/PID/user"
                                     color: root.cMuted
                                     font.family: root.fMono
-                                    font.pixelSize: 10
+                                    font.pixelSize: 9
                                     visible: searchInput.text.length === 0 && !searchInput.activeFocus
                                 }
                             }
@@ -2854,7 +2853,7 @@ Scope {
                                 text: "✕"
                                 color: clearHover.containsMouse ? root.cAccent : root.cMuted
                                 font.family: root.fMono
-                                font.pixelSize: 10
+                                font.pixelSize: 9
                                 visible: searchInput.text.length > 0
                                 MouseArea {
                                     id: clearHover
@@ -2868,33 +2867,22 @@ Scope {
                         }
                     }
 
-                    // Pause / Resume live polling
+                    // Pause / Resume live polling (compact icon toggle)
                     Rectangle {
-                        Layout.preferredHeight: 32
-                        Layout.preferredWidth: pauseRow.implicitWidth + 18
-                        radius: 12
+                        Layout.preferredHeight: 28
+                        Layout.preferredWidth: 28
+                        radius: 10
                         color: root.procPaused
                             ? root.cSecondarySoft
                             : (pauseMouse.containsMouse ? root.cAccentSoft : root.withAlpha(root.cBgCard, 0.62))
                         border.width: 1
                         border.color: root.procPaused || pauseMouse.containsMouse ? root.cBorderStrong : root.cBorder
-                        Row {
-                            id: pauseRow
+                        Text {
                             anchors.centerIn: parent
-                            spacing: 5
-                            Text {
-                                text: root.procPaused ? "▶" : "❚❚"
-                                color: root.procPaused ? root.cAccent : root.cSub
-                                font.family: root.fMono
-                                font.pixelSize: 10
-                            }
-                            Text {
-                                text: root.procPaused ? "Resume" : "Pause"
-                                color: root.cText
-                                font.family: root.fSans
-                                font.pixelSize: 10
-                                font.bold: true
-                            }
+                            text: root.procPaused ? "▶" : "❚❚"
+                            color: root.procPaused ? root.cAccent : root.cSub
+                            font.family: root.fMono
+                            font.pixelSize: 9
                         }
                         MouseArea {
                             id: pauseMouse
@@ -2908,7 +2896,7 @@ Scope {
                     // Manual refresh
                     RoundButton {
                         glyph: "↻"
-                        size: 32
+                        size: 28
                         onClicked: root.refreshProcsOnce()
                     }
                 }
@@ -2917,7 +2905,7 @@ Scope {
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    radius: 18
+                    radius: 16
                     color: root.withAlpha(root.cBgCard, 0.68)
                     border.width: 1
                     border.color: root.cBorder
@@ -2930,25 +2918,25 @@ Scope {
                         // Sortable Header Row
                         Rectangle {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 32
+                            Layout.preferredHeight: 24
                             color: root.withAlpha(root.cBgCardSoft, 0.85)
 
                             RowLayout {
                                 anchors.fill: parent
-                                anchors.leftMargin: 12
-                                anchors.rightMargin: 16
-                                spacing: 8
+                                anchors.leftMargin: 8
+                                anchors.rightMargin: 13
+                                spacing: 5
 
                                 // PID header
                                 Item {
-                                    Layout.preferredWidth: 66
+                                    Layout.preferredWidth: 52
                                     Layout.fillHeight: true
                                     Text {
                                         anchors.verticalCenter: parent.verticalCenter
                                         text: "PID" + (root.procSortKey === "pid" ? (root.procSortDesc ? " ▼" : " ▲") : "")
                                         color: root.procSortKey === "pid" ? root.cAccent : root.cSub
                                         font.family: root.fMono
-                                        font.pixelSize: 10
+                                        font.pixelSize: 9
                                         font.bold: true
                                     }
                                     MouseArea {
@@ -2964,10 +2952,10 @@ Scope {
                                     Layout.fillHeight: true
                                     Text {
                                         anchors.verticalCenter: parent.verticalCenter
-                                        text: "PROSES / COMMAND" + (root.procSortKey === "name" ? (root.procSortDesc ? " ▼" : " ▲") : "")
+                                        text: "PROSES / CMD" + (root.procSortKey === "name" ? (root.procSortDesc ? " ▼" : " ▲") : "")
                                         color: root.procSortKey === "name" ? root.cAccent : root.cSub
                                         font.family: root.fMono
-                                        font.pixelSize: 10
+                                        font.pixelSize: 9
                                         font.bold: true
                                     }
                                     MouseArea {
@@ -2979,7 +2967,7 @@ Scope {
 
                                 // CPU header
                                 Item {
-                                    Layout.preferredWidth: 82
+                                    Layout.preferredWidth: 54
                                     Layout.fillHeight: true
                                     Text {
                                         anchors.verticalCenter: parent.verticalCenter
@@ -2987,7 +2975,7 @@ Scope {
                                         text: "CPU" + (root.procSortKey === "cpu" ? (root.procSortDesc ? " ▼" : " ▲") : "")
                                         color: root.procSortKey === "cpu" ? root.cAccent : root.cSub
                                         font.family: root.fMono
-                                        font.pixelSize: 10
+                                        font.pixelSize: 9
                                         font.bold: true
                                     }
                                     MouseArea {
@@ -2999,7 +2987,7 @@ Scope {
 
                                 // RAM header
                                 Item {
-                                    Layout.preferredWidth: 112
+                                    Layout.preferredWidth: 96
                                     Layout.fillHeight: true
                                     Text {
                                         anchors.verticalCenter: parent.verticalCenter
@@ -3007,7 +2995,7 @@ Scope {
                                         text: "RAM" + (root.procSortKey === "mem" ? (root.procSortDesc ? " ▼" : " ▲") : "")
                                         color: root.procSortKey === "mem" ? root.cBronze : root.cSub
                                         font.family: root.fMono
-                                        font.pixelSize: 10
+                                        font.pixelSize: 9
                                         font.bold: true
                                     }
                                     MouseArea {
@@ -3019,15 +3007,15 @@ Scope {
 
                                 // GPU header
                                 Item {
-                                    Layout.preferredWidth: 104
+                                    Layout.preferredWidth: 74
                                     Layout.fillHeight: true
                                     Text {
                                         anchors.verticalCenter: parent.verticalCenter
                                         anchors.right: parent.right
-                                        text: "GPU / VRAM" + (root.procSortKey === "gpu" ? (root.procSortDesc ? " ▼" : " ▲") : "")
+                                        text: "GPU/VRAM" + (root.procSortKey === "gpu" ? (root.procSortDesc ? " ▼" : " ▲") : "")
                                         color: root.procSortKey === "gpu" ? root.cGreen : root.cSub
                                         font.family: root.fMono
-                                        font.pixelSize: 10
+                                        font.pixelSize: 9
                                         font.bold: true
                                     }
                                     MouseArea {
@@ -3039,7 +3027,7 @@ Scope {
 
                                 // Action header
                                 Item {
-                                    Layout.preferredWidth: 120
+                                    Layout.preferredWidth: 92
                                     Layout.fillHeight: true
                                     Text {
                                         anchors.verticalCenter: parent.verticalCenter
@@ -3047,7 +3035,7 @@ Scope {
                                         text: "AKSI"
                                         color: root.cSub
                                         font.family: root.fMono
-                                        font.pixelSize: 10
+                                        font.pixelSize: 9
                                         font.bold: true
                                     }
                                 }
@@ -3069,26 +3057,26 @@ Scope {
                             ListView {
                                 id: procListView
                                 anchors.fill: parent
-                                anchors.rightMargin: 10
+                                anchors.rightMargin: 9
                                 model: procModel
                                 boundsBehavior: Flickable.StopAtBounds
-                                cacheBuffer: 600
+                                cacheBuffer: 480
                                 clip: true
 
                                 ScrollBar.vertical: ScrollBar {
                                     id: procScrollBar
                                     policy: ScrollBar.AlwaysOn
-                                    width: 8
+                                    width: 7
                                     anchors.top: parent.top
                                     anchors.bottom: parent.bottom
                                     anchors.right: parent.right
-                                    anchors.rightMargin: -9
+                                    anchors.rightMargin: -8
                                     contentItem: Rectangle {
-                                        implicitWidth: 6
+                                        implicitWidth: 5
                                         radius: 3
                                         color: procScrollBar.pressed
                                             ? root.cAccent
-                                            : (procScrollBar.hovered ? root.withAlpha(root.cAccent, 0.78) : root.withAlpha(root.cOutline, 0.7))
+                                            : (procScrollBar.hovered ? root.withAlpha(root.cAccent, 0.85) : root.withAlpha(root.cOutline, 0.75))
                                     }
                                     background: Rectangle {
                                         radius: 3
@@ -3116,7 +3104,7 @@ Scope {
                                     readonly property bool isHovered: rowMouse.containsMouse
 
                                     width: procListView.width
-                                    height: 36
+                                    height: 31
                                     color: isConfirming
                                         ? root.withAlpha(root.cRed, 0.16)
                                         : (isHovered
@@ -3135,25 +3123,25 @@ Scope {
                                         anchors.left: parent.left
                                         anchors.right: parent.right
                                         anchors.bottom: parent.bottom
-                                        anchors.leftMargin: 10
-                                        anchors.rightMargin: 6
+                                        anchors.leftMargin: 8
+                                        anchors.rightMargin: 4
                                         height: 1
-                                        color: root.withAlpha(root.cBorder, 0.28)
+                                        color: root.withAlpha(root.cBorder, 0.26)
                                     }
 
                                     RowLayout {
                                         anchors.fill: parent
-                                        anchors.leftMargin: 12
-                                        anchors.rightMargin: 6
-                                        spacing: 8
+                                        anchors.leftMargin: 8
+                                        anchors.rightMargin: 4
+                                        spacing: 5
 
                                         // PID
                                         Text {
-                                            Layout.preferredWidth: 66
+                                            Layout.preferredWidth: 52
                                             text: "" + procRow.pid
                                             color: root.cMuted
                                             font.family: root.fMono
-                                            font.pixelSize: 10
+                                            font.pixelSize: 9
                                             elide: Text.ElideRight
                                         }
 
@@ -3165,27 +3153,27 @@ Scope {
 
                                             Row {
                                                 width: parent.width
-                                                spacing: 6
+                                                spacing: 4
                                                 Text {
                                                     text: procRow.name
                                                     color: root.cTextBright
                                                     font.family: root.fSans
-                                                    font.pixelSize: 11
+                                                    font.pixelSize: 10
                                                     font.bold: true
                                                     elide: Text.ElideRight
-                                                    width: Math.min(implicitWidth, Math.max(80, parent.width - 108))
+                                                    width: Math.min(implicitWidth, Math.max(60, parent.width - 96))
                                                 }
                                                 Text {
                                                     anchors.verticalCenter: parent.verticalCenter
                                                     text: procRow.user
                                                     color: procRow.user === "root" ? root.cBronze : root.cMuted
                                                     font.family: root.fMono
-                                                    font.pixelSize: 9
+                                                    font.pixelSize: 8
                                                 }
                                                 Rectangle {
                                                     anchors.verticalCenter: parent.verticalCenter
-                                                    width: 14
-                                                    height: 13
+                                                    width: 12
+                                                    height: 11
                                                     radius: 3
                                                     color: procRow.state === "R"
                                                         ? root.withAlpha(root.cGreen, 0.25)
@@ -3195,7 +3183,7 @@ Scope {
                                                         text: procRow.state
                                                         color: procRow.state === "R" ? root.cGreen : (procRow.state === "Z" ? root.cRed : root.cSub)
                                                         font.family: root.fMono
-                                                        font.pixelSize: 8
+                                                        font.pixelSize: 7
                                                         font.bold: true
                                                     }
                                                 }
@@ -3206,7 +3194,7 @@ Scope {
                                                 text: procRow.cmd
                                                 color: root.cMuted
                                                 font.family: root.fMono
-                                                font.pixelSize: 9
+                                                font.pixelSize: 8
                                                 elide: Text.ElideRight
                                                 opacity: 0.78
                                             }
@@ -3214,27 +3202,27 @@ Scope {
 
                                         // CPU % + mini bar
                                         Column {
-                                            Layout.preferredWidth: 82
+                                            Layout.preferredWidth: 54
                                             Layout.alignment: Qt.AlignVCenter
-                                            spacing: 3
+                                            spacing: 2
                                             Text {
                                                 width: parent.width
                                                 horizontalAlignment: Text.AlignRight
                                                 text: procRow.cpu.toFixed(1) + "%"
                                                 color: procRow.cpu >= 25 ? root.cRed : (procRow.cpu >= 5 ? root.cAccent : root.cText)
                                                 font.family: root.fMono
-                                                font.pixelSize: 10
+                                                font.pixelSize: 9
                                                 font.bold: procRow.cpu >= 5
                                             }
                                             Rectangle {
                                                 width: parent.width
-                                                height: 3
-                                                radius: 2
+                                                height: 2
+                                                radius: 1
                                                 color: root.withAlpha(root.cTrack, 0.7)
                                                 Rectangle {
                                                     width: parent.width * Math.max(0, Math.min(1, procRow.cpu / 100.0))
                                                     height: parent.height
-                                                    radius: 2
+                                                    radius: 1
                                                     color: procRow.cpu >= 25 ? root.cRed : root.cAccent
                                                 }
                                             }
@@ -3242,36 +3230,36 @@ Scope {
 
                                         // RAM MB/GB + % + mini bar
                                         Column {
-                                            Layout.preferredWidth: 112
+                                            Layout.preferredWidth: 96
                                             Layout.alignment: Qt.AlignVCenter
-                                            spacing: 3
+                                            spacing: 2
                                             Row {
                                                 anchors.right: parent.right
-                                                spacing: 4
+                                                spacing: 3
                                                 Text {
                                                     text: root.fmtMemMb(procRow.memMb)
                                                     color: procRow.memPct >= 10 ? root.cBronze : root.cText
                                                     font.family: root.fMono
-                                                    font.pixelSize: 10
+                                                    font.pixelSize: 9
                                                     font.bold: procRow.memPct >= 5
                                                 }
                                                 Text {
                                                     text: procRow.memPct.toFixed(1) + "%"
                                                     color: root.cMuted
                                                     font.family: root.fMono
-                                                    font.pixelSize: 9
+                                                    font.pixelSize: 8
                                                     anchors.verticalCenter: parent.verticalCenter
                                                 }
                                             }
                                             Rectangle {
                                                 width: parent.width
-                                                height: 3
-                                                radius: 2
+                                                height: 2
+                                                radius: 1
                                                 color: root.withAlpha(root.cTrack, 0.7)
                                                 Rectangle {
                                                     width: parent.width * Math.max(0, Math.min(1, procRow.memPct / 100.0))
                                                     height: parent.height
-                                                    radius: 2
+                                                    radius: 1
                                                     color: root.cBronze
                                                 }
                                             }
@@ -3279,9 +3267,9 @@ Scope {
 
                                         // GPU % + VRAM MB
                                         Column {
-                                            Layout.preferredWidth: 104
+                                            Layout.preferredWidth: 74
                                             Layout.alignment: Qt.AlignVCenter
-                                            spacing: 2
+                                            spacing: 1
                                             Text {
                                                 width: parent.width
                                                 horizontalAlignment: Text.AlignRight
@@ -3290,26 +3278,26 @@ Scope {
                                                     ? root.cMuted
                                                     : (procRow.gpu >= 2 ? root.cGreen : root.cSub)
                                                 font.family: root.fMono
-                                                font.pixelSize: 10
+                                                font.pixelSize: 9
                                                 font.bold: procRow.gpu >= 2
                                             }
                                             Text {
                                                 width: parent.width
                                                 horizontalAlignment: Text.AlignRight
                                                 text: procRow.gpuOk
-                                                    ? (procRow.gpuVramMb > 0 ? Math.round(procRow.gpuVramMb) + " MB VRAM" : (procRow.gpuGttMb > 0 ? Math.round(procRow.gpuGttMb) + " MB GTT" : ""))
+                                                    ? (procRow.gpuVramMb > 0 ? Math.round(procRow.gpuVramMb) + "M VRAM" : (procRow.gpuGttMb > 0 ? Math.round(procRow.gpuGttMb) + "M GTT" : ""))
                                                     : "no access"
                                                 color: root.cMuted
                                                 font.family: root.fMono
-                                                font.pixelSize: 8
+                                                font.pixelSize: 7
                                                 opacity: procRow.gpuOk ? 0.85 : 0.55
                                             }
                                         }
 
                                         // Kill action (direct per row, PID-locked inline confirm)
                                         Item {
-                                            Layout.preferredWidth: 120
-                                            Layout.preferredHeight: 24
+                                            Layout.preferredWidth: 92
+                                            Layout.preferredHeight: 20
                                             Layout.alignment: Qt.AlignVCenter
 
                                             // Default single Kill pill
@@ -3317,9 +3305,9 @@ Scope {
                                                 visible: !procRow.isConfirming
                                                 anchors.right: parent.right
                                                 anchors.verticalCenter: parent.verticalCenter
-                                                width: 54
-                                                height: 22
-                                                radius: 8
+                                                width: 44
+                                                height: 19
+                                                radius: 6
                                                 color: killBtnMouse.containsMouse
                                                     ? root.withAlpha(root.cRed, 0.28)
                                                     : root.withAlpha(root.cBgCardSoft, 0.65)
@@ -3335,7 +3323,7 @@ Scope {
                                                     text: "Kill"
                                                     color: killBtnMouse.containsMouse ? root.cRed : root.cSub
                                                     font.family: root.fMono
-                                                    font.pixelSize: 10
+                                                    font.pixelSize: 9
                                                     font.bold: true
                                                 }
                                                 MouseArea {
@@ -3350,7 +3338,7 @@ Scope {
                                                 }
                                             }
 
-                                            // Inline confirm: TERM | KILL | X
+                                            // Inline confirm: TERM | KILL | X (34 + 3 + 34 + 3 + 18 = 92px)
                                             Row {
                                                 visible: procRow.isConfirming
                                                 anchors.right: parent.right
@@ -3358,9 +3346,9 @@ Scope {
                                                 spacing: 3
 
                                                 Rectangle {
-                                                    width: 42
-                                                    height: 22
-                                                    radius: 6
+                                                    width: 34
+                                                    height: 19
+                                                    radius: 5
                                                     color: termMouse.containsMouse ? root.withAlpha(root.cBronze, 0.42) : root.withAlpha(root.cBronze, 0.22)
                                                     border.width: 1
                                                     border.color: root.cBronze
@@ -3369,7 +3357,7 @@ Scope {
                                                         text: "TERM"
                                                         color: root.cTextBright
                                                         font.family: root.fMono
-                                                        font.pixelSize: 8
+                                                        font.pixelSize: 7
                                                         font.bold: true
                                                     }
                                                     MouseArea {
@@ -3382,9 +3370,9 @@ Scope {
                                                 }
 
                                                 Rectangle {
-                                                    width: 42
-                                                    height: 22
-                                                    radius: 6
+                                                    width: 34
+                                                    height: 19
+                                                    radius: 5
                                                     color: forceMouse.containsMouse ? root.withAlpha(root.cRed, 0.55) : root.withAlpha(root.cRed, 0.32)
                                                     border.width: 1
                                                     border.color: root.cRed
@@ -3393,7 +3381,7 @@ Scope {
                                                         text: "KILL"
                                                         color: root.cTextBright
                                                         font.family: root.fMono
-                                                        font.pixelSize: 8
+                                                        font.pixelSize: 7
                                                         font.bold: true
                                                     }
                                                     MouseArea {
@@ -3406,9 +3394,9 @@ Scope {
                                                 }
 
                                                 Rectangle {
-                                                    width: 22
-                                                    height: 22
-                                                    radius: 6
+                                                    width: 18
+                                                    height: 19
+                                                    radius: 5
                                                     color: cancelMouse.containsMouse ? root.cHover : root.withAlpha(root.cBgCardSoft, 0.7)
                                                     border.width: 1
                                                     border.color: root.cBorder
@@ -3417,7 +3405,7 @@ Scope {
                                                         text: "✕"
                                                         color: root.cSub
                                                         font.family: root.fMono
-                                                        font.pixelSize: 9
+                                                        font.pixelSize: 8
                                                     }
                                                     MouseArea {
                                                         id: cancelMouse
@@ -3439,7 +3427,7 @@ Scope {
                             // Loading / Empty state
                             ColumnLayout {
                                 anchors.centerIn: parent
-                                spacing: 6
+                                spacing: 5
                                 visible: procModel.count === 0
 
                                 Text {
@@ -3447,7 +3435,7 @@ Scope {
                                     text: root.procLoading ? "Memuat semua proses..." : "Tidak ada proses yang cocok"
                                     color: root.cText
                                     font.family: root.fSans
-                                    font.pixelSize: 13
+                                    font.pixelSize: 12
                                     font.bold: true
                                 }
                                 Text {
@@ -3457,7 +3445,7 @@ Scope {
                                         : "Membaca /proc & /proc/*/fdinfo..."
                                     color: root.cMuted
                                     font.family: root.fMono
-                                    font.pixelSize: 10
+                                    font.pixelSize: 9
                                 }
                             }
                         }
@@ -3467,20 +3455,20 @@ Scope {
                 // ---- Bottom status / toast bar ----
                 RowLayout {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 20
-                    spacing: 8
+                    Layout.preferredHeight: 15
+                    spacing: 6
 
                     Text {
                         text: root.procToastText.length > 0
                             ? root.procToastText
                             : (root.confirmKillPid >= 0
-                                ? ("Konfirmasi kill: " + root.confirmKillName + " (PID " + root.confirmKillPid + ") — TERM (halus) atau KILL (paksa)")
-                                : "Scroll ke bawah untuk melihat semua proses · Klik header kolom untuk urutkan · GPU via DRM fdinfo (no access = proses root)")
+                                ? ("Kill " + root.confirmKillName + " (PID " + root.confirmKillPid + "): TERM (halus) / KILL (paksa)")
+                                : "Scroll lihat semua proses · Klik header urutkan · GPU via DRM fdinfo")
                         color: root.procToastText.length > 0
                             ? (root.procToastErr ? root.cRed : root.cGreen)
                             : (root.confirmKillPid >= 0 ? root.cBronze : root.cMuted)
                         font.family: root.fMono
-                        font.pixelSize: 10
+                        font.pixelSize: 9
                         elide: Text.ElideRight
                         Layout.fillWidth: true
                     }
@@ -3489,7 +3477,7 @@ Scope {
                         text: root.procPaused ? "PAUSED" : "LIVE 1.5s"
                         color: root.procPaused ? root.cBronze : root.cGreen
                         font.family: root.fMono
-                        font.pixelSize: 9
+                        font.pixelSize: 8
                         font.bold: true
                     }
                 }
