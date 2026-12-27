@@ -40,18 +40,26 @@ ShellRoot {
         const v = root.pal ? root.pal[key] : undefined
         return (typeof v === "string" && v.length > 0) ? v : fallback
     }
+    function mixColor(a, b, t) {
+        return Qt.rgba(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, a.a + (b.a - a.a) * t)
+    }
+    function withAlpha(c, alpha) {
+        return Qt.rgba(c.r, c.g, c.b, alpha)
+    }
     readonly property color cBgDeep: palColor("surface", "#141210")
     readonly property color cBgCard: palColor("surface_container", "#1d1a16")
     readonly property color cBgCardSoft: palColor("surface_container_high", "#2a251e")
-    readonly property color cBgHover: "#2e2921"
+    readonly property color cBgHover: mixColor(cBgCardSoft, cText, 0.08)
     readonly property color cText: palColor("on_surface", "#f5f1e6")
-    readonly property color cTextBright: "#faf8f2"
+    readonly property color cTextBright: mixColor(cText, "#ffffff", 0.35)
     readonly property color cSub: palColor("on_surface_variant", "#c4bba8")
-    readonly property color cMuted: "#968c7a"
+    readonly property color cMuted: mixColor(cSub, cBgDeep, 0.35)
     readonly property color cAccent: palColor("primary", "#f5bf56")
+    readonly property color cOnAccent: palColor("on_primary", "#141210")
     readonly property color cAccentHi: palColor("tertiary", "#ffe084")
     readonly property color cBronze: palColor("secondary", "#c9944a")
     readonly property color cOutline: palColor("outline", "#524738")
+    readonly property color cBorder: withAlpha(cOutline, 0.72)
     readonly property color cGreen: "#8db580"
     readonly property color cRed: "#d46a5f"
     readonly property color cBlue: "#7a89c2"
@@ -182,7 +190,7 @@ ShellRoot {
         radius: 18
         color: root.cBgCard
         border.width: 1
-        border.color: "#3d3327"
+        border.color: root.cBorder
     }
 
     component RoundIconButton: Rectangle {
@@ -251,7 +259,7 @@ ShellRoot {
             id: pbText
             anchors.centerIn: parent
             text: pb.label
-            color: pb.primary ? "#1c1509" : (mouse.containsMouse ? (pb.danger ? root.cRed : root.cAccentHi) : root.cText)
+            color: pb.primary ? root.cOnAccent : (mouse.containsMouse ? (pb.danger ? root.cRed : root.cAccentHi) : root.cText)
             font.family: root.fUi
             font.pixelSize: pb.compact ? 10 : 11
             font.bold: true
@@ -1297,7 +1305,7 @@ ShellRoot {
             // ---- Backdrop scrim ----
             Rectangle {
                 anchors.fill: parent
-                color: "#0b0907"
+                color: root.cBgDeep
                 opacity: 0.32 * Math.max(0, Math.min(1, root.reveal))
                 MouseArea {
                     anchors.fill: parent
@@ -1319,7 +1327,7 @@ ShellRoot {
                 radius: 22
                 color: Qt.rgba(0.08, 0.07, 0.06, 0.94)
                 border.width: 1
-                border.color: "#3d3327"
+                border.color: root.cBorder
                 transformOrigin: Item.TopRight
                 scale: 0.97 + 0.03 * Math.min(1, root.reveal)
                 opacity: Math.max(0, Math.min(1, root.reveal * 1.25))
@@ -1510,8 +1518,9 @@ ShellRoot {
                                         cSub: root.cSub
                                         cMuted: root.cMuted
                                         cCard: root.cBgCardSoft
-                                        cCardHover: "#342b21"
-                                        cBorder: "#383024"
+                                        cInk: root.cOnAccent
+                                        cCardHover: root.cBgHover
+                                        cBorder: root.cBorder
                                         fontFamily: root.fMono
                                         labelFont: root.fUi
                                         onClicked: root.commitWifiToggle()
@@ -1534,8 +1543,9 @@ ShellRoot {
                                         cSub: root.cSub
                                         cMuted: root.cMuted
                                         cCard: root.cBgCardSoft
-                                        cCardHover: "#342b21"
-                                        cBorder: "#383024"
+                                        cInk: root.cOnAccent
+                                        cCardHover: root.cBgHover
+                                        cBorder: root.cBorder
                                         fontFamily: root.fMono
                                         labelFont: root.fUi
                                         onClicked: root.onBtClicked()
@@ -1556,8 +1566,9 @@ ShellRoot {
                                         cSub: root.cSub
                                         cMuted: root.cMuted
                                         cCard: root.cBgCardSoft
-                                        cCardHover: "#342b21"
-                                        cBorder: "#383024"
+                                        cInk: root.cOnAccent
+                                        cCardHover: root.cBgHover
+                                        cBorder: root.cBorder
                                         fontFamily: root.fMono
                                         labelFont: root.fUi
                                         onClicked: root.toggleDnd()
@@ -1575,8 +1586,9 @@ ShellRoot {
                                         cSub: root.cSub
                                         cMuted: root.cMuted
                                         cCard: root.cBgCardSoft
-                                        cCardHover: "#342b21"
-                                        cBorder: "#383024"
+                                        cInk: root.cOnAccent
+                                        cCardHover: root.cBgHover
+                                        cBorder: root.cBorder
                                         fontFamily: root.fMono
                                         labelFont: root.fUi
                                         onClicked: root.toggleAwake()
@@ -1594,8 +1606,9 @@ ShellRoot {
                                         cSub: root.cSub
                                         cMuted: root.cMuted
                                         cCard: root.cBgCardSoft
-                                        cCardHover: "#342b21"
-                                        cBorder: "#383024"
+                                        cInk: root.cOnAccent
+                                        cCardHover: root.cBgHover
+                                        cBorder: root.cBorder
                                         fontFamily: root.fMono
                                         labelFont: root.fUi
                                         onClicked: root.cyclePowerMode()
@@ -1614,8 +1627,9 @@ ShellRoot {
                                         cSub: root.cSub
                                         cMuted: root.cMuted
                                         cCard: root.cBgCardSoft
-                                        cCardHover: "#342b21"
-                                        cBorder: "#383024"
+                                        cInk: root.cOnAccent
+                                        cCardHover: root.cBgHover
+                                        cBorder: root.cBorder
                                         fontFamily: root.fMono
                                         labelFont: root.fUi
                                         onClicked: root.toggleNightLight()
@@ -1646,6 +1660,9 @@ ShellRoot {
                                         cText: root.cText
                                         cSub: root.cSub
                                         cTrack: root.cBgCardSoft
+                                        cBorder: root.cBorder
+                                        cCardHover: root.cBgHover
+                                        cInk: root.cOnAccent
                                         fontFamily: root.fMono
                                         labelFont: root.fUi
                                         onMoved: (v) => root.onVolumeMoved(v)
@@ -1673,6 +1690,9 @@ ShellRoot {
                                         cText: root.cText
                                         cSub: root.cSub
                                         cTrack: root.cBgCardSoft
+                                        cBorder: root.cBorder
+                                        cCardHover: root.cBgHover
+                                        cInk: root.cOnAccent
                                         fontFamily: root.fMono
                                         labelFont: root.fUi
                                         onMoved: (v) => root.onMicMoved(v)
@@ -1701,6 +1721,9 @@ ShellRoot {
                                         cText: root.cText
                                         cSub: root.cSub
                                         cTrack: root.cBgCardSoft
+                                        cBorder: root.cBorder
+                                        cCardHover: root.cBgHover
+                                        cInk: root.cOnAccent
                                         fontFamily: root.fMono
                                         labelFont: root.fUi
                                         onMoved: (v) => {
@@ -1719,7 +1742,7 @@ ShellRoot {
                                     radius: 16
                                     color: root.cBgCard
                                     border.width: 1
-                                    border.color: "#383024"
+                                    border.color: root.cBorder
 
                                     RowLayout {
                                         anchors.fill: parent
@@ -1825,7 +1848,7 @@ ShellRoot {
                                                 Text {
                                                     anchors.centerIn: parent
                                                     text: root.mediaStatus === "Playing" ? "󰏤" : "󰐊"
-                                                    color: "#1c1509"
+                                                    color: root.cOnAccent
                                                     font.family: root.fMono
                                                     font.pixelSize: 16
                                                 }
@@ -1858,7 +1881,7 @@ ShellRoot {
                                         radius: 16
                                         color: root.cBgCardSoft
                                         border.width: 1
-                                        border.color: "#383024"
+                                        border.color: root.cBorder
                                         RowLayout {
                                             id: batRow
                                             anchors.centerIn: parent
@@ -1885,22 +1908,22 @@ ShellRoot {
                                         radius: 16
                                         color: root.notifExpanded
                                             ? root.cAccent
-                                            : (notifChipMouse.containsMouse ? "#2e2820" : root.cBgCardSoft)
+                                            : (notifChipMouse.containsMouse ? root.cBgHover : root.cBgCardSoft)
                                         border.width: 1
-                                        border.color: root.notifExpanded ? "transparent" : "#383024"
+                                        border.color: root.notifExpanded ? "transparent" : root.cBorder
                                         Behavior on color { ColorAnimation { duration: 150 } }
                                         RowLayout {
                                             anchors.centerIn: parent
                                             spacing: 6
                                             Text {
                                                 text: notifModel.count > 0 ? "󰂚" : "󰂜"
-                                                color: root.notifExpanded ? "#1c1509" : (notifModel.count > 0 ? root.cAccent : root.cSub)
+                                                color: root.notifExpanded ? root.cOnAccent : (notifModel.count > 0 ? root.cAccent : root.cSub)
                                                 font.family: root.fMono
                                                 font.pixelSize: 12
                                             }
                                             Text {
                                                 text: notifModel.count > 0 ? ("Notifications · " + notifModel.count) : "Notifications"
-                                                color: root.notifExpanded ? "#1c1509" : root.cText
+                                                color: root.notifExpanded ? root.cOnAccent : root.cText
                                                 font.family: root.fUi
                                                 font.pixelSize: 11
                                                 font.bold: true
@@ -1919,9 +1942,9 @@ ShellRoot {
                                         Layout.preferredHeight: 32
                                         Layout.preferredWidth: capRow.implicitWidth + 18
                                         radius: 16
-                                        color: capMouse.containsMouse ? "#2e2820" : root.cBgCardSoft
+                                        color: capMouse.containsMouse ? root.cBgHover : root.cBgCardSoft
                                         border.width: 1
-                                        border.color: "#383024"
+                                        border.color: root.cBorder
                                         Behavior on color { ColorAnimation { duration: 150 } }
                                         RowLayout {
                                             id: capRow
@@ -2041,6 +2064,10 @@ ShellRoot {
                                                 cText: root.cText
                                                 cSub: root.cSub
                                                 cDanger: root.cRed
+                                                cInk: root.cOnAccent
+                                                cCard: root.cBgCardSoft
+                                                cCardHover: root.cBgHover
+                                                cBorder: root.cBorder
                                                 fontFamily: root.fMono
                                                 labelFont: root.fUi
                                                 onDismissed: root.dismissNotif(notifDelegate.notifId)
@@ -2176,7 +2203,7 @@ ShellRoot {
                                         Rectangle {
                                             Layout.fillWidth: true
                                             Layout.preferredHeight: 1
-                                            color: "#1f2b231b"
+                                            color: root.withAlpha(root.cText, 0.08)
                                         }
 
                                         MixerRow {
@@ -2203,7 +2230,7 @@ ShellRoot {
                                         Rectangle {
                                             Layout.fillWidth: true
                                             Layout.preferredHeight: 1
-                                            color: "#1f2b231b"
+                                            color: root.withAlpha(root.cText, 0.08)
                                         }
 
                                         MixerRow {
@@ -2268,7 +2295,7 @@ ShellRoot {
                                         Rectangle {
                                             Layout.fillWidth: true
                                             Layout.preferredHeight: 1
-                                            color: "#1f2b231b"
+                                            color: root.withAlpha(root.cText, 0.08)
                                         }
 
                                         ListView {
@@ -2320,6 +2347,10 @@ ShellRoot {
                                                         cAccent: root.cAccent
                                                         cAccentHi: root.cAccentHi
                                                         cDanger: root.cRed
+                                                cInk: root.cOnAccent
+                                                cCard: root.cBgCardSoft
+                                                cCardHover: root.cBgHover
+                                                cBorder: root.cBorder
                                                         cText: root.cText
                                                         cSub: root.cSub
                                                         fontFamily: root.fMono
@@ -2349,7 +2380,7 @@ ShellRoot {
                                                     anchors.leftMargin: 2
                                                     anchors.rightMargin: 2
                                                     height: 1
-                                                    color: "#1f2b231b"
+                                                    color: root.withAlpha(root.cText, 0.08)
                                                 }
                                             }
                                         }
@@ -2412,7 +2443,7 @@ ShellRoot {
                         radius: 18
                         color: root.cBgCard
                         border.width: 1
-                        border.color: root.modalKind === "shutdown" ? "#99ef7480" : "#3d3327"
+                        border.color: root.modalKind === "shutdown" ? "#99ef7480" : root.cBorder
                         scale: root.modalOpen ? 1.0 : 0.9
                         opacity: root.modalOpen ? 1.0 : 0.0
                         Behavior on scale { SpatialAnim { duration: 280 } }
@@ -2452,7 +2483,7 @@ ShellRoot {
                             Rectangle {
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: 1
-                                color: "#1f2b231b"
+                                color: root.withAlpha(root.cText, 0.08)
                             }
 
                             Text {

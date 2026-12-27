@@ -14,6 +14,7 @@ ShellRoot {
 
     // ---- Wallpaper-adaptive palette ----
     readonly property string palettePath: Quickshell.env("HOME") + "/.cache/ronan-shell/wallswitch-palette.json"
+    readonly property string activeThemePath: Quickshell.env("HOME") + "/.cache/ronan-shell/active-theme.json"
     readonly property string widgetsDir: Quickshell.env("HOME") + "/.config/ronan-shell/quickshell/widgets"
     readonly property string dashboardDir: Quickshell.env("HOME") + "/.config/ronan-shell/quickshell/dashboard"
     readonly property string scriptsDir: Quickshell.env("HOME") + "/.config/ronan-shell/scripts"
@@ -26,6 +27,27 @@ ShellRoot {
         printErrors: false
         onFileChanged: reload()
     }
+
+    FileView {
+        id: activeThemeFile
+        path: root.activeThemePath
+        watchChanges: true
+        blockLoading: true
+        printErrors: false
+        onFileChanged: reload()
+    }
+
+    readonly property string activeThemeId: {
+        const raw = activeThemeFile.text()
+        if (!raw || raw.length === 0) return "rayin-rpg"
+        try {
+            const obj = JSON.parse(raw)
+            return (obj && typeof obj.id === "string" && obj.id.length > 0) ? obj.id : "rayin-rpg"
+        } catch (e) {
+            return "rayin-rpg"
+        }
+    }
+    readonly property bool isRayinTheme: activeThemeId === "rayin-rpg"
 
     readonly property var pal: {
         const raw = paletteFile.text()
@@ -81,6 +103,7 @@ ShellRoot {
         bat: 100, bat_status: "Full", temp: 0, uptime: "up 0m",
         disk_used: 0, disk_total: 0, disk_pct: 0,
         ip: "Offline", rx: "0 B/s", tx: "0 B/s", kernel: "",
+        os_name: "Arch Linux", hostname: "Ronan-ArchLinux", wm: "Niri",
         procs: [], dbs: [],
         weather: { temp_c: "", desc: "", location: "" },
         holiday: { name: "", days: "" },
@@ -401,32 +424,185 @@ ShellRoot {
             anchors.top: parent.top
             spacing: 10
 
-            // 1. Smart Bottom-Cropped Video Card (exact 286x166)
-            Rectangle {
+            // 1A. Rayin-only Top Video Card (unloaded automatically outside rayin-rpg)
+            Loader {
                 Layout.fillWidth: true
-                implicitHeight: 166
-                radius: 16
-                clip: true
-                color: root.cCardBg
-                border.width: 1
-                border.color: root.cBorder
+                active: root.isRayinTheme
+                visible: active
+                Layout.preferredHeight: active ? 166 : 0
+                sourceComponent: Rectangle {
+                    width: 286
+                    height: 166
+                    radius: 16
+                    clip: true
+                    color: root.cCardBg
+                    border.width: 1
+                    border.color: root.cBorder
 
-                MediaPlayer {
-                    id: clockVideoPlayer
-                    source: "file://" + Quickshell.env("HOME") + "/.config/ronan-shell/assets/clock-widget.mp4"
-                    loops: MediaPlayer.Infinite
-                    autoPlay: true
-                    videoOutput: fgVideo
-                    audioOutput: AudioOutput {
-                        muted: true
-                        volume: 0
+                    MediaPlayer {
+                        id: clockVideoPlayer
+                        source: "file://" + Quickshell.env("HOME") + "/.config/ronan-shell/assets/clock-widget.mp4"
+                        loops: MediaPlayer.Infinite
+                        autoPlay: true
+                        videoOutput: fgVideo
+                        audioOutput: AudioOutput {
+                            muted: true
+                            volume: 0
+                        }
+                    }
+
+                    VideoOutput {
+                        id: fgVideo
+                        anchors.fill: parent
+                        fillMode: VideoOutput.PreserveAspectCrop
+                    }
+                }
+            }
+
+            // 1B. Non-Rayin Lightweight OS / System Info + Clock Card (keeps left column to 2 compact widgets)
+            GlassCard {
+                Layout.fillWidth: true
+                visible: !root.isRayinTheme
+                pad: 14
+                spacing: 8
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 1
+                        Text {
+                            text: Qt.formatDateTime(root.nowDate, "hh:mm ap").toUpperCase()
+                            color: root.cText
+                            font.family: root.fMono
+                            font.pixelSize: 20
+                            font.weight: Font.Bold
+                        }
+                        Text {
+                            text: Qt.formatDateTime(root.nowDate, "ddd, d MMM yyyy")
+                            color: root.cSub
+                            font.family: root.fSans
+                            font.pixelSize: 10
+                        }
+                    }
+                    Rectangle {
+                        radius: 8
+                        color: root.withAlpha(root.cAccent, 0.16)
+                        border.width: 1
+                        border.color: root.withAlpha(root.cAccent, 0.32)
+                        implicitWidth: osBadgeRow.implicitWidth + 14
+                        implicitHeight: 24
+                        RowLayout {
+                            id: osBadgeRow
+                            anchors.centerIn: parent
+                            spacing: 5
+                            Text {
+                                text: "󰣇"
+                                color: root.cAccent
+                                font.family: root.fMono
+                                font.pixelSize: 12
+                            }
+                            Text {
+                                text: root.stats.wm || "Niri"
+                                color: root.cAccent
+                                font.family: root.fMono
+                                font.pixelSize: 10
+                                font.weight: Font.Bold
+                            }
+                        }
                     }
                 }
 
-                VideoOutput {
-                    id: fgVideo
-                    anchors.fill: parent
-                    fillMode: VideoOutput.PreserveAspectCrop
+                Rectangle {
+                    Layout.fillWidth: true
+                    height: 1
+                    color: root.cBorderSubtle
+                }
+
+                GridLayout {
+                    Layout.fillWidth: true
+                    columns: 2
+                    rowSpacing: 4
+                    columnSpacing: 8
+
+                    Text { text: "OS"; color: root.cMuted; font.family: root.fMono; font.pixelSize: 10 }
+                    Text {
+                        Layout.fillWidth: true
+                        horizontalAlignment: Text.AlignRight
+                        text: root.stats.os_name || "Arch Linux"
+                        color: root.cText
+                        font.family: root.fMono
+                        font.pixelSize: 10
+                        elide: Text.ElideRight
+                    }
+
+                    Text { text: "Kernel"; color: root.cMuted; font.family: root.fMono; font.pixelSize: 10 }
+                    Text {
+                        Layout.fillWidth: true
+                        horizontalAlignment: Text.AlignRight
+                        text: root.stats.kernel || "-"
+                        color: root.cSub
+                        font.family: root.fMono
+                        font.pixelSize: 10
+                        elide: Text.ElideRight
+                    }
+
+                    Text { text: "Host"; color: root.cMuted; font.family: root.fMono; font.pixelSize: 10 }
+                    Text {
+                        Layout.fillWidth: true
+                        horizontalAlignment: Text.AlignRight
+                        text: (root.stats.hostname || "localhost") + " · " + (root.stats.uptime || "up 0m")
+                        color: root.cSub
+                        font.family: root.fMono
+                        font.pixelSize: 10
+                        elide: Text.ElideRight
+                    }
+
+                    Text { text: "Net"; color: root.cMuted; font.family: root.fMono; font.pixelSize: 10 }
+                    Text {
+                        Layout.fillWidth: true
+                        horizontalAlignment: Text.AlignRight
+                        text: root.stats.ip || "Offline"
+                        color: root.cBronze
+                        font.family: root.fMono
+                        font.pixelSize: 10
+                        elide: Text.ElideRight
+                    }
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 4
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Text {
+                            text: "Disk /"
+                            color: root.cMuted
+                            font.family: root.fMono
+                            font.pixelSize: 10
+                        }
+                        Item { Layout.fillWidth: true }
+                        Text {
+                            text: (root.stats.disk_used || 0) + " / " + (root.stats.disk_total || 0) + " GiB (" + Math.round(root.stats.disk_pct || 0) + "%)"
+                            color: root.cSub
+                            font.family: root.fMono
+                            font.pixelSize: 10
+                        }
+                    }
+                    Rectangle {
+                        Layout.fillWidth: true
+                        height: 5
+                        radius: 3
+                        color: root.cTrack
+                        Rectangle {
+                            height: parent.height
+                            radius: 3
+                            width: Math.max(4, parent.width * Math.min(1, (root.stats.disk_pct || 0) / 100.0))
+                            color: root.cAccent
+                            Behavior on width { NumberAnimation { duration: 300 } }
+                        }
+                    }
                 }
             }
 
@@ -511,32 +687,38 @@ ShellRoot {
                 }
             }
 
-            // 3. Muted MMD Video Card (286x166, 16:9)
-            Rectangle {
+            // 3. Rayin-only Bottom Video Card (unloaded automatically outside rayin-rpg)
+            Loader {
                 Layout.fillWidth: true
-                implicitHeight: 166
-                radius: 16
-                clip: true
-                color: root.cCardBg
-                border.width: 1
-                border.color: root.cBorder
+                active: root.isRayinTheme
+                visible: active
+                Layout.preferredHeight: active ? 166 : 0
+                sourceComponent: Rectangle {
+                    width: 286
+                    height: 166
+                    radius: 16
+                    clip: true
+                    color: root.cCardBg
+                    border.width: 1
+                    border.color: root.cBorder
 
-                MediaPlayer {
-                    id: bottomVideoPlayer
-                    source: "file://" + Quickshell.env("HOME") + "/.config/ronan-shell/assets/bottom-video.mp4"
-                    loops: MediaPlayer.Infinite
-                    autoPlay: true
-                    videoOutput: bottomVideoOut
-                    audioOutput: AudioOutput {
-                        muted: true
-                        volume: 0
+                    MediaPlayer {
+                        id: bottomVideoPlayer
+                        source: "file://" + Quickshell.env("HOME") + "/.config/ronan-shell/assets/bottom-video.mp4"
+                        loops: MediaPlayer.Infinite
+                        autoPlay: true
+                        videoOutput: bottomVideoOut
+                        audioOutput: AudioOutput {
+                            muted: true
+                            volume: 0
+                        }
                     }
-                }
 
-                VideoOutput {
-                    id: bottomVideoOut
-                    anchors.fill: parent
-                    fillMode: VideoOutput.PreserveAspectCrop
+                    VideoOutput {
+                        id: bottomVideoOut
+                        anchors.fill: parent
+                        fillMode: VideoOutput.PreserveAspectCrop
+                    }
                 }
             }
 

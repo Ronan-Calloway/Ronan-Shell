@@ -51,6 +51,8 @@ if [ -n "$cgroup" ] && [ -r "/sys/fs/cgroup$cgroup/cgroup.procs" ]; then
     done < "/sys/fs/cgroup$cgroup/cgroup.procs"
 fi
 
+pkill -u "$(id -u)" -f 'quickshell.*ronan-shell/quickshell($|/)' 2>/dev/null || true
+pkill -u "$(id -u)" -f 'qs .*-p .*ronan-shell/quickshell($|/)' 2>/dev/null || true
 pkill -u "$(id -u)" -f 'quickshell.*ronan-shell/quickshell/dashboard' 2>/dev/null || true
 pkill -u "$(id -u)" -f 'qs .*-p .*ronan-shell/quickshell/dashboard' 2>/dev/null || true
 pkill -u "$(id -u)" -f 'quickshell.*ronan-shell/quickshell/widgets' 2>/dev/null || true
@@ -69,6 +71,7 @@ pkill -u "$(id -u)" -f 'quickshell.*ronan-shell/quickshell/mini-launcher' 2>/dev
 pkill -u "$(id -u)" -f 'qs .*-p .*ronan-shell/quickshell/mini-launcher' 2>/dev/null || true
 pkill -u "$(id -u)" -x ronan-shell-rs 2>/dev/null || true
 pkill -u "$(id -u)" -x swaybg 2>/dev/null || true
+pkill -u "$(id -u)" -x mpvpaper 2>/dev/null || true
 pkill -u "$(id -u)" -x waybar 2>/dev/null || true
 backend=$(tr -d '[:space:]' < "$HOME/.config/ronan-shell/backend" 2>/dev/null || printf 'python')
 if [ "$backend" != "rust" ]; then

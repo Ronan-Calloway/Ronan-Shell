@@ -28,7 +28,6 @@ THEME_ORDER = [
     "sunlit-glade",
     "amber-studio",
     "skybound-duo",
-    "catppuccin-mocha",
 ]
 
 BUILTIN_THEMES = {
@@ -36,6 +35,7 @@ BUILTIN_THEMES = {
         "id": "moonlit-pack",
         "name": "Moonlit Pack",
         "ui_style": "rpg",
+        "bar_style": "golden-glass",
         "description": "Lunar Tactical Cyber-HUD · cobalt & moonlight glow (4K)",
         "wallpaper": os.path.expanduser("~/Pictures/moonlit-pack-4k.png"),
         "bg_deep": "#090e1a",
@@ -73,7 +73,7 @@ BUILTIN_THEMES = {
         ],
         "kitty": {
             "label": "Moonlit Pack (Cyber-HUD Edition)",
-            "opacity": "0.86",
+            "opacity": "0.88",
             "foreground": "#e6eef8",
             "background": "#051118",
             "selection_foreground": "#051118",
@@ -101,6 +101,7 @@ BUILTIN_THEMES = {
         "id": "rune-dragon",
         "name": "Rune Dragon",
         "ui_style": "rpg",
+        "bar_style": "golden-glass",
         "description": "Eclipse Tactical Cyber-HUD · obsidian slate & flame rune",
         "wallpaper": os.path.expanduser("~/Pictures/Wallpapers/08-rune-dragon.png"),
         "bg_deep": "#0a0f18",
@@ -138,7 +139,7 @@ BUILTIN_THEMES = {
         ],
         "kitty": {
             "label": "Rune Dragon (Obsidian Cyber-HUD Edition)",
-            "opacity": "0.86",
+            "opacity": "0.88",
             "foreground": "#e8eef7",
             "background": "#090e16",
             "selection_foreground": "#090e16",
@@ -165,6 +166,8 @@ BUILTIN_THEMES = {
     "gruvbox-bar": {
         "id": "gruvbox-bar",
         "name": "Gruvbox Amber",
+        "ui_style": "rpg",
+        "bar_style": "golden-glass",
         "description": "Warm tavern amber & soft dark earth",
         "wallpaper": os.path.expanduser("~/Pictures/wintom-bar-16x10.png"),
         "bg_deep": "#1d2021",
@@ -202,7 +205,7 @@ BUILTIN_THEMES = {
         ],
         "kitty": {
             "label": "Kitty Gruvbox Material Dark (Soft Ricing)",
-            "opacity": "0.84",
+            "opacity": "0.88",
             "foreground": "#ddc7a1",
             "background": "#282828",
             "selection_foreground": "#282828",
@@ -226,73 +229,11 @@ BUILTIN_THEMES = {
             ],
         },
     },
-    "catppuccin-mocha": {
-        "id": "catppuccin-mocha",
-        "name": "Catppuccin Mocha",
-        "description": "Soothing pastel mauve & deep espresso",
-        "wallpaper": "",
-        "bg_deep": "#11111b",
-        "bg_surface": "#181825",
-        "bg_card": "#1e1e2e",
-        "bg_card_alt": "#313244",
-        "bg_hover": "#45475a",
-        "bg_muted": "#585b70",
-        "text": "#cdd6f4",
-        "text_bright": "#f5e0dc",
-        "subtext_hi": "#bac2de",
-        "subtext": "#a6adc8",
-        "muted": "#9399b2",
-        "dim": "#7f849c",
-        "accent": "#cba6f7",
-        "accent_name": "Mauve",
-        "accent_dark": "#b48ead",
-        "secondary": "#f5c2e7",
-        "tertiary": "#b4befe",
-        "aqua": "#89dceb",
-        "green": "#a6e3a1",
-        "blue": "#89b4fa",
-        "red": "#f38ba8",
-        "niri_grad_from": "#cba6f7",
-        "niri_grad_to": "#89dceb",
-        "niri_inactive": "#45475a88",
-        "preview_colors": ["#1e1e2e", "#cba6f7", "#89dceb", "#f5c2e7", "#a6e3a1"],
-        "accent_presets": [
-            ("Mauve", "#cba6f7"),
-            ("Pink", "#f5c2e7"),
-            ("Sky", "#89dceb"),
-            ("Blue", "#89b4fa"),
-            ("Green", "#a6e3a1"),
-            ("Red", "#f38ba8"),
-        ],
-        "kitty": {
-            "label": "Kitty Catppuccin Mocha (Translucent)",
-            "opacity": "0.68",
-            "foreground": "#cdd6f4",
-            "background": "#1e1e2e",
-            "selection_foreground": "#1e1e2e",
-            "selection_background": "#f5e0dc",
-            "cursor": "#f5e0dc",
-            "cursor_text_color": "#1e1e2e",
-            "url_color": "#f5e0dc",
-            "active_border_color": "#b4befe",
-            "inactive_border_color": "#6c7086",
-            "bell_border_color": "#f9e2af",
-            "active_tab_foreground": "#11111b",
-            "active_tab_background": "#cba6f7",
-            "inactive_tab_foreground": "#cdd6f4",
-            "inactive_tab_background": "#181825",
-            "tab_bar_background": "#11111b",
-            "palette": [
-                "#45475a", "#f38ba8", "#a6e3a1", "#f9e2af",
-                "#89b4fa", "#f5c2e7", "#94e2d5", "#bac2de",
-                "#585b70", "#f38ba8", "#a6e3a1", "#f9e2af",
-                "#89b4fa", "#f5c2e7", "#94e2d5", "#a6adc8",
-            ],
-        },
-    },
     "crimson-fang": {
         "id": "crimson-fang",
         "name": "Crimson Fang",
+        "ui_style": "rpg",
+        "bar_style": "golden-glass",
         "description": "Noir charcoal shadow, slate beam & crimson eye",
         "wallpaper": os.path.expanduser("~/Pictures/Wallpapers/03-crimson-fang.png"),
         "bg_deep": "#0c0e10",
@@ -330,7 +271,7 @@ BUILTIN_THEMES = {
         ],
         "kitty": {
             "label": "Crimson Fang (Noir Charcoal & Scarlet)",
-            "opacity": "0.84",
+            "opacity": "0.88",
             "foreground": "#e6eaee",
             "background": "#121518",
             "selection_foreground": "#0c0e10",
@@ -357,6 +298,8 @@ BUILTIN_THEMES = {
     "bloodmoon-drake": {
         "id": "bloodmoon-drake",
         "name": "Bloodmoon Drake",
+        "ui_style": "rpg",
+        "bar_style": "golden-glass",
         "description": "Eclipse plum night, crimson moon & cyan wings",
         "wallpaper": os.path.expanduser("~/Pictures/Wallpapers/04-bloodmoon-drake.png"),
         "bg_deep": "#110c14",
@@ -394,7 +337,7 @@ BUILTIN_THEMES = {
         ],
         "kitty": {
             "label": "Bloodmoon Drake (Eclipse Plum & Wing Cyan)",
-            "opacity": "0.84",
+            "opacity": "0.88",
             "foreground": "#f4e6f2",
             "background": "#160f1b",
             "selection_foreground": "#110c14",
@@ -421,6 +364,8 @@ BUILTIN_THEMES = {
     "sunlit-glade": {
         "id": "sunlit-glade",
         "name": "Sunlit Glade",
+        "ui_style": "rpg",
+        "bar_style": "golden-glass",
         "description": "Misty pine-teal forest & sunlit chartreuse canopy",
         "wallpaper": os.path.expanduser("~/Pictures/Wallpapers/05-sunlit-glade.png"),
         "bg_deep": "#10191e",
@@ -458,7 +403,7 @@ BUILTIN_THEMES = {
         ],
         "kitty": {
             "label": "Sunlit Glade (Pine Teal & Sunleaf)",
-            "opacity": "0.84",
+            "opacity": "0.88",
             "foreground": "#e8f3ec",
             "background": "#131e24",
             "selection_foreground": "#10191e",
@@ -485,6 +430,8 @@ BUILTIN_THEMES = {
     "amber-studio": {
         "id": "amber-studio",
         "name": "Amber Studio",
+        "ui_style": "rpg",
+        "bar_style": "golden-glass",
         "description": "Studio marigold gold, royal indigo & auburn",
         "wallpaper": os.path.expanduser("~/Pictures/Wallpapers/06-amber-studio.png"),
         "bg_deep": "#111422",
@@ -522,7 +469,7 @@ BUILTIN_THEMES = {
         ],
         "kitty": {
             "label": "Amber Studio (Marigold & Royal Indigo)",
-            "opacity": "0.84",
+            "opacity": "0.88",
             "foreground": "#eef0f9",
             "background": "#15192b",
             "selection_foreground": "#111422",
@@ -550,6 +497,7 @@ BUILTIN_THEMES = {
         "id": "skybound-duo",
         "name": "Skybound Duo",
         "ui_style": "rpg",
+        "bar_style": "golden-glass",
         "description": "Cerulean sky wings, canyon flame & crimson cloak",
         "wallpaper": os.path.expanduser("~/Pictures/Wallpapers/07-skybound-duo-8K.png"),
         "bg_deep": "#111520",
@@ -596,7 +544,7 @@ BUILTIN_THEMES = {
         },
         "kitty": {
             "label": "Skybound Duo (Cerulean Wings & Canyon Flame)",
-            "opacity": "0.84",
+            "opacity": "0.88",
             "foreground": "#ebf1f8",
             "background": "#151b29",
             "selection_foreground": "#111520",
@@ -712,6 +660,8 @@ def _load_all_themes_map():
     for _theme in themes.values():
         if not _theme.get("ui_style"):
             _theme["ui_style"] = "rpg"
+        if not _theme.get("bar_style"):
+            _theme["bar_style"] = "golden-glass"
     if os.path.isdir(THEMES_DIR):
         for path in sorted(glob.glob(os.path.join(THEMES_DIR, "*.json"))):
             try:
@@ -727,6 +677,8 @@ def _load_all_themes_map():
                 merged["id"] = tid
                 if not merged.get("ui_style"):
                     merged["ui_style"] = "rpg"
+                if not merged.get("bar_style"):
+                    merged["bar_style"] = "golden-glass"
                 if not merged.get("name"):
                     merged["name"] = tid.replace("-", " ").title()
                 themes[tid] = merged
@@ -2663,7 +2615,6 @@ def _render_skybound_widget_palette_css(t):
 }}
 .w-clock-card {{
   border-color: rgba({aq}, 0.34);
-  border-top: 2px solid rgba({sec}, 0.58);
 }}
 .w-time {{ color: {t["secondary"]}; }}
 .w-date {{ color: {t["text"]}; }}
@@ -3562,26 +3513,65 @@ def render_waybar_css(theme, bar_pos="top", bar_opacity=0.78, plugin_bar_modules
     t = theme or get_theme()
     pos = bar_pos if bar_pos in ("top", "bottom", "left", "right") else "top"
     vertical = pos in ("left", "right")
-    # Waybar always uses the classic Rounded Horizontal RPG template (golden-glass bar removed).
+    # Prefer the Modern Slanted Segmented Bar template so theme switches never revert Waybar to legacy layouts.
     if not vertical:
-        for tpl in (
-            os.path.expanduser("~/.config/waybar/style.rpg.css"),
-            "/home/ronancalloway/Ronan-Shell-Modern/waybar/style.css",
+        slanted_candidates = (
             "/home/ronancalloway/Ronan-Shell-Workspace/waybar/style.css",
-        ):
+            os.path.expanduser("~/.config/waybar/style.slanted.css"),
+        )
+        for tpl in slanted_candidates:
             try:
-                if os.path.isfile(tpl) and os.path.realpath(tpl) != os.path.realpath(os.path.expanduser("~/.config/waybar/style.css")):
+                if os.path.isfile(tpl):
                     with open(tpl, "r", encoding="utf-8") as fh:
                         raw = fh.read()
-                    if ("Modern Notch Bar" in raw or "Rounded Horizontal Bar" in raw):
-                        alpha = max(0.35, min(0.98, float(bar_opacity)))
-                        raw = raw.replace("rgba(18, 14, 11, 0.94)", f"rgba(18, 14, 11, {alpha:.2f})")
+                    if "Modern Slanted Segmented Bar" in raw:
                         acc = t.get("accent") or "#f5bf56"
-                        if acc != "#f5bf56":
-                            raw = raw.replace("#f5bf56", acc)
-                        return raw
+                        if t.get("id") == "rayin-rpg":
+                            if acc.lower() != "#f5bf56":
+                                acc_rgb = hex_to_rgb_css(acc)
+                                raw = raw.replace("rgba(245, 191, 86,", f"rgba({acc_rgb},")
+                                raw = raw.replace("#f5bf56", acc)
+                            return raw
+                        surf_rgb = hex_to_rgb_css(t["bg_surface"])
+                        card_rgb = hex_to_rgb_css(t["bg_card"])
+                        deep_rgb = hex_to_rgb_css(t["bg_deep"])
+                        acc_rgb = hex_to_rgb_css(acc)
+                        hex_map = {
+                            "#f5bf56": acc,
+                            "#ffe084": t["tertiary"],
+                            "#141210": t["bg_deep"],
+                            "#f5f1e6": t["text"],
+                            "#faf6eb": t["text_bright"],
+                            "#e2d8c5": t["subtext_hi"],
+                            "#d6ceb8": t["subtext_hi"],
+                            "#c4bba8": t["subtext"],
+                            "#b8ae9c": t["muted"],
+                            "#8c8270": t["dim"],
+                            "#7a7060": t["dim"],
+                            "#6e6658": t["dim"],
+                            "#e2b88f": t["secondary"],
+                            "#a9d19b": t["green"],
+                            "#d46a5f": t["red"],
+                            "#e07a6f": t["red"],
+                        }
+                        rgba_map = {
+                            (29, 26, 22): surf_rgb,
+                            (42, 37, 30): card_rgb,
+                            (20, 18, 16): deep_rgb,
+                            (245, 191, 86): acc_rgb,
+                        }
+                        def _recolor_slanted(match):
+                            tok = match.group(0)
+                            if tok.startswith("#"):
+                                return hex_map.get(tok.lower(), tok)
+                            nums = tuple(int(x) for x in re.findall(r"\d{1,3}", tok)[:3])
+                            if nums in rgba_map:
+                                return f"rgba({rgba_map[nums]},"
+                            return tok
+                        return _CSS_TOKEN_RE.sub(_recolor_slanted, raw)
             except OSError:
                 pass
+    # Always preserve Modern Slanted Segmented Bar; fall back directly to generated CSS only for vertical bars or missing template.
     alpha = max(0.35, min(0.98, float(bar_opacity)))
     border_prop = {
         "top": "border-bottom",
@@ -4022,6 +4012,31 @@ def render_waybar_css(theme, bar_pos="top", bar_opacity=0.78, plugin_bar_modules
     return "\n".join(lines) + "\n"
 
 
+def _replace_css_rule_color(css, selector, prop, new_val):
+    """Replace a color property inside a specific CSS selector block without changing layout or fonts."""
+    pat = re.compile(rf"({re.escape(selector)}\s*\{{)([^}}]*)(\}})", re.DOTALL)
+
+    def _patch(match):
+        body = match.group(2)
+        if prop == "border":
+            body = re.sub(
+                r"(border\s*:\s*[^;]*?)(#[0-9a-fA-F]{6}|rgba\([^)]+\))",
+                rf"\g<1>{new_val}",
+                body,
+                count=1,
+            )
+        else:
+            body = re.sub(
+                rf"((?<![-\w]){re.escape(prop)}\s*:\s*)([^;]+)",
+                rf"\g<1>{new_val}",
+                body,
+                count=1,
+            )
+        return match.group(1) + body + match.group(3)
+
+    return pat.sub(_patch, css, count=1)
+
+
 def apply_wofi_theme(theme):
     path = os.path.expanduser("~/.config/wofi/style.css")
     if not os.path.isdir(os.path.dirname(os.path.realpath(path))):
@@ -4030,35 +4045,54 @@ def apply_wofi_theme(theme):
     alt_rgb = hex_to_rgb_css(theme["bg_card_alt"])
     acc_rgb = hex_to_rgb_css(theme["accent"])
     sec_rgb = hex_to_rgb_css(theme["secondary"])
+    if os.path.isfile(path):
+        try:
+            with open(path, "r", encoding="utf-8") as fh:
+                css = fh.read()
+        except OSError:
+            return
+        css = _replace_css_rule_color(css, "window", "background-color", f"rgba({card_rgb}, 0.90)")
+        css = _replace_css_rule_color(css, "window", "color", theme["text"])
+        css = _replace_css_rule_color(css, "window", "border", f"rgba({acc_rgb}, 0.36)")
+        css = _replace_css_rule_color(css, "#input", "background-color", f"rgba({alt_rgb}, 0.88)")
+        css = _replace_css_rule_color(css, "#input", "color", theme["text"])
+        css = _replace_css_rule_color(css, "#input", "border", f"rgba({sec_rgb}, 0.35)")
+        css = _replace_css_rule_color(css, "#entry", "color", theme["text"])
+        css = _replace_css_rule_color(css, "#entry:selected", "background-color", f"rgba({acc_rgb}, 0.22)")
+        css = _replace_css_rule_color(css, "#entry:selected", "color", theme["secondary"])
+        css = _replace_css_rule_color(css, "#entry:selected", "border", f"rgba({acc_rgb}, 0.32)")
+        css = _replace_css_rule_color(css, "#text:selected", "color", theme["secondary"])
+        _atomic_write(path, css)
+        return
     css = (
         "* {\n"
-        '  font-family: "JetBrainsMono Nerd Font", sans-serif;\n'
+        '  font-family: "Departure Mono", "JetBrainsMono Nerd Font", sans-serif;\n'
         "  font-size: 13.5px;\n"
         "}\n\n"
         "window {\n"
-        f"  background-color: rgba({card_rgb}, 0.86);\n"
+        f"  background-color: rgba({card_rgb}, 0.90);\n"
         f"  color: {theme['text']};\n"
-        f"  border: 1px solid rgba({acc_rgb}, 0.36);\n"
-        "  border-radius: 16px;\n"
+        f"  border: 1.5px solid rgba({acc_rgb}, 0.36);\n"
+        "  border-radius: 12px;\n"
         "}\n\n"
         "#input {\n"
         "  margin: 12px;\n"
         "  padding: 10px 14px;\n"
-        f"  background-color: rgba({alt_rgb}, 0.86);\n"
+        f"  background-color: rgba({alt_rgb}, 0.88);\n"
         f"  color: {theme['text']};\n"
         f"  border: 1px solid rgba({sec_rgb}, 0.35);\n"
-        "  border-radius: 10px;\n"
+        "  border-radius: 8px;\n"
         "}\n\n"
         "#inner-box {\n"
         "  margin: 4px 12px 12px;\n"
         "}\n\n"
         "#entry {\n"
         "  padding: 8px 10px;\n"
-        "  border-radius: 9px;\n"
+        "  border-radius: 6px;\n"
         f"  color: {theme['text']};\n"
         "}\n\n"
         "#entry:selected {\n"
-        f"  background-color: rgba({acc_rgb}, 0.24);\n"
+        f"  background-color: rgba({acc_rgb}, 0.22);\n"
         f"  color: {theme['secondary']};\n"
         "}\n\n"
         "#text:selected {\n"
@@ -4072,12 +4106,44 @@ def apply_mako_theme(theme):
     path = os.path.expanduser("~/.config/mako/config")
     if not os.path.isdir(os.path.dirname(os.path.realpath(path))):
         return
+    updates = {
+        "background-color": f"{theme['bg_deep']}e6",
+        "text-color": theme["text"],
+        "border-color": f"{theme['accent']}58",
+        "progress-color": f"over {theme['accent']}",
+    }
+    if os.path.isfile(path):
+        try:
+            with open(path, "r", encoding="utf-8") as fh:
+                lines = fh.read().splitlines()
+        except OSError:
+            return
+        seen = set()
+        out = []
+        in_section = False
+        for line in lines:
+            stripped = line.strip()
+            if stripped.startswith("["):
+                in_section = True
+            if not in_section and "=" in line and not stripped.startswith("#"):
+                key = line.split("=", 1)[0].strip()
+                if key in updates:
+                    out.append(f"{key}={updates[key]}")
+                    seen.add(key)
+                    continue
+            out.append(line)
+        missing = [f"{k}={v}" for k, v in updates.items() if k not in seen]
+        if missing:
+            insert_at = next((i for i, l in enumerate(out) if l.strip().startswith("[")), len(out))
+            out[insert_at:insert_at] = missing
+        _atomic_write(path, "\n".join(out) + "\n")
+        return
     cfg = (
-        "font=JetBrainsMono Nerd Font 10\n"
-        f"background-color={theme['bg_deep']}e6\n"
-        f"text-color={theme['text']}\n"
-        f"border-color={theme['accent']}58\n"
-        f"progress-color=over {theme['accent']}\n"
+        "font=Departure Mono 10\n"
+        f"background-color={updates['background-color']}\n"
+        f"text-color={updates['text-color']}\n"
+        f"border-color={updates['border-color']}\n"
+        f"progress-color={updates['progress-color']}\n"
         "border-size=1\n"
         "border-radius=16\n"
         "padding=14\n"
@@ -4307,113 +4373,8 @@ def apply_niri_theme(theme, config_path=None):
         )
         return block
 
-    is_cyber = theme.get("ui_style") == "cyber-hud"
+    # Only recolor focus-ring; preserve border, shadow, animations, shaders, radii, and layer-rules.
     updated = re.sub(r"focus-ring\s*\{[^}]*\}", _patch_focus_ring, kdl, count=1)
-
-    updated = _replace_kdl_blocks(
-        updated,
-        "border",
-        lambda _blk: _cyber_border_block(theme) if is_cyber else _DEFAULT_BORDER_BLOCK,
-    )
-    updated = _replace_kdl_blocks(updated, "tab-indicator", lambda _blk: "")
-    updated = re.sub(r"\n{3,}", "\n", updated)
-    updated = _replace_kdl_blocks(
-        updated,
-        "shadow",
-        lambda _blk: (_cyber_shadow_block(theme) + "\n" + _CYBER_TAB_BLOCK) if is_cyber else _DEFAULT_SHADOW_BLOCK,
-    )
-
-    updated = _replace_kdl_blocks(
-        updated,
-        "window-open",
-        lambda _blk: _CYBER_OPEN_SHADER if is_cyber else _DEFAULT_OPEN_BLOCK,
-    )
-    updated = _replace_kdl_blocks(
-        updated,
-        "window-close",
-        lambda _blk: _CYBER_CLOSE_SHADER if is_cyber else _DEFAULT_CLOSE_BLOCK,
-    )
-
-    extreme_bat = False
-
-    def _patch_animations_block(block):
-        if is_cyber:
-            blk = re.sub(r"(\bslowdown\s+)[0-9.]+", r"\g<1>0.75", block)
-            blk = re.sub(
-                r"(workspace-switch\s*\{\s*\n\s*spring\s+)[^\n]+",
-                r"\1damping-ratio=1.0 stiffness=850 epsilon=0.0001",
-                blk,
-            )
-            blk = re.sub(
-                r"((?:horizontal-view-movement|window-movement|window-resize)\s*\{\s*\n\s*spring\s+)[^\n]+",
-                r"\1damping-ratio=1.0 stiffness=820 epsilon=0.0001",
-                blk,
-            )
-        else:
-            blk = re.sub(r"(\bslowdown\s+)[0-9.]+", r"\g<1>0.9", block)
-            blk = re.sub(
-                r"(workspace-switch\s*\{\s*\n\s*spring\s+)[^\n]+",
-                r"\1damping-ratio=0.82 stiffness=680 epsilon=0.0001",
-                blk,
-            )
-            blk = re.sub(
-                r"(window-movement\s*\{\s*\n\s*spring\s+)[^\n]+",
-                r"\1damping-ratio=0.82 stiffness=620 epsilon=0.0001",
-                blk,
-            )
-            blk = re.sub(
-                r"((?:horizontal-view-movement|window-resize)\s*\{\s*\n\s*spring\s+)[^\n]+",
-                r"\1damping-ratio=0.84 stiffness=620 epsilon=0.0001",
-                blk,
-            )
-        blk = re.sub(r"\n[ \t]*off\s*//\s*ronan-extreme-battery-anim-off\b[^\n]*", "", blk)
-        if extreme_bat:
-            blk = re.sub(r"(animations\s*\{)", r"\1\n    off // ronan-extreme-battery-anim-off", blk, count=1)
-        return blk
-
-    updated = _replace_kdl_blocks(updated, "animations", _patch_animations_block)
-
-    win_rad = 6 if is_cyber else 14
-    updated = re.sub(
-        r"(// Global macOS rounded corners[^\n]*\nwindow-rule\s*\{[^}]*geometry-corner-radius\s+)\d+",
-        rf"\g<1>{win_rad}",
-        updated,
-        count=1,
-    )
-
-    def _patch_layer_rule(block):
-        ns_m = re.search(r'match\s+namespace="([^"]*)"', block)
-        if not ns_m:
-            return block
-        ns = ns_m.group(1)
-        out = block
-        if ns == "^ronan-launcher$":
-            out = re.sub(r"\s*background-effect\s*\{[^}]*\}", "", out)
-            out = re.sub(r"\s*geometry-corner-radius\s+\d+", "", out)
-            return out
-        if ns in ("^ronan-dock$", "^ronan-db-launcher$", "^ronan-nix-launcher$", "^ronan-bsd-launcher$"):
-            out = re.sub(r"\s*background-effect\s*\{[^}]*\}", "", out)
-            if ns in _LAYER_RADII:
-                rad = _LAYER_RADII[ns][0] if is_cyber else _LAYER_RADII[ns][1]
-                out = re.sub(r"(\bgeometry-corner-radius\s+)\d+", rf"\g<1>{rad}", out)
-            return out
-        if ns in ("^waybar$", "^ronan-widget-"):
-            blur_val = "false" if (is_cyber or extreme_bat) else "true"
-            out = re.sub(r"(\bblur\s+)(?:true|false)", rf"\g<1>{blur_val}", out)
-        elif extreme_bat:
-            out = re.sub(r"(\bblur\s+)true", r"\g<1>false", out)
-        if ns in _LAYER_RADII:
-            rad = _LAYER_RADII[ns][0] if is_cyber else _LAYER_RADII[ns][1]
-            if ns == "^ronan-center$" and theme.get("bar_style") == "golden-glass" and theme.get("ui_style") == "rpg":
-                rad = 24
-            out = re.sub(r"(\bgeometry-corner-radius\s+)\d+", rf"\g<1>{rad}", out)
-        if ns == "^ronan-center$" and theme.get("bar_style") == "golden-glass" and theme.get("ui_style") == "rpg":
-            out = re.sub(r"(\bopacity\s+)[0-9.]+", r"\g<1>1.0", out)
-        noise_val = "0.0" if is_cyber else _DEFAULT_LAYER_NOISE.get(ns, "0.02")
-        out = re.sub(r"(\bnoise\s+)[0-9.]+", rf"\g<1>{noise_val}", out)
-        return out
-
-    updated = _replace_kdl_blocks(updated, "layer-rule", _patch_layer_rule)
 
     if updated != kdl:
         if shutil.which("niri"):
@@ -4445,41 +4406,85 @@ def apply_kitty_theme(theme):
         return
     k = theme.get("kitty") or BUILTIN_THEMES["gruvbox-bar"]["kitty"]
     pal = k["palette"]
+    updates = {
+        "background_opacity": k.get("opacity", "0.88"),
+        "foreground": k["foreground"],
+        "background": k["background"],
+        "selection_foreground": k["selection_foreground"],
+        "selection_background": k["selection_background"],
+        "cursor": k["cursor"],
+        "cursor_text_color": k["cursor_text_color"],
+        "url_color": k["url_color"],
+        "active_border_color": k["active_border_color"],
+        "inactive_border_color": k["inactive_border_color"],
+        "bell_border_color": k["bell_border_color"],
+        "active_tab_foreground": k["active_tab_foreground"],
+        "active_tab_background": k["active_tab_background"],
+        "inactive_tab_foreground": k["inactive_tab_foreground"],
+        "inactive_tab_background": k["inactive_tab_background"],
+        "tab_bar_background": k["tab_bar_background"],
+    }
+    for i in range(16):
+        updates[f"color{i}"] = pal[i]
+
+    if os.path.isfile(path):
+        try:
+            with open(path, "r", encoding="utf-8") as fh:
+                lines = fh.read().splitlines()
+        except OSError:
+            return
+        seen = set()
+        out = []
+        for line in lines:
+            m = re.match(r"^(\s*)([A-Za-z0-9_]+)(\s+)(\S.*)$", line)
+            if m and m.group(2) in updates:
+                key = m.group(2)
+                out.append(f"{m.group(1)}{key}{m.group(3)}{updates[key]}")
+                seen.add(key)
+                continue
+            out.append(line)
+        missing = [f"{k_name} {v}" for k_name, v in updates.items() if k_name not in seen]
+        if missing:
+            out.extend([""] + missing)
+        _atomic_write(path, "\n".join(out) + "\n")
+        ronan_common.run_output("pkill", "-USR1", "-u", str(os.getuid()), "-x", "kitty")
+        return
+
     lines = [
         f"# Ronan Shell — {k.get('label', theme['name'])}",
-        "font_family      JetBrainsMono Nerd Font",
+        "font_family      Departure Mono",
         "bold_font        auto",
         "italic_font      auto",
         "bold_italic_font auto",
         "font_size        10.0",
         "",
-        f"background_opacity         {k.get('opacity', '0.84')}",
+        f"background_opacity         {updates['background_opacity']}",
         "dynamic_background_opacity yes",
         "window_padding_width       12",
         "confirm_os_window_close    0",
         "enable_audio_bell          no",
         "",
         f"# {theme['name']} Palette",
-        f"foreground              {k['foreground']}",
-        f"background              {k['background']}",
-        f"selection_foreground    {k['selection_foreground']}",
-        f"selection_background    {k['selection_background']}",
+        f"foreground              {updates['foreground']}",
+        f"background              {updates['background']}",
+        f"selection_foreground    {updates['selection_foreground']}",
+        f"selection_background    {updates['selection_background']}",
         "",
-        f"cursor                  {k['cursor']}",
-        f"cursor_text_color       {k['cursor_text_color']}",
+        f"cursor                  {updates['cursor']}",
+        f"cursor_text_color       {updates['cursor_text_color']}",
         "cursor_shape            beam",
         "",
-        f"url_color               {k['url_color']}",
-        f"active_border_color     {k['active_border_color']}",
-        f"inactive_border_color   {k['inactive_border_color']}",
-        f"bell_border_color       {k['bell_border_color']}",
+        f"url_color               {updates['url_color']}",
+        f"active_border_color     {updates['active_border_color']}",
+        f"inactive_border_color   {updates['inactive_border_color']}",
+        f"bell_border_color       {updates['bell_border_color']}",
         "",
         "# Tabs",
-        f"active_tab_foreground   {k['active_tab_foreground']}",
-        f"active_tab_background   {k['active_tab_background']}",
-        f"inactive_tab_foreground {k['inactive_tab_foreground']}",
-        f"inactive_tab_background {k['inactive_tab_background']}",
-        f"tab_bar_background      {k['tab_bar_background']}",
+        f"active_tab_foreground   {updates['active_tab_foreground']}",
+        f"active_tab_background   {updates['active_tab_background']}",
+        f"inactive_tab_foreground {updates['inactive_tab_foreground']}",
+        f"inactive_tab_background {updates['inactive_tab_background']}",
+        f"tab_bar_background      {updates['tab_bar_background']}",
         "",
         "# Normal",
     ]
@@ -4488,21 +4493,6 @@ def apply_kitty_theme(theme):
     lines.extend(["", "# Bright"])
     for i in range(8, 16):
         lines.append(f"color{i:<2d} {pal[i]}")
-    if theme.get("ui_style") == "cyber-hud":
-        lines.extend(
-            [
-                "",
-                "# Cyber-HUD Window Frame & Angled Titlebar Tabs",
-                "tab_bar_edge         top",
-                "tab_bar_min_tabs     1",
-                "tab_bar_style        powerline",
-                "tab_powerline_style  angled",
-                "tab_title_template   \" ╲ {title} ╱ \"",
-                "active_tab_font_style bold",
-                "window_border_width  2pt",
-                "draw_minimal_borders no",
-            ]
-        )
     _atomic_write(path, "\n".join(lines) + "\n")
     ronan_common.run_output("pkill", "-USR1", "-u", str(os.getuid()), "-x", "kitty")
 
@@ -4907,9 +4897,13 @@ shape {{
 
 
 def apply_starship_theme(theme):
-    path = os.path.expanduser("~/.config/starship.toml")
-    if not os.path.isdir(os.path.dirname(os.path.realpath(path))):
-        return
+    targets = [os.path.expanduser("~/.config/starship.toml")]
+    db_root = os.path.expanduser("~/distrobox")
+    if os.path.isdir(db_root):
+        for entry in sorted(os.listdir(db_root)):
+            cand = os.path.join(db_root, entry, ".config", "starship.toml")
+            if os.path.isfile(cand):
+                targets.append(cand)
     toml = f"""add_newline = false
 
 format = \"\"\"
@@ -4940,6 +4934,7 @@ Kali = ""
 Alpine = ""
 NixOS = ""
 FreeBSD = ""
+AlmaLinux = ""
 
 [username]
 show_always = true
@@ -4969,13 +4964,19 @@ time_format = "%H:%M"
 style = "bg:{theme['bg_card']} fg:{theme['muted']} bold"
 format = "[ 󰥔 $time ]($style)"
 """
-    _atomic_write(path, toml)
+    for path in targets:
+        if os.path.isdir(os.path.dirname(os.path.realpath(path))):
+            _atomic_write(path, toml)
 
 
 def apply_fastfetch_theme(theme):
-    ff_dir = os.path.expanduser("~/.config/fastfetch")
-    if not os.path.isdir(ff_dir):
-        return
+    ff_dirs = [os.path.expanduser("~/.config/fastfetch")]
+    db_root = os.path.expanduser("~/distrobox")
+    if os.path.isdir(db_root):
+        for entry in sorted(os.listdir(db_root)):
+            d = os.path.join(db_root, entry, ".config", "fastfetch")
+            if os.path.isdir(d):
+                ff_dirs.append(d)
     mod_colors = {
         "os": theme["blue"],
         "kernel": theme["tertiary"],
@@ -4988,26 +4989,29 @@ def apply_fastfetch_theme(theme):
         "memory": theme["aqua"],
         "disk": theme["green"],
     }
-    for fname in ("config.jsonc", "container.jsonc", "nixos.jsonc"):
-        fpath = os.path.join(ff_dir, fname)
-        if not os.path.isfile(fpath):
+    for ff_dir in ff_dirs:
+        if not os.path.isdir(ff_dir):
             continue
-        try:
-            with open(fpath, "r", encoding="utf-8") as fh:
-                data = json.load(fh)
-        except (OSError, json.JSONDecodeError):
-            continue
-        disp = data.setdefault("display", {})
-        disp["color"] = {
-            "keys": theme["tertiary"],
-            "title": theme["secondary"],
-            "output": theme["text"],
-            "separator": theme["bg_muted"],
-        }
-        for mod in data.get("modules", []):
-            if isinstance(mod, dict) and mod.get("type") in mod_colors:
-                mod["keyColor"] = mod_colors[mod["type"]]
-        _atomic_write(fpath, json.dumps(data, indent=2) + "\n")
+        for fname in ("config.jsonc", "container.jsonc", "nixos.jsonc"):
+            fpath = os.path.join(ff_dir, fname)
+            if not os.path.isfile(fpath):
+                continue
+            try:
+                with open(fpath, "r", encoding="utf-8") as fh:
+                    data = json.load(fh)
+            except (OSError, json.JSONDecodeError):
+                continue
+            disp = data.setdefault("display", {})
+            disp["color"] = {
+                "keys": theme["tertiary"],
+                "title": theme["secondary"],
+                "output": theme["text"],
+                "separator": theme["bg_muted"],
+            }
+            for mod in data.get("modules", []):
+                if isinstance(mod, dict) and mod.get("type") in mod_colors:
+                    mod["keyColor"] = mod_colors[mod["type"]]
+            _atomic_write(fpath, json.dumps(data, indent=2) + "\n")
 
 
 def _signal_pid_file(filename, sig):
@@ -5111,6 +5115,82 @@ def sync_wallswitch_state(theme=None):
         _atomic_write(state_path, _wallswitch_dir_match(active_wp) + "\n")
 
 
+def _rgb_to_hex(r, g, b):
+    return f"#{max(0, min(255, int(round(r)))):02x}{max(0, min(255, int(round(g)))):02x}{max(0, min(255, int(round(b)))):02x}"
+
+
+def _hsv_to_hex(h, s, v):
+    import colorsys
+    r, g, b = colorsys.hsv_to_rgb(h % 1.0, max(0.0, min(1.0, s)), max(0.0, min(1.0, v)))
+    return _rgb_to_hex(r * 255.0, g * 255.0, b * 255.0)
+
+
+def sync_palette_from_wallpaper(wp_path, write=True):
+    """Derive a dark-obsidian wallswitch palette from an arbitrary wallpaper image."""
+    import colorsys
+
+    fallback = {
+        "surface": "#141210",
+        "surface_container": "#1d1a16",
+        "surface_container_high": "#2a251e",
+        "on_surface": "#f5f1e6",
+        "on_surface_variant": "#c4bba8",
+        "primary": "#f5bf56",
+        "on_primary": "#141210",
+        "secondary": "#c9944a",
+        "tertiary": "#ffe084",
+        "outline": "#524738",
+    }
+    try:
+        from PIL import Image
+    except ImportError:
+        if write:
+            pal_path = os.path.join(ronan_common.CACHE_DIR, "wallswitch-palette.json")
+            _atomic_write(pal_path, json.dumps(fallback, indent=2) + "\n")
+        return fallback
+
+    expanded = os.path.expanduser(wp_path or "")
+    best_h, best_s, best_v = None, 0.0, 0.0
+    best_score = -1.0
+    try:
+        with Image.open(expanded) as img:
+            sample = img.convert("RGB").resize((64, 64))
+            for r, g, b in sample.getdata():
+                h, s, v = colorsys.rgb_to_hsv(r / 255.0, g / 255.0, b / 255.0)
+                if v < 0.14 or v > 0.96 or s < 0.18:
+                    continue
+                score = (s ** 1.35) * v
+                if score > best_score:
+                    best_score = score
+                    best_h, best_s, best_v = h, s, v
+    except OSError:
+        best_h = None
+
+    if best_h is None:
+        pal = fallback
+    else:
+        hue = best_h
+        prim_s = max(0.55, min(0.88, best_s))
+        prim_v = max(0.82, min(0.96, best_v))
+        pal = {
+            "surface": _hsv_to_hex(hue, 0.18, 0.08),
+            "surface_container": _hsv_to_hex(hue, 0.20, 0.12),
+            "surface_container_high": _hsv_to_hex(hue, 0.22, 0.17),
+            "on_surface": _hsv_to_hex(hue, 0.08, 0.96),
+            "on_surface_variant": _hsv_to_hex(hue, 0.14, 0.77),
+            "primary": _hsv_to_hex(hue, prim_s, prim_v),
+            "on_primary": _hsv_to_hex(hue, 0.22, 0.08),
+            "secondary": _hsv_to_hex((hue + 0.04) % 1.0, max(0.45, prim_s * 0.85), max(0.70, prim_v * 0.85)),
+            "tertiary": _hsv_to_hex((hue - 0.04) % 1.0, max(0.35, prim_s * 0.65), 0.98),
+            "outline": _hsv_to_hex(hue, 0.24, 0.32),
+        }
+
+    if write:
+        pal_path = os.path.join(ronan_common.CACHE_DIR, "wallswitch-palette.json")
+        _atomic_write(pal_path, json.dumps(pal, indent=2) + "\n")
+    return pal
+
+
 def apply_theme(theme_id, sync_wallpaper=None, notify=False):
     """Apply a complete shell theme across settings, external tools, wallpaper, and live daemons."""
     import shell_config
@@ -5139,9 +5219,16 @@ def apply_theme(theme_id, sync_wallpaper=None, notify=False):
 
     if sync_wallpaper is None:
         sync_wallpaper = bool(cfg["appearance"].get("theme_sync_wallpaper", True))
-    wp = t.get("wallpaper", "")
-    if sync_wallpaper and wp and os.path.isfile(wp):
-        ronan_common.apply_wallpaper(wp, accent=t["accent"])
+    wp = os.path.expanduser(t.get("wallpaper", "")) if t.get("wallpaper") else ""
+    vwp = os.path.expanduser(t.get("video_wallpaper", "")) if t.get("video_wallpaper") else ""
+    if sync_wallpaper:
+        if vwp and os.path.isfile(vwp) and shutil.which("mpvpaper"):
+            ronan_common.apply_video_wallpaper(
+                vwp,
+                poster_path=wp if (wp and os.path.isfile(wp)) else None,
+            )
+        elif wp and os.path.isfile(wp):
+            ronan_common.apply_wallpaper(wp, accent=t["accent"])
 
     sync_wallswitch_state(t)
     reload_shell_daemons(cfg)

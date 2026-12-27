@@ -20,7 +20,7 @@ FALLBACK_APP_DIRS = [
     "/usr/share/applications",
     "/usr/local/share/applications",
 ]
-KNOWN_CONTAINERS = ("opensuse", "ubuntu", "blueteam", "alma")
+KNOWN_CONTAINERS = ("opensuse", "ubuntu", "alma")
 
 _GTK_READY = False
 _Gio = None

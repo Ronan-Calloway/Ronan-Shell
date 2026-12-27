@@ -22,6 +22,10 @@ Rectangle {
     property color cText: "#f5f1e6"
     property color cSub: "#c4bba8"
     property color cDanger: "#ef7480"
+    property color cInk: "#141210"
+    property color cCard: "#2a251e"
+    property color cCardHover: "#2e2921"
+    property color cBorder: "#3d3327"
     property bool dismissible: notifId >= 0
 
     readonly property var parsedActions: {
@@ -47,7 +51,7 @@ Rectangle {
     width: ListView.view ? ListView.view.width : implicitWidth
     implicitHeight: col.implicitHeight + 18
     radius: 12
-    color: rowHover.hovered ? "#2f271e" : "transparent"
+    color: rowHover.hovered ? card.cCardHover : "transparent"
     Behavior on color { ColorAnimation { duration: 140 } }
 
     HoverHandler { id: rowHover }
@@ -60,7 +64,7 @@ Rectangle {
         anchors.leftMargin: 10
         anchors.rightMargin: 6
         height: 1
-        color: "#1f2b231b"
+        color: Qt.rgba(card.cText.r, card.cText.g, card.cText.b, 0.08)
     }
 
     ColumnLayout {
@@ -84,7 +88,7 @@ Rectangle {
                 Layout.preferredHeight: 20
                 Layout.alignment: Qt.AlignVCenter
                 radius: 10
-                color: "#2a251e"
+                color: card.cCard
                 Image {
                     anchors.fill: parent
                     anchors.margins: 3
@@ -171,7 +175,7 @@ Rectangle {
             Layout.topMargin: 2
             radius: 10
             clip: true
-            color: "#141210"
+            color: card.cInk
             Image {
                 anchors.fill: parent
                 source: card.imagePath.length > 0 ? ("file://" + card.imagePath) : ""
@@ -198,7 +202,7 @@ Rectangle {
                     Layout.preferredWidth: actionLabel.implicitWidth + 20
                     Layout.preferredHeight: 24
                     radius: 12
-                    color: actionMouse.containsMouse ? "#2e2921" : "#2a251e"
+                    color: actionMouse.containsMouse ? card.cCardHover : card.cCard
                     Behavior on color { ColorAnimation { duration: 120 } }
                     Text {
                         id: actionLabel
@@ -232,9 +236,9 @@ Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 28
                 radius: 14
-                color: "#2a251e"
+                color: card.cCard
                 border.width: 1
-                border.color: replyInput.activeFocus ? "#99f5bf56" : "#3d3327"
+                border.color: replyInput.activeFocus ? Qt.rgba(card.cAccent.r, card.cAccent.g, card.cAccent.b, 0.60) : card.cBorder
                 Behavior on border.color { ColorAnimation { duration: 130 } }
 
                 TextInput {
@@ -246,8 +250,8 @@ Rectangle {
                     anchors.rightMargin: 11
                     verticalAlignment: TextInput.AlignVCenter
                     color: card.cText
-                    selectionColor: "#66f5bf56"
-                    selectedTextColor: "#1c1509"
+                    selectionColor: Qt.rgba(card.cAccent.r, card.cAccent.g, card.cAccent.b, 0.40)
+                    selectedTextColor: card.cInk
                     font.family: card.labelFont
                     font.pixelSize: 10
                     clip: true
@@ -283,7 +287,7 @@ Rectangle {
                 Text {
                     anchors.centerIn: parent
                     text: "󰒊"
-                    color: "#1c1509"
+                    color: card.cInk
                     font.family: card.fontFamily
                     font.pixelSize: 13
                 }

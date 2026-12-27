@@ -75,7 +75,17 @@ else
         wallpaper=/usr/share/backgrounds/mate/abstract/Arc-Colors-Transparent-Wallpaper.png
     fi
 
-    if [ -n "$wallpaper" ]; then
+    video_wp=""
+    if [ -f "$HOME/.config/ronan-shell/current-video-wallpaper" ]; then
+        vcandidate=$(cat "$HOME/.config/ronan-shell/current-video-wallpaper" 2>/dev/null || true)
+        if [ -n "$vcandidate" ] && [ -f "$vcandidate" ]; then
+            video_wp=$vcandidate
+        fi
+    fi
+
+    if [ -n "$video_wp" ] && command -v mpvpaper >/dev/null 2>&1; then
+        start mpvpaper mpvpaper -p -o "no-audio loop-file=inf hwdec=vaapi profile=fast panscan=1.0" "*" "$video_wp"
+    elif [ -n "$wallpaper" ]; then
         start swaybg swaybg -i "$wallpaper" -m fill
     else
         start swaybg swaybg -c '#1e1e2e'
@@ -97,59 +107,43 @@ else
     /usr/bin/python3 "$scripts/plugin_manager.py" --start-enabled >>"$runtime/plugins.log" 2>&1 || true
 fi
 
-# Quickshell dashboard (Caelestia layout, Rayin RPG Golden Glass theme).
-# Override: write "gtk" to ~/.config/ronan-shell/dashboard-backend to fall back to GTK.
+# Unified Quickshell Host (dock, widgets, dashboard, bar-popups, menus, quick-settings, app-grid, mini-launcher).
+# Runs all QML modules in ONE process to save ~350-400 MiB RAM vs 8 separate qs instances.
 dashboard_backend="${RONAN_DASHBOARD_BACKEND:-quickshell}"
 if [ -f "$HOME/.config/ronan-shell/dashboard-backend" ]; then
     dashboard_backend=$(tr -d '[:space:]' < "$HOME/.config/ronan-shell/dashboard-backend" 2>/dev/null || printf 'quickshell')
 fi
-if [ "$dashboard_backend" = "quickshell" ]; then
-    qs_dashboard="$HOME/.config/ronan-shell/quickshell/dashboard"
-    if [ -f "$qs_dashboard/shell.qml" ] && [ -x /usr/bin/qs ]; then
-        start qs-dashboard /usr/bin/qs -p "$qs_dashboard"
-    fi
-fi
-
-# Quickshell Desktop Widgets.
 widgets_backend="quickshell"
 if [ -f "$HOME/.config/ronan-shell/widgets-backend" ]; then
     widgets_backend=$(tr -d '[:space:]' < "$HOME/.config/ronan-shell/widgets-backend" 2>/dev/null || printf 'quickshell')
 fi
-if [ "$enable_widgets" = "1" ] && [ "$widgets_backend" = "quickshell" ]; then
-    qs_widgets="$HOME/.config/ronan-shell/quickshell/widgets"
-    if [ -f "$qs_widgets/shell.qml" ] && [ -x /usr/bin/qs ]; then
-        start qs-widgets /usr/bin/qs -p "$qs_widgets"
-    fi
-fi
-
-# Quickshell Bottom Dock.
 dock_backend="quickshell"
 if [ -f "$HOME/.config/ronan-shell/dock-backend" ]; then
     dock_backend=$(tr -d '[:space:]' < "$HOME/.config/ronan-shell/dock-backend" 2>/dev/null || printf 'quickshell')
 fi
-if [ "$enable_dock" = "1" ] && [ "$dock_backend" = "quickshell" ]; then
-    qs_dock="$HOME/.config/ronan-shell/quickshell/dock"
-    if [ -f "$qs_dock/shell.qml" ] && [ -x /usr/bin/qs ]; then
-        start qs-dock /usr/bin/qs -p "$qs_dock"
-    fi
-fi
 
-# Quickshell Bar Popups (Volume & Wi-Fi).
-qs_bar_popups="$HOME/.config/ronan-shell/quickshell/bar-popups"
-if [ -f "$qs_bar_popups/shell.qml" ] && [ -x /usr/bin/qs ]; then
-    start qs-bar-popups /usr/bin/qs -p "$qs_bar_popups"
-fi
+enable_qs_dashboard=0
+enable_qs_widgets=0
+enable_qs_dock=0
+[ "$dashboard_backend" = "quickshell" ] && enable_qs_dashboard=1
+[ "$enable_widgets" = "1" ] && [ "$widgets_backend" = "quickshell" ] && enable_qs_widgets=1
+[ "$enable_dock" = "1" ] && [ "$dock_backend" = "quickshell" ] && enable_qs_dock=1
 
-# Quickshell Floating Bento App Grid (Host, Hacking, Distrobox, BSD).
-qs_app_grid="$HOME/.config/ronan-shell/quickshell/app-grid"
-if [ -f "$qs_app_grid/shell.qml" ] && [ -x /usr/bin/qs ]; then
-    start qs-app-grid /usr/bin/qs -p "$qs_app_grid"
-fi
-
-# Quickshell Minimalist Mod+Space Launcher.
-qs_mini_launcher="$HOME/.config/ronan-shell/quickshell/mini-launcher"
-if [ -f "$qs_mini_launcher/shell.qml" ] && [ -x /usr/bin/qs ]; then
-    start qs-mini-launcher /usr/bin/qs -p "$qs_mini_launcher"
+qs_host="$HOME/.config/ronan-shell/quickshell"
+if [ -f "$qs_host/shell.qml" ] && [ -x /usr/bin/qs ]; then
+    start qs-host env \
+        RONAN_QS_ENABLE_DASHBOARD="$enable_qs_dashboard" \
+        RONAN_QS_ENABLE_WIDGETS="$enable_qs_widgets" \
+        RONAN_QS_ENABLE_DOCK="$enable_qs_dock" \
+        /usr/bin/qs -p "$qs_host"
+else
+    # Fallback: standalone per-module launches if unified shell.qml is absent
+    [ "$enable_qs_dashboard" = "1" ] && [ -f "$qs_host/dashboard/shell.qml" ] && start qs-dashboard /usr/bin/qs -p "$qs_host/dashboard"
+    [ "$enable_qs_widgets" = "1" ] && [ -f "$qs_host/widgets/shell.qml" ] && start qs-widgets /usr/bin/qs -p "$qs_host/widgets"
+    [ "$enable_qs_dock" = "1" ] && [ -f "$qs_host/dock/shell.qml" ] && start qs-dock /usr/bin/qs -p "$qs_host/dock"
+    [ -f "$qs_host/bar-popups/shell.qml" ] && start qs-bar-popups /usr/bin/qs -p "$qs_host/bar-popups"
+    [ -f "$qs_host/app-grid/shell.qml" ] && start qs-app-grid /usr/bin/qs -p "$qs_host/app-grid"
+    [ -f "$qs_host/mini-launcher/shell.qml" ] && start qs-mini-launcher /usr/bin/qs -p "$qs_host/mini-launcher"
 fi
 
 # Zero-CPU Super/Mod tap listener for App Grid.
