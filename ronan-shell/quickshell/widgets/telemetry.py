@@ -399,12 +399,25 @@ def _read_media(source):
         return {"status": "Stopped", "title": "", "artist": "", "art": "", "pos": 0.0, "len": 0.0, "player": player}
 
 
+def _read_os_info():
+    name = "Linux"
+    for line in _read_text("/etc/os-release").splitlines():
+        if line.startswith("PRETTY_NAME="):
+            name = line.split("=", 1)[1].strip().strip('"').strip("'")
+            break
+        if line.startswith("NAME=") and name == "Linux":
+            name = line.split("=", 1)[1].strip().strip('"').strip("'")
+    wm = "Niri" if os.environ.get("NIRI_SOCKET") or os.environ.get("XDG_CURRENT_DESKTOP", "").lower() == "niri" else (os.environ.get("XDG_CURRENT_DESKTOP") or "Wayland")
+    return name, os.uname().nodename, wm
+
+
 def _collect(source):
     ram_pct, ram_used, ram_total = _read_mem()
     bat, bat_status = _read_bat()
     disk_used, disk_total, disk_pct = _read_disk()
     ip_addr, rx, tx = _read_net()
     kernel = os.uname().release.split("-")[0]
+    os_name, hostname, wm = _read_os_info()
 
     return {
         "cpu": _read_cpu(),
@@ -423,6 +436,9 @@ def _collect(source):
         "rx": rx,
         "tx": tx,
         "kernel": kernel,
+        "os_name": os_name,
+        "hostname": hostname,
+        "wm": wm,
         "procs": _read_procs(),
         "dbs": _read_dbs(),
         "weather": _read_weather(),

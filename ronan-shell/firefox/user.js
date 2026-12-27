@@ -61,8 +61,11 @@ user_pref("privacy.userContext.ui.enabled", true);
 // --- HTTPS-Only, DNS-over-HTTPS (Quad9) & Network Leak Prevention ---
 user_pref("dom.security.https_only_mode", true);
 user_pref("dom.security.https_only_mode_ever_enabled", true);
-user_pref("network.trr.mode", 2); // DoH enabled (fallback to OS/VPN DNS if blocked)
+user_pref("network.trr.mode", 3); // Strict DoH (Max Protection, no silent fallback to ISP DNS)
 user_pref("network.trr.uri", "https://dns.quad9.net/dns-query");
+user_pref("network.trr.custom_uri", "https://dns.quad9.net/dns-query");
+user_pref("network.trr.bootstrapAddr", "9.9.9.9");
+user_pref("network.trr.excluded-domains", "ts.net"); // Preserve Tailscale MagicDNS under strict DoH
 user_pref("network.dns.disablePrefetch", true);
 user_pref("network.dns.disablePrefetchFromHTTPS", true);
 user_pref("network.prefetch-next", false);

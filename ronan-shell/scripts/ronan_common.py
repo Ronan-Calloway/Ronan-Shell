@@ -53,6 +53,7 @@ DAEMON_SOCK_PATH = os.path.join(RUNTIME_DIR, "daemon.sock")
 POPUPS_PID_FILE = os.path.join(RUNTIME_DIR, "popups.pid")
 POPUPS_SOCK_PATH = os.path.join(RUNTIME_DIR, "popups.sock")
 WALLPAPER_FILE = os.path.join(CONFIG_DIR, "current-wallpaper")
+VIDEO_WALLPAPER_FILE = os.path.join(CONFIG_DIR, "current-video-wallpaper")
 WALLPAPER_DIRS_FILE = os.path.join(CONFIG_DIR, "wallpaper-dirs.json")
 GRID_FOLDERS_FILE = os.path.join(CONFIG_DIR, "app-grid-folders.json")
 DEFAULT_WALLPAPER = "/usr/share/backgrounds/mate/abstract/Arc-Colors-Transparent-Wallpaper.png"
@@ -1003,18 +1004,113 @@ def get_current_wallpaper():
     return ""
 
 
+VIDEO_EXTS = (".mp4", ".webm", ".mkv", ".mov")
+
+
+def _kill_proc_pids(name):
+    out = run_output("pgrep", "-u", str(os.getuid()), "-x", name)
+    for line in out.splitlines():
+        try:
+            os.kill(int(line.strip()), signal.SIGTERM)
+        except (OSError, ValueError):
+            pass
+
+
+def _stop_video_wallpaper(clear_state=True):
+    """Terminate running mpvpaper instances and optionally clear video wallpaper pointer."""
+    pid_file = os.path.join(RUNTIME_DIR, "mpvpaper.pid")
+    if os.path.isfile(pid_file):
+        try:
+            with open(pid_file, "r", encoding="utf-8") as fh:
+                pid = int(fh.read().strip())
+            os.kill(pid, signal.SIGTERM)
+        except (OSError, ValueError):
+            pass
+        try:
+            os.remove(pid_file)
+        except OSError:
+            pass
+    _kill_proc_pids("mpvpaper")
+    if clear_state and os.path.isfile(VIDEO_WALLPAPER_FILE):
+        try:
+            os.remove(VIDEO_WALLPAPER_FILE)
+        except OSError:
+            pass
+
+
+def apply_video_wallpaper(video_path, poster_path=None, auto_pause=True):
+    """Start mpvpaper with VA-API + auto-pause for a video wallpaper and retire swaybg."""
+    video_path = os.path.expanduser(video_path or "")
+    if not video_path or not os.path.isfile(video_path) or not shutil.which("mpvpaper"):
+        return False
+    ensure_dirs()
+    if poster_path:
+        poster_exp = os.path.expanduser(poster_path)
+        if os.path.isfile(poster_exp):
+            with open(WALLPAPER_FILE, "w", encoding="utf-8") as fh:
+                fh.write(poster_exp + "\n")
+    with open(VIDEO_WALLPAPER_FILE, "w", encoding="utf-8") as fh:
+        fh.write(video_path + "\n")
+
+    old_mpv_pids = []
+    for line in run_output("pgrep", "-u", str(os.getuid()), "-x", "mpvpaper").splitlines():
+        try:
+            old_mpv_pids.append(int(line.strip()))
+        except ValueError:
+            pass
+
+    mpv_opts = "no-audio loop-file=inf hwdec=vaapi profile=fast panscan=1.0"
+    cmd = ["mpvpaper"]
+    if auto_pause:
+        cmd.append("-p")
+    cmd.extend(["-o", mpv_opts, "*", video_path])
+
+    log_path = os.path.join(RUNTIME_DIR, "mpvpaper.log")
+    try:
+        log_fh = open(log_path, "a", encoding="utf-8")
+        proc = subprocess.Popen(
+            cmd,
+            start_new_session=True,
+            stdout=log_fh,
+            stderr=log_fh,
+        )
+        with open(os.path.join(RUNTIME_DIR, "mpvpaper.pid"), "w", encoding="utf-8") as pf:
+            pf.write(str(proc.pid))
+    except OSError:
+        return False
+
+    time.sleep(0.35)
+    for pid in old_mpv_pids:
+        if pid != proc.pid:
+            try:
+                os.kill(pid, signal.SIGTERM)
+            except OSError:
+                pass
+    _kill_proc_pids("swaybg")
+    return True
+
+
 def apply_wallpaper(path, accent=None, animate=True):
     """Switch swaybg wallpaper with a 60fps Cairo transition (fallback: zero-flash swaybg swap)."""
     if not path or not os.path.isfile(path):
         return False
+    if path.lower().endswith(VIDEO_EXTS):
+        return apply_video_wallpaper(path)
     ensure_dirs()
     old_path = get_current_wallpaper()
+    had_video = os.path.isfile(VIDEO_WALLPAPER_FILE) or bool(run_output("pgrep", "-u", str(os.getuid()), "-x", "mpvpaper").strip())
+    if os.path.isfile(VIDEO_WALLPAPER_FILE):
+        try:
+            os.remove(VIDEO_WALLPAPER_FILE)
+        except OSError:
+            pass
     with open(WALLPAPER_FILE, "w", encoding="utf-8") as fh:
         fh.write(path + "\n")
 
     transition_script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "wallpaper-transition.py")
     if (
         animate
+        and not had_video
         and old_path
         and os.path.isfile(old_path)
         and os.path.realpath(old_path) != os.path.realpath(path)
@@ -1072,6 +1168,7 @@ def apply_wallpaper(path, accent=None, animate=True):
                 os.kill(pid, signal.SIGTERM)
             except OSError:
                 pass
+    _stop_video_wallpaper(clear_state=True)
     return True
 
 

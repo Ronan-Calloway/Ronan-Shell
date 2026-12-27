@@ -47,10 +47,10 @@ Rectangle {
         if (active)
             return "transparent"
         if (unavailable)
-            return "#2b241b"
+            return Qt.rgba(cText.r, cText.g, cText.b, 0.08)
         if (warn)
             return cAccentHi
-        return hovered ? "#524432" : cBorder
+        return hovered ? Qt.lighter(cBorder, 1.35) : cBorder
     }
     scale: hover.pressed ? 0.97 : 1.0
 
@@ -106,7 +106,7 @@ Rectangle {
                 text: tile.subtitle
                 elide: Text.ElideRight
                 maximumLineCount: 1
-                color: tile.active ? "#3d2d0a" : (tile.warn ? tile.cAccentHi : tile.cSub)
+                color: tile.active ? Qt.rgba(tile.cInk.r, tile.cInk.g, tile.cInk.b, 0.78) : (tile.warn ? tile.cAccentHi : tile.cSub)
                 font.family: tile.labelFont
                 font.pixelSize: 10
                 Behavior on color { ColorAnimation { duration: 160 } }

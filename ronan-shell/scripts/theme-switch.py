@@ -47,6 +47,7 @@ def main():
             else:
                 if os.path.isfile(wp_path):
                     ronan_common.apply_wallpaper(wp_path)
+                    ronan_theme.sync_palette_from_wallpaper(wp_path)
                     if notify and shutil.which("notify-send"):
                         subprocess.Popen(
                             ["notify-send", "-a", "Ronan Shell", "-u", "low", "-t", "2000", "Wallpaper Changed", os.path.basename(wp_path)],

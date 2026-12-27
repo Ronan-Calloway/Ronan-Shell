@@ -183,6 +183,11 @@ def _is_proc_running(pattern):
     return bool(out.strip())
 
 
+def _is_proc_exact(name):
+    out = ronan_common.run_output("pgrep", "-u", str(os.getuid()), "-x", name)
+    return bool(out.strip())
+
+
 def apply_bar_settings(cfg=None, plugin_bar_modules=None):
     """Update Waybar config.jsonc + style.css for position, modules, accent, and bar plugins."""
     cfg = cfg or load_settings()
@@ -209,6 +214,42 @@ def apply_bar_settings(cfg=None, plugin_bar_modules=None):
         wb = json.loads(old_wb_raw)
     except (OSError, json.JSONDecodeError):
         return False
+
+    # Preserve the Modern Slanted Segmented Bar layout and custom Quickshell click actions on theme reloads.
+    all_mods = list(wb.get("modules-left") or []) + list(wb.get("modules-center") or []) + list(wb.get("modules-right") or [])
+    is_slanted_bar = (not vertical) and any(
+        (isinstance(m, str) and m.startswith("custom/sep-")) for m in all_mods
+    )
+    if is_slanted_bar:
+        wb_config_changed = False
+        try:
+            theme = ronan_theme.get_theme(app.get("theme"))
+            accent = app.get("accent")
+            if isinstance(accent, str) and re.match(r"^#[0-9a-fA-F]{6}$", accent):
+                theme["accent"] = accent
+            alpha = max(0.35, min(0.98, float(app.get("bar_opacity", 0.78))))
+            css = ronan_theme.render_waybar_css(
+                theme,
+                bar_pos=pos,
+                bar_opacity=alpha,
+                plugin_bar_modules=plugin_bar_modules,
+            )
+            real_css = os.path.realpath(WAYBAR_STYLE)
+            tmp_css = real_css + ".tmp"
+            with open(tmp_css, "w", encoding="utf-8") as fh:
+                fh.write(css)
+            os.replace(tmp_css, real_css)
+        except OSError:
+            pass
+        if not bar.get("enabled", True):
+            ronan_common.run_output("pkill", "-u", str(os.getuid()), "-x", "waybar")
+        elif _is_proc_exact("waybar"):
+            ronan_common.run_output("pkill", "-SIGUSR2", "-u", str(os.getuid()), "-x", "waybar")
+        else:
+            if shutil.which("waybar"):
+                ronan_common.launch_detached(["waybar"])
+                _wait_for_waybar_layer(1.5)
+        return True
 
     # Remove old dynamic plugin keys first
     for k in list(wb.keys()):
@@ -447,7 +488,7 @@ def apply_bar_settings(cfg=None, plugin_bar_modules=None):
 
     if not bar.get("enabled", True):
         ronan_common.run_output("pkill", "-u", str(os.getuid()), "-x", "waybar")
-    elif not wb_config_changed and _is_proc_running("^waybar"):
+    elif not wb_config_changed and _is_proc_exact("waybar"):
         ronan_common.run_output("pkill", "-SIGUSR2", "-u", str(os.getuid()), "-x", "waybar")
     else:
         ronan_common.run_output("pkill", "-u", str(os.getuid()), "-x", "waybar")

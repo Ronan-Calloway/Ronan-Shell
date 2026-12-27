@@ -21,6 +21,10 @@ ColumnLayout {
     property color cDanger: "#ef7480"
     property color cText: "#f5f1e6"
     property color cSub: "#c4bba8"
+    property color cInk: "#141210"
+    property color cCard: "#2a251e"
+    property color cCardHover: "#2e2921"
+    property color cBorder: "#3d3327"
 
     signal moved(real v)
     signal committed(real v)
@@ -80,6 +84,10 @@ ColumnLayout {
         cDanger: row.cDanger
         cText: row.cText
         cSub: row.cSub
+        cInk: row.cInk
+        cTrack: row.cCard
+        cCardHover: row.cCardHover
+        cBorder: row.cBorder
         fontFamily: row.fontFamily
         labelFont: row.labelFont
         onMoved: (v) => row.moved(v)

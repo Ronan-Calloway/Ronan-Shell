@@ -29,6 +29,8 @@ Item {
     property color cText: "#f5f1e6"
     property color cSub: "#c4bba8"
     property color cTrack: "#242019"
+    property color cBorder: "#383024"
+    property color cCardHover: "#2e2820"
     property string fontFamily: "JetBrainsMono Nerd Font Mono"
     property string labelFont: "Adwaita Sans, Noto Sans"
 
@@ -73,7 +75,7 @@ Item {
                 radius: 18
                 color: slider.cTrack
                 border.width: 1
-                border.color: "#383024"
+                border.color: slider.cBorder
                 clip: true
 
                 // Filled pill bar
@@ -177,7 +179,7 @@ Item {
             Layout.preferredHeight: 24
             Layout.alignment: Qt.AlignVCenter
             radius: 12
-            color: expMouse.containsMouse ? "#2e2820" : "transparent"
+            color: expMouse.containsMouse ? slider.cCardHover : "transparent"
 
             Text {
                 anchors.centerIn: parent

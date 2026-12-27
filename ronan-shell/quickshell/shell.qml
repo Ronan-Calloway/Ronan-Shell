@@ -1,0 +1,42 @@
+// Ronan Shell Unified Quickshell Host
+// Runs all Ronan Shell QML components inside ONE Quickshell process
+// to eliminate duplicate Qt/QML runtime overhead.
+
+import QtQuick
+import Quickshell
+import "dock" as DockMod
+import "widgets" as WidgetsMod
+import "dashboard" as DashboardMod
+import "bar-popups" as BarPopupsMod
+import "menus" as MenusMod
+import "quick-settings" as QuickSettingsMod
+import "app-grid" as AppGridMod
+import "mini-launcher" as MiniLauncherMod
+
+ShellRoot {
+    id: host
+
+    readonly property bool enableDashboard: (Quickshell.env("RONAN_QS_ENABLE_DASHBOARD") || "1") !== "0"
+    readonly property bool enableWidgets: (Quickshell.env("RONAN_QS_ENABLE_WIDGETS") || "1") !== "0"
+    readonly property bool enableDock: (Quickshell.env("RONAN_QS_ENABLE_DOCK") || "1") !== "0"
+
+    LazyLoader {
+        active: host.enableDock
+        component: DockMod.Module {}
+    }
+    LazyLoader {
+        active: host.enableWidgets
+        component: WidgetsMod.Module {}
+    }
+    LazyLoader {
+        active: host.enableDashboard
+        component: DashboardMod.Module {}
+    }
+
+    BarPopupsMod.Module {}
+    MenusMod.Module {}
+    QuickSettingsMod.Module {}
+    AppGridMod.Module {}
+    MiniLauncherMod.Module {}
+}
+
