@@ -396,9 +396,18 @@ ShellRoot {
         }
     }
 
-    // ==================== LEFT COLUMN ====================
+    // ==================== NON-RAYIN VECTOR HUD (FRAMELESS) ====================
+    LazyLoader {
+        active: !root.isRayinTheme
+        component: VectorHud {
+            rootRef: root
+        }
+    }
+
+    // ==================== LEFT COLUMN (RAYIN-RPG ONLY) ====================
     PanelWindow {
         id: leftWin
+        visible: root.isRayinTheme
         WlrLayershell.layer: WlrLayer.Bottom
         WlrLayershell.namespace: "ronan-qs-widgets-left"
         exclusionMode: ExclusionMode.Ignore
@@ -725,9 +734,10 @@ ShellRoot {
         }
     }
 
-    // ==================== RIGHT COLUMN ====================
+    // ==================== RIGHT COLUMN (RAYIN-RPG ONLY) ====================
     PanelWindow {
         id: rightWin
+        visible: root.isRayinTheme
         WlrLayershell.layer: WlrLayer.Bottom
         WlrLayershell.namespace: "ronan-qs-widgets-right"
         exclusionMode: ExclusionMode.Ignore

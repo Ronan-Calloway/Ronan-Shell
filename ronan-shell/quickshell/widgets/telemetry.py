@@ -122,6 +122,28 @@ def _read_disk():
     return round(used / (1024 ** 3)), round(total / (1024 ** 3)), pct
 
 
+def _read_swaps():
+    z_used = z_tot = s_used = s_tot = 0
+    for line in _read_text("/proc/swaps").splitlines()[1:]:
+        parts = line.split()
+        if len(parts) < 4:
+            continue
+        try:
+            tot = int(parts[2])
+            used = int(parts[3])
+        except ValueError:
+            continue
+        if "zram" in parts[0]:
+            z_tot += tot
+            z_used += used
+        else:
+            s_tot += tot
+            s_used += used
+    z_pct = round(100.0 * z_used / z_tot, 1) if z_tot > 0 else 0.0
+    s_pct = round(100.0 * s_used / s_tot, 1) if s_tot > 0 else 0.0
+    return z_pct, s_pct, (z_tot > 0), (s_tot > 0)
+
+
 def _fmt_rate(bps):
     if bps < 1024:
         return f"{int(bps)} B/s"
@@ -332,44 +354,100 @@ BROWSER_PLAYERS = (
 )
 
 
-def _pick_player(source):
+def _friendly_player_label(raw):
+    low = raw.lower()
+    if "spotify" in low:
+        return "Spotify"
+    if "mpv" in low:
+        return "MPV"
+    if "vlc" in low:
+        return "VLC"
+    if any(b in low for b in BROWSER_PLAYERS):
+        try:
+            url = subprocess.check_output(
+                ["playerctl", "-p", raw, "metadata", "--format", "{{xesam:url}}"],
+                text=True, stderr=subprocess.DEVNULL
+            ).strip().lower()
+            if "youtube" in url or "youtu.be" in url:
+                return "YouTube"
+            if "soundcloud" in url:
+                return "SoundCloud"
+            if "spotify" in url:
+                return "Spotify Web"
+        except (OSError, subprocess.SubprocessError):
+            pass
+        base = raw.split(".", 1)[0]
+        return base.capitalize()
+    base = raw.split(".", 1)[0]
+    return base.replace("_", " ").replace("-", " ").title()
+
+
+def _list_players():
     if not shutil.which("playerctl"):
-        return ""
+        return []
     try:
-        players = subprocess.check_output(["playerctl", "-l"], text=True, stderr=subprocess.DEVNULL).splitlines()
+        raw_list = [p.strip() for p in subprocess.check_output(["playerctl", "-l"], text=True, stderr=subprocess.DEVNULL).splitlines() if p.strip()]
     except (OSError, subprocess.SubprocessError):
-        return ""
-    if not players:
-        return ""
+        return []
+    out = []
+    seen_labels = {}
+    for raw in raw_list:
+        lbl = _friendly_player_label(raw)
+        if lbl in seen_labels:
+            seen_labels[lbl] += 1
+            lbl_disp = f"{lbl} {seen_labels[lbl]}"
+        else:
+            seen_labels[lbl] = 1
+            lbl_disp = lbl
+        out.append({"id": raw, "label": lbl_disp})
+    return out
+
+
+def _pick_player(source, players_info):
+    if not players_info:
+        return "", ""
+    players = [x["id"] for x in players_info]
+    labels = {x["id"]: x["label"] for x in players_info}
+    # Exact player match (1-click from dynamic switcher)
+    if source in labels:
+        return source, labels[source]
     if source == "spotify":
         for p in players:
             if "spotify" in p.lower():
-                return p
-        return ""
+                return p, labels[p]
+        return "", ""
     if source == "youtube":
         for p in players:
             pl = p.lower()
             if "firefox" in pl or "chromium" in pl or "chrome" in pl or "youtube" in pl:
-                return p
-        return ""
-    # source == "auto": only official music streaming apps & local music players (never browsers)
+                return p, labels[p]
+        return "", ""
+    # source == "auto": prefer playing music players, then any playing player, then first music player
     music_players = [p for p in players if not any(b in p.lower() for b in BROWSER_PLAYERS)]
-    if not music_players:
-        return ""
-    for p in music_players:
+    candidates = music_players if music_players else players
+    for p in candidates:
         try:
             st = subprocess.check_output(["playerctl", "-p", p, "status"], text=True, stderr=subprocess.DEVNULL).strip()
             if st == "Playing":
-                return p
+                return p, labels[p]
         except (OSError, subprocess.SubprocessError):
             pass
-    return music_players[0]
+    # Also fall back to any currently playing player if no non-browser music player is playing
+    for p in players:
+        try:
+            st = subprocess.check_output(["playerctl", "-p", p, "status"], text=True, stderr=subprocess.DEVNULL).strip()
+            if st == "Playing":
+                return p, labels[p]
+        except (OSError, subprocess.SubprocessError):
+            pass
+    p0 = candidates[0]
+    return p0, labels[p0]
 
 
-def _read_media(source):
-    player = _pick_player(source)
+def _read_media(source, players_info):
+    player, player_label = _pick_player(source, players_info)
     if not player:
-        return {"status": "Stopped", "title": "", "artist": "", "art": "", "pos": 0.0, "len": 0.0, "player": ""}
+        return {"status": "Stopped", "title": "", "artist": "", "art": "", "pos": 0.0, "len": 0.0, "player": "", "player_label": ""}
     try:
         def _q(*args):
             return subprocess.check_output(["playerctl", "-p", player, *args], text=True, stderr=subprocess.DEVNULL).strip()
@@ -394,9 +472,10 @@ def _read_media(source):
             "pos": pos,
             "len": length,
             "player": player,
+            "player_label": player_label,
         }
     except (OSError, subprocess.SubprocessError, ValueError):
-        return {"status": "Stopped", "title": "", "artist": "", "art": "", "pos": 0.0, "len": 0.0, "player": player}
+        return {"status": "Stopped", "title": "", "artist": "", "art": "", "pos": 0.0, "len": 0.0, "player": player, "player_label": player_label}
 
 
 def _read_os_info():
@@ -415,9 +494,12 @@ def _collect(source):
     ram_pct, ram_used, ram_total = _read_mem()
     bat, bat_status = _read_bat()
     disk_used, disk_total, disk_pct = _read_disk()
+    zram_pct, swap_pct, has_zram, has_swap = _read_swaps()
     ip_addr, rx, tx = _read_net()
     kernel = os.uname().release.split("-")[0]
     os_name, hostname, wm = _read_os_info()
+
+    players_info = _list_players()
 
     return {
         "cpu": _read_cpu(),
@@ -425,6 +507,10 @@ def _collect(source):
         "ram": ram_pct,
         "ram_used": ram_used,
         "ram_total": ram_total,
+        "zram_pct": zram_pct,
+        "swap_pct": swap_pct,
+        "has_zram": has_zram,
+        "has_swap": has_swap,
         "bat": bat,
         "bat_status": bat_status,
         "temp": _read_temp(),
@@ -443,7 +529,8 @@ def _collect(source):
         "dbs": _read_dbs(),
         "weather": _read_weather(),
         "holiday": _read_holiday(),
-        "media": _read_media(source),
+        "players": players_info,
+        "media": _read_media(source, players_info),
     }
 
 
@@ -451,8 +538,9 @@ def main():
     source = "auto"
     watch = "--watch" in sys.argv
     for a in sys.argv[1:]:
-        if a in ("auto", "youtube", "spotify"):
+        if not a.startswith("-"):
             source = a
+            break
 
     if not watch:
         print(json.dumps(_collect(source), separators=(",", ":")))
