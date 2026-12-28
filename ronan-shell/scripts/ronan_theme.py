@@ -4499,6 +4499,8 @@ def apply_kitty_theme(theme):
 
 _GTK_CYBER_START = "/* RONAN-CYBER-WINDOW-START */"
 _GTK_CYBER_END = "/* RONAN-CYBER-WINDOW-END */"
+_GTK_TRAFFIC_START = "/* RONAN-TRAFFIC-LIGHTS-START */"
+_GTK_TRAFFIC_END = "/* RONAN-TRAFFIC-LIGHTS-END */"
 _GTK_EXCLUDES = (
     ":not(#ronan-bar):not(#ronan-dock):not(#ronan-app-grid):not(#ronan-bsd-app-grid)"
     ":not(#ronan-launcher):not(#ronan-db-launcher):not(#ronan-bsd-launcher)"
@@ -4579,6 +4581,486 @@ def apply_gtk_cyber_window_theme(theme):
         new_text = (base + "\n" + block) if base else block
         if new_text != existing:
             _atomic_write(css_path, new_text)
+
+
+def _strip_gtk_traffic_block(css_text):
+    pattern = re.compile(
+        rf"\n*{re.escape(_GTK_TRAFFIC_START)}.*?{re.escape(_GTK_TRAFFIC_END)}\n*",
+        re.DOTALL,
+    )
+    cleaned = pattern.sub("\n", css_text or "")
+    cleaned = cleaned.rstrip()
+    return (cleaned + "\n") if cleaned else ""
+
+
+def apply_gtk_traffic_lights_theme(theme):
+    """Apply wallpaper-matched GTK colors.css and crisp 14x14 macOS-style traffic light buttons."""
+    bg_deep = theme.get("bg_deep", "#141524")
+    bg_surface = theme.get("bg_surface", "#1b1d30")
+    bg_card = theme.get("bg_card", "#24273e")
+    bg_card_alt = theme.get("bg_card_alt", bg_card)
+    txt = theme.get("text", "#f6ece4")
+    txt_hi = theme.get("text_bright", txt)
+    acc = theme.get("accent", "#f07c56")
+    acc_rgb = hex_to_rgb_css(acc)
+    red_c = theme.get("red", "#e05a58")
+    green_c = theme.get("green", "#88c9a1")
+    warn_c = theme.get("tertiary", "#f7c09a")
+
+    close_c = acc
+    min_c = warn_c
+    max_c = theme.get("aqua", theme.get("secondary", green_c))
+    glyph_c = bg_deep
+    dim_c = theme.get("dim", "#6d687d")
+
+    colors_css = (
+        f"/* Ronan Shell Dynamic GTK3 / GTK4 / Libadwaita Palette — {theme.get('name', theme.get('id', ''))} */\n\n"
+        f"@define-color accent_color {acc};\n"
+        f"@define-color accent_bg_color {acc};\n"
+        f"@define-color accent_fg_color {bg_deep};\n\n"
+        f"@define-color destructive_color {red_c};\n"
+        f"@define-color destructive_bg_color {red_c};\n"
+        f"@define-color destructive_fg_color {bg_deep};\n\n"
+        f"@define-color success_color {green_c};\n"
+        f"@define-color success_bg_color {green_c};\n"
+        f"@define-color success_fg_color {bg_deep};\n\n"
+        f"@define-color warning_color {warn_c};\n"
+        f"@define-color warning_bg_color {warn_c};\n"
+        f"@define-color warning_fg_color {bg_deep};\n\n"
+        f"@define-color error_color {red_c};\n"
+        f"@define-color error_bg_color {red_c};\n"
+        f"@define-color error_fg_color {bg_deep};\n\n"
+        f"@define-color window_bg_color {bg_deep};\n"
+        f"@define-color window_fg_color {txt};\n\n"
+        f"@define-color view_bg_color {bg_surface};\n"
+        f"@define-color view_fg_color {txt};\n\n"
+        f"@define-color headerbar_bg_color {bg_surface};\n"
+        f"@define-color headerbar_fg_color {txt};\n"
+        f"@define-color headerbar_border_color rgba({acc_rgb}, 0.22);\n"
+        f"@define-color headerbar_backdrop_color {bg_deep};\n"
+        f"@define-color headerbar_shade_color rgba(0, 0, 0, 0.40);\n\n"
+        f"@define-color card_bg_color {bg_card};\n"
+        f"@define-color card_fg_color {txt};\n"
+        f"@define-color card_shade_color rgba(0, 0, 0, 0.40);\n\n"
+        f"@define-color dialog_bg_color {bg_surface};\n"
+        f"@define-color dialog_fg_color {txt};\n\n"
+        f"@define-color popover_bg_color {bg_surface};\n"
+        f"@define-color popover_fg_color {txt};\n"
+        f"@define-color popover_shade_color rgba(0, 0, 0, 0.48);\n\n"
+        f"@define-color sidebar_bg_color {bg_surface};\n"
+        f"@define-color sidebar_fg_color {txt};\n"
+        f"@define-color sidebar_backdrop_color {bg_deep};\n"
+        f"@define-color sidebar_border_color rgba({acc_rgb}, 0.16);\n\n"
+        f"@define-color thumbnail_bg_color {bg_card_alt};\n"
+        f"@define-color thumbnail_fg_color {txt};\n\n"
+        f"@define-color shade_color rgba(0, 0, 0, 0.48);\n"
+        f"@define-color scrollbar_outline_color rgba({acc_rgb}, 0.22);\n\n"
+        f"popover contents,\n"
+        f"popover > contents,\n"
+        f"menu,\n"
+        f".menu,\n"
+        f".context-menu {{\n"
+        f"  background-color: {bg_surface};\n"
+        f"  color: {txt};\n"
+        f"  border: 1px solid rgba({acc_rgb}, 0.28);\n"
+        f"  border-radius: 10px;\n"
+        f"}}\n\n"
+        f"menuitem:hover,\n"
+        f"modelbutton:hover,\n"
+        f"menu menuitem:hover {{\n"
+        f"  background-color: rgba({acc_rgb}, 0.20);\n"
+        f"  color: {txt_hi};\n"
+        f"}}\n\n"
+        f"entry:focus,\n"
+        f"textview:focus {{\n"
+        f"  border-color: {acc};\n"
+        f"  outline-color: rgba({acc_rgb}, 0.55);\n"
+        f"}}\n\n"
+        f"selection,\n"
+        f"*:selected {{\n"
+        f"  background-color: rgba({acc_rgb}, 0.28);\n"
+        f"  color: {txt_hi};\n"
+        f"}}\n\n"
+        f"scrollbar slider {{\n"
+        f"  background-color: rgba({acc_rgb}, 0.28);\n"
+        f"  border-radius: 99px;\n"
+        f"  min-width: 6px;\n"
+        f"  min-height: 6px;\n"
+        f"}}\n\n"
+        f"scrollbar slider:hover {{\n"
+        f"  background-color: rgba({acc_rgb}, 0.58);\n"
+        f"}}\n"
+    )
+
+    def _circle_svg(fill, glyph="", fill_opacity="1.0"):
+        return (
+            '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 14 14">\n'
+            f'  <circle cx="7" cy="7" r="6.25" fill="{fill}" fill-opacity="{fill_opacity}" '
+            'stroke="#000000" stroke-opacity="0.28" stroke-width="0.75"/>\n'
+            f'{glyph}'
+            '</svg>\n'
+        )
+
+    glyph_close = (
+        f'  <path d="M4.6 4.6 L9.4 9.4 M9.4 4.6 L4.6 9.4" '
+        f'stroke="{glyph_c}" stroke-width="1.45" stroke-linecap="round"/>\n'
+    )
+    glyph_min = (
+        f'  <path d="M4.2 7 L9.8 7" '
+        f'stroke="{glyph_c}" stroke-width="1.45" stroke-linecap="round"/>\n'
+    )
+    glyph_max = (
+        f'  <path d="M4.4 7 L9.6 7 M7 4.4 L7 9.6" '
+        f'stroke="{glyph_c}" stroke-width="1.45" stroke-linecap="round"/>\n'
+    )
+
+    svg_files = {
+        "tl-close.svg": _circle_svg(close_c),
+        "tl-close-hover.svg": _circle_svg(close_c, glyph_close),
+        "tl-minimize.svg": _circle_svg(min_c),
+        "tl-minimize-hover.svg": _circle_svg(min_c, glyph_min),
+        "tl-maximize.svg": _circle_svg(max_c),
+        "tl-maximize-hover.svg": _circle_svg(max_c, glyph_max),
+        "tl-backdrop.svg": _circle_svg(dim_c, fill_opacity="0.45"),
+    }
+
+    targets = (
+        os.path.expanduser("~/.config/gtk-3.0/gtk.css"),
+        os.path.expanduser("~/.config/gtk-4.0/gtk.css"),
+    )
+    for css_path in targets:
+        parent = os.path.dirname(os.path.realpath(css_path))
+        if not os.path.isdir(parent):
+            continue
+        _atomic_write(os.path.join(parent, "colors.css"), colors_css)
+        assets_dir = os.path.join(parent, "assets")
+        os.makedirs(assets_dir, exist_ok=True)
+        for fname, svg_content in svg_files.items():
+            _atomic_write(os.path.join(assets_dir, fname), svg_content)
+
+        def _u(name):
+            return f'url("file://{assets_dir}/{name}")'
+
+        block = (
+            f"{_GTK_TRAFFIC_START}\n"
+            f"windowcontrols {{\n"
+            f"  border-spacing: 0;\n"
+            f"}}\n"
+            f"headerbar windowcontrols > button.close,\n"
+            f"headerbar windowcontrols > button.minimize,\n"
+            f"headerbar windowcontrols > button.maximize,\n"
+            f"windowcontrols > button.close,\n"
+            f"windowcontrols > button.minimize,\n"
+            f"windowcontrols > button.maximize,\n"
+            f"headerbar button.titlebutton.close,\n"
+            f"headerbar button.titlebutton.minimize,\n"
+            f"headerbar button.titlebutton.maximize,\n"
+            f".titlebar button.titlebutton.close,\n"
+            f".titlebar button.titlebutton.minimize,\n"
+            f".titlebar button.titlebutton.maximize {{\n"
+            f"  min-width: 20px;\n"
+            f"  min-height: 20px;\n"
+            f"  padding: 0;\n"
+            f"  margin: 0 2px;\n"
+            f"  border: none;\n"
+            f"  border-radius: 999px;\n"
+            f"  background-color: transparent;\n"
+            f"  background-position: center;\n"
+            f"  background-repeat: no-repeat;\n"
+            f"  background-size: 14px 14px;\n"
+            f"  box-shadow: none;\n"
+            f"  outline: none;\n"
+            f"  color: transparent;\n"
+            f"  -gtk-icon-shadow: none;\n"
+            f"  text-shadow: none;\n"
+            f"}}\n"
+            f"headerbar windowcontrols > button.close > image,\n"
+            f"headerbar windowcontrols > button.minimize > image,\n"
+            f"headerbar windowcontrols > button.maximize > image,\n"
+            f"windowcontrols > button.close > image,\n"
+            f"windowcontrols > button.minimize > image,\n"
+            f"windowcontrols > button.maximize > image,\n"
+            f"headerbar button.titlebutton.close > image,\n"
+            f"headerbar button.titlebutton.minimize > image,\n"
+            f"headerbar button.titlebutton.maximize > image,\n"
+            f".titlebar button.titlebutton.close > image,\n"
+            f".titlebar button.titlebutton.minimize > image,\n"
+            f".titlebar button.titlebutton.maximize > image {{\n"
+            f"  opacity: 0;\n"
+            f"  min-width: 0;\n"
+            f"  min-height: 0;\n"
+            f"}}\n"
+            f"headerbar windowcontrols > button.close,\n"
+            f"headerbar windowcontrols > button.close:disabled,\n"
+            f"windowcontrols > button.close,\n"
+            f"windowcontrols > button.close:disabled,\n"
+            f"headerbar button.titlebutton.close,\n"
+            f".titlebar button.titlebutton.close {{\n"
+            f"  opacity: 1;\n"
+            f"  background-color: transparent;\n"
+            f"  background-image: {_u('tl-close.svg')};\n"
+            f"}}\n"
+            f"headerbar windowcontrols > button.close:hover,\n"
+            f"headerbar windowcontrols > button.close:backdrop:hover,\n"
+            f"windowcontrols > button.close:hover,\n"
+            f"windowcontrols > button.close:backdrop:hover,\n"
+            f"headerbar button.titlebutton.close:hover,\n"
+            f"headerbar button.titlebutton.close:backdrop:hover,\n"
+            f".titlebar button.titlebutton.close:hover,\n"
+            f".titlebar button.titlebutton.close:backdrop:hover {{\n"
+            f"  opacity: 1;\n"
+            f"  background-color: transparent;\n"
+            f"  background-image: {_u('tl-close-hover.svg')};\n"
+            f"}}\n"
+            f"headerbar windowcontrols > button.minimize,\n"
+            f"headerbar windowcontrols > button.minimize:disabled,\n"
+            f"headerbar windowcontrols > button.minimize:disabled:not(:checked):not(.raised):not(.suggested-action):not(.destructive-action):not(.opaque),\n"
+            f"windowcontrols > button.minimize,\n"
+            f"windowcontrols > button.minimize:disabled,\n"
+            f"windowcontrols > button.minimize:disabled:not(:checked),\n"
+            f"headerbar button.titlebutton.minimize,\n"
+            f"headerbar button.titlebutton.minimize:disabled,\n"
+            f".titlebar button.titlebutton.minimize,\n"
+            f".titlebar button.titlebutton.minimize:disabled {{\n"
+            f"  filter: none;\n"
+            f"  opacity: 1;\n"
+            f"  background-color: transparent;\n"
+            f"  background-image: {_u('tl-minimize.svg')};\n"
+            f"}}\n"
+            f"headerbar windowcontrols > button.minimize:hover,\n"
+            f"headerbar windowcontrols > button.minimize:disabled:hover,\n"
+            f"headerbar windowcontrols > button.minimize:disabled:not(:checked):not(.raised):not(.suggested-action):not(.destructive-action):not(.opaque):hover,\n"
+            f"headerbar windowcontrols > button.minimize:backdrop:hover,\n"
+            f"windowcontrols > button.minimize:hover,\n"
+            f"windowcontrols > button.minimize:backdrop:hover,\n"
+            f"headerbar button.titlebutton.minimize:hover,\n"
+            f"headerbar button.titlebutton.minimize:backdrop:hover,\n"
+            f".titlebar button.titlebutton.minimize:hover,\n"
+            f".titlebar button.titlebutton.minimize:backdrop:hover {{\n"
+            f"  filter: none;\n"
+            f"  opacity: 1;\n"
+            f"  background-color: transparent;\n"
+            f"  background-image: {_u('tl-minimize-hover.svg')};\n"
+            f"}}\n"
+            f"headerbar windowcontrols > button.maximize,\n"
+            f"headerbar windowcontrols > button.maximize:disabled,\n"
+            f"windowcontrols > button.maximize,\n"
+            f"windowcontrols > button.maximize:disabled,\n"
+            f"headerbar button.titlebutton.maximize,\n"
+            f".titlebar button.titlebutton.maximize {{\n"
+            f"  opacity: 1;\n"
+            f"  background-color: transparent;\n"
+            f"  background-image: {_u('tl-maximize.svg')};\n"
+            f"}}\n"
+            f"headerbar windowcontrols > button.maximize:hover,\n"
+            f"headerbar windowcontrols > button.maximize:backdrop:hover,\n"
+            f"windowcontrols > button.maximize:hover,\n"
+            f"windowcontrols > button.maximize:backdrop:hover,\n"
+            f"headerbar button.titlebutton.maximize:hover,\n"
+            f"headerbar button.titlebutton.maximize:backdrop:hover,\n"
+            f".titlebar button.titlebutton.maximize:hover,\n"
+            f".titlebar button.titlebutton.maximize:backdrop:hover {{\n"
+            f"  opacity: 1;\n"
+            f"  background-color: transparent;\n"
+            f"  background-image: {_u('tl-maximize-hover.svg')};\n"
+            f"}}\n"
+            f"headerbar windowcontrols > button.close:backdrop,\n"
+            f"headerbar windowcontrols > button.minimize:backdrop,\n"
+            f"headerbar windowcontrols > button.maximize:backdrop,\n"
+            f"windowcontrols > button.close:backdrop,\n"
+            f"windowcontrols > button.minimize:backdrop,\n"
+            f"windowcontrols > button.maximize:backdrop,\n"
+            f"headerbar button.titlebutton.close:backdrop,\n"
+            f"headerbar button.titlebutton.minimize:backdrop,\n"
+            f"headerbar button.titlebutton.maximize:backdrop,\n"
+            f".titlebar button.titlebutton.close:backdrop,\n"
+            f".titlebar button.titlebutton.minimize:backdrop,\n"
+            f".titlebar button.titlebutton.maximize:backdrop {{\n"
+            f"  opacity: 1;\n"
+            f"  background-color: transparent;\n"
+            f"  background-image: {_u('tl-backdrop.svg')};\n"
+            f"}}\n"
+            f"{_GTK_TRAFFIC_END}\n"
+        )
+
+        existing = ""
+        if os.path.isfile(css_path):
+            try:
+                with open(css_path, "r", encoding="utf-8") as fh:
+                    existing = fh.read()
+            except OSError:
+                existing = ""
+        base = _strip_gtk_traffic_block(existing)
+        new_text = (base + "\n" + block) if base else block
+        if new_text != existing:
+            _atomic_write(css_path, new_text)
+
+    # Sync wallpaper-matched traffic lights to Firefox userChrome.css
+    import glob
+    import urllib.parse
+
+    ff_patterns = (
+        os.path.expanduser("~/.config/mozilla/firefox/*/chrome/userChrome.css"),
+        os.path.expanduser("~/.mozilla/firefox/*/chrome/userChrome.css"),
+    )
+    ff_block = (
+        f"{_GTK_TRAFFIC_START}\n"
+        f".titlebar-buttonbox {{\n"
+        f"  align-items: center !important;\n"
+        f"  gap: 7px !important;\n"
+        f"  margin-inline: 10px 8px !important;\n"
+        f"}}\n"
+        f".titlebar-button {{\n"
+        f"  appearance: none !important;\n"
+        f"  -moz-appearance: none !important;\n"
+        f"  width: 14px !important;\n"
+        f"  height: 14px !important;\n"
+        f"  min-width: 14px !important;\n"
+        f"  min-height: 14px !important;\n"
+        f"  max-width: 14px !important;\n"
+        f"  max-height: 14px !important;\n"
+        f"  padding: 0 !important;\n"
+        f"  margin: 0 !important;\n"
+        f"  border: none !important;\n"
+        f"  border-radius: 999px !important;\n"
+        f"  background-color: transparent !important;\n"
+        f"  background-position: center !important;\n"
+        f"  background-repeat: no-repeat !important;\n"
+        f"  background-size: 14px 14px !important;\n"
+        f"  box-shadow: none !important;\n"
+        f"  list-style-image: none !important;\n"
+        f"}}\n"
+        f".titlebar-button > .toolbarbutton-icon {{\n"
+        f"  display: none !important;\n"
+        f"  opacity: 0 !important;\n"
+        f"}}\n"
+        f".titlebar-close {{\n"
+        f"  background-image: url(\"assets/tl-close.svg\") !important;\n"
+        f"}}\n"
+        f".titlebar-close:hover,\n"
+        f":-moz-window-inactive .titlebar-close:hover {{\n"
+        f"  background-image: url(\"assets/tl-close-hover.svg\") !important;\n"
+        f"}}\n"
+        f".titlebar-min {{\n"
+        f"  background-image: url(\"assets/tl-minimize.svg\") !important;\n"
+        f"}}\n"
+        f".titlebar-min:hover,\n"
+        f":-moz-window-inactive .titlebar-min:hover {{\n"
+        f"  background-image: url(\"assets/tl-minimize-hover.svg\") !important;\n"
+        f"}}\n"
+        f".titlebar-max,\n"
+        f".titlebar-restore {{\n"
+        f"  background-image: url(\"assets/tl-maximize.svg\") !important;\n"
+        f"}}\n"
+        f".titlebar-max:hover,\n"
+        f".titlebar-restore:hover,\n"
+        f":-moz-window-inactive .titlebar-max:hover,\n"
+        f":-moz-window-inactive .titlebar-restore:hover {{\n"
+        f"  background-image: url(\"assets/tl-maximize-hover.svg\") !important;\n"
+        f"}}\n"
+        f":-moz-window-inactive .titlebar-button {{\n"
+        f"  background-image: url(\"assets/tl-backdrop.svg\") !important;\n"
+        f"}}\n"
+        f"{_GTK_TRAFFIC_END}\n"
+    )
+    for pat in ff_patterns:
+        for uc_path in glob.glob(pat):
+            chrome_dir = os.path.dirname(os.path.realpath(uc_path))
+            ff_assets = os.path.join(chrome_dir, "assets")
+            os.makedirs(ff_assets, exist_ok=True)
+            for fname, svg_content in svg_files.items():
+                _atomic_write(os.path.join(ff_assets, fname), svg_content)
+            try:
+                with open(uc_path, "r", encoding="utf-8") as fh:
+                    existing_uc = fh.read()
+            except OSError:
+                existing_uc = ""
+            base_uc = _strip_gtk_traffic_block(existing_uc)
+            new_uc = (base_uc + "\n" + ff_block) if base_uc else ff_block
+            if new_uc != existing_uc:
+                _atomic_write(uc_path, new_uc)
+
+    # Sync wallpaper-matched traffic lights to Vesktop quickCss.css
+    vesktop_css = os.path.expanduser("~/.config/vesktop/settings/quickCss.css")
+    if os.path.isdir(os.path.dirname(vesktop_css)):
+        def _data_svg(name):
+            return f'url("data:image/svg+xml,{urllib.parse.quote(svg_files[name].strip())}")'
+
+        vk_block = (
+            f"{_GTK_TRAFFIC_START}\n"
+            f'div[class*="winButtons_"] {{\n'
+            f"  gap: 8px !important;\n"
+            f"  padding-inline: 10px !important;\n"
+            f"  align-items: center !important;\n"
+            f"}}\n"
+            f'div[class*="winButton_"] {{\n'
+            f"  width: 14px !important;\n"
+            f"  height: 14px !important;\n"
+            f"  border-radius: 999px !important;\n"
+            f"  background-color: transparent !important;\n"
+            f"  background-position: center !important;\n"
+            f"  background-repeat: no-repeat !important;\n"
+            f"  background-size: 14px 14px !important;\n"
+            f"}}\n"
+            f'div[class*="winButton_"] > svg {{\n'
+            f"  display: none !important;\n"
+            f"}}\n"
+            f'div[class*="winButtonClose_"] {{\n'
+            f"  background-image: {_data_svg('tl-close.svg')} !important;\n"
+            f"}}\n"
+            f'div[class*="winButtonClose_"]:hover {{\n'
+            f"  background-image: {_data_svg('tl-close-hover.svg')} !important;\n"
+            f"}}\n"
+            f'div[class*="winButtonMinMax_"]:nth-of-type(2) {{\n'
+            f"  background-image: {_data_svg('tl-maximize.svg')} !important;\n"
+            f"}}\n"
+            f'div[class*="winButtonMinMax_"]:nth-of-type(2):hover {{\n'
+            f"  background-image: {_data_svg('tl-maximize-hover.svg')} !important;\n"
+            f"}}\n"
+            f'div[class*="winButtonMinMax_"]:nth-of-type(3) {{\n'
+            f"  background-image: {_data_svg('tl-minimize.svg')} !important;\n"
+            f"}}\n"
+            f'div[class*="winButtonMinMax_"]:nth-of-type(3):hover {{\n'
+            f"  background-image: {_data_svg('tl-minimize-hover.svg')} !important;\n"
+            f"}}\n"
+            f"{_GTK_TRAFFIC_END}\n"
+        )
+        try:
+            with open(vesktop_css, "r", encoding="utf-8") as fh:
+                existing_vk = fh.read()
+        except OSError:
+            existing_vk = ""
+        base_vk = _strip_gtk_traffic_block(existing_vk)
+        new_vk = (base_vk + "\n" + vk_block) if base_vk else vk_block
+        if new_vk != existing_vk:
+            _atomic_write(vesktop_css, new_vk)
+
+    for ini_path in (
+        os.path.expanduser("~/.config/gtk-3.0/settings.ini"),
+        os.path.expanduser("~/.config/gtk-4.0/settings.ini"),
+    ):
+        if os.path.isfile(ini_path):
+            try:
+                with open(ini_path, "r", encoding="utf-8") as fh:
+                    ini_txt = fh.read()
+                new_ini = re.sub(
+                    r"^gtk-decoration-layout=.*$",
+                    "gtk-decoration-layout=close,minimize,maximize:",
+                    ini_txt,
+                    flags=re.MULTILINE,
+                )
+                if new_ini != ini_txt:
+                    _atomic_write(ini_path, new_ini)
+            except OSError:
+                pass
+    if shutil.which("gsettings"):
+        ronan_common.run_output(
+            "gsettings",
+            "set",
+            "org.gnome.desktop.wm.preferences",
+            "button-layout",
+            "close,minimize,maximize:",
+        )
 
 
 def apply_hyprlock_theme(theme):
@@ -5213,6 +5695,7 @@ def apply_theme(theme_id, sync_wallpaper=None, notify=False):
     apply_niri_theme(t)
     apply_kitty_theme(t)
     apply_gtk_cyber_window_theme(t)
+    apply_gtk_traffic_lights_theme(t)
     apply_hyprlock_theme(t)
     apply_starship_theme(t)
     apply_fastfetch_theme(t)

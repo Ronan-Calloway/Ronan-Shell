@@ -9,6 +9,9 @@ Conflicts=niri-shutdown.target
 Type=oneshot
 RemainAfterExit=yes
 KillMode=none
+OOMPolicy=continue
+OOMScoreAdjust=-500
+ManagedOOMPreference=avoid
 ExecStart=/bin/sh %h/.config/ronan-shell/scripts/start-components.sh
 ExecStop=/bin/sh %h/.config/ronan-shell/scripts/stop-components.sh
 
