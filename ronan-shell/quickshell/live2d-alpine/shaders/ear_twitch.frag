@@ -13,6 +13,7 @@ layout(std140, binding = 0) uniform buf {
     float uDirY;
     float uSpan;
     float uAspect;
+    float uPull;
 };
 
 layout(binding = 1) uniform sampler2D source;
@@ -26,9 +27,9 @@ void main() {
     float along = dot(rel, dir);
     float u = clamp(along / max(uSpan, 0.001), 0.0, 1.0);
 
-    // Base anchored solidly at hair tuft; nonlinear tip-weighted rotation + subtle tip curl
+    // Base anchored solidly at hair tuft; nonlinear tip-weighted rotation + elastic drag bend
     float w = pow(u, 1.6);
-    float angle = -uBend * (0.14 * w + 0.05 * u);
+    float angle = -(uBend + uPull) * (0.14 * w + 0.05 * u);
     float ca = cos(angle);
     float sa = sin(angle);
     vec2 rotRel = vec2(

@@ -21,10 +21,14 @@ ShellRoot {
     id: host
 
     // Shared Wayland desktop pointer bus so full-screen bottom overlays (VectorHud)
-    // can forward cursor coordinates to the eye-tracker without stealing clicks.
+    // can forward cursor coordinates and ear drag presses without stealing HUD clicks.
     property real desktopMouseX: -1
     property real desktopMouseY: -1
     property bool desktopMouseActive: false
+    property bool desktopInteractive: live2dMod.isActive
+    property bool desktopMousePressed: false
+    property real desktopPressX: -1
+    property real desktopPressY: -1
 
     readonly property bool enableDashboard: (Quickshell.env("RONAN_QS_ENABLE_DASHBOARD") || "1") !== "0"
     readonly property bool enableWidgets: (Quickshell.env("RONAN_QS_ENABLE_WIDGETS") || "1") !== "0"
