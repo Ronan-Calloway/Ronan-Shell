@@ -1248,6 +1248,18 @@ def main(argv: list[str]) -> None:
                         ["/usr/bin/qs", "-p", qs_dir, "ipc", "call", "eye-tracker", "setEnabled", "true" if val else "false"],
                         timeout=2.0,
                     )
+                elif key == "snow_fx":
+                    qs_dir = str(CONFIG_DIR / "quickshell")
+                    _run_text(
+                        ["/usr/bin/qs", "-p", qs_dir, "ipc", "call", "snow-fx", "setEnabled", "true" if val else "false"],
+                        timeout=2.0,
+                    )
+                elif key in ("snow_intensity", "snow_avoid_center"):
+                    qs_dir = str(CONFIG_DIR / "quickshell")
+                    _run_text(
+                        ["/usr/bin/qs", "-p", qs_dir, "ipc", "call", "snow-fx", "reload"],
+                        timeout=2.0,
+                    )
             _out({"ok": True, "settings": cfg})
             return
 

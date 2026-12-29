@@ -7,6 +7,7 @@ import Quickshell
 import "dock" as DockMod
 import "widgets" as WidgetsMod
 import "eye-tracker" as EyeTrackerMod
+import "snow-fx" as SnowFxMod
 import "dashboard" as DashboardMod
 import "bar-popups" as BarPopupsMod
 import "menus" as MenusMod
@@ -31,6 +32,8 @@ ShellRoot {
     EyeTrackerMod.Module {
         pointerBus: host
     }
+
+    SnowFxMod.Module {}
 
     LazyLoader {
         active: host.enableDock
