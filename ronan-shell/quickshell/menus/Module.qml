@@ -74,18 +74,24 @@ Scope {
         return (typeof v === "string" && v.length > 0) ? v : fallback
     }
 
+    function mixColor(a, b, t) {
+        const ca = (typeof a === "string") ? Qt.color(a) : a
+        const cb = (typeof b === "string") ? Qt.color(b) : b
+        return Qt.rgba(ca.r + (cb.r - ca.r) * t, ca.g + (cb.g - ca.g) * t, ca.b + (cb.b - ca.b) * t, ca.a + (cb.a - ca.a) * t)
+    }
+
     function withAlpha(c, a) {
         return Qt.rgba(c.r, c.g, c.b, a)
     }
 
-    // ---- Modern Warm Obsidian & Amber Glass palette ----
+    // ---- Wallpaper-adaptive dynamic palette (matches Wallswitch / Theme) ----
     readonly property color cBgDeep: palColor("surface", "#141210")
     readonly property color cBgCard: palColor("surface_container", "#1d1a16")
     readonly property color cBgSoft: palColor("surface_container_high", "#2a251e")
     readonly property color cHover: withAlpha(cBgSoft, 0.62)
-    readonly property color cText: "#ff4d5a"
-    readonly property color cSub: "#ff7a84"
-    readonly property color cMuted: "#d95b66"
+    readonly property color cText: palColor("on_surface", "#f5f1e6")
+    readonly property color cSub: palColor("on_surface_variant", "#c4bba8")
+    readonly property color cMuted: mixColor(cSub, cBgDeep, 0.30)
     readonly property color cAccent: palColor("primary", "#f5bf56")
     readonly property color cOnAccent: palColor("on_primary", "#141210")
     readonly property color cOutline: palColor("outline", "#524738")

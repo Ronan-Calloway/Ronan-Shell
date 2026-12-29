@@ -17,6 +17,7 @@ Scope {
     property bool featureEnabled: true
     readonly property string homeDir: Quickshell.env("HOME") || ""
     readonly property string currentWpFile: homeDir + "/.config/ronan-shell/current-wallpaper"
+    readonly property string settingsFilePath: homeDir + "/.config/ronan-shell/shell-settings.json"
     readonly property string targetWpName: "12-alpine-mechanic-8K.png"
     readonly property bool forcePreview: Quickshell.env("RONAN_EYE_FORCE") === "1"
 
@@ -43,6 +44,30 @@ Scope {
         printErrors: false
         onFileChanged: reload()
     }
+
+    // Watch persistent shell-settings.json for appearance.eye_tracker toggle
+    FileView {
+        id: settingsFile
+        path: root.settingsFilePath
+        watchChanges: true
+        blockLoading: true
+        printErrors: false
+        onFileChanged: reload()
+    }
+
+    readonly property bool settingEnabled: {
+        const raw = settingsFile.text()
+        if (!raw || raw.length === 0) return true
+        try {
+            const obj = JSON.parse(raw)
+            if (obj && obj.appearance && obj.appearance.eye_tracker !== undefined) {
+                return Boolean(obj.appearance.eye_tracker)
+            }
+        } catch (e) {}
+        return true
+    }
+
+    readonly property bool isActive: root.featureEnabled && root.settingEnabled && root.wallpaperMatches
 
     readonly property bool wallpaperMatches: {
         if (root.forcePreview) return true
@@ -101,11 +126,13 @@ Scope {
             root.gazeY = Math.max(-1.0, Math.min(1.0, gy))
         }
         function status(): string {
-            return (root.featureEnabled && root.wallpaperMatches) ? "active" : "idle"
+            return root.isActive ? "active" : "idle"
         }
         function debug(): string {
             return JSON.stringify({
-                active: root.featureEnabled && root.wallpaperMatches,
+                active: root.isActive,
+                settingEnabled: root.settingEnabled,
+                featureEnabled: root.featureEnabled,
                 screenW: win.width,
                 screenH: win.height,
                 wpScale: Number(win.wpScale.toFixed(4)),
@@ -120,7 +147,7 @@ Scope {
 
     PanelWindow {
         id: win
-        visible: root.featureEnabled && root.wallpaperMatches
+        visible: root.isActive
         screen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
         anchors { top: true; bottom: true; left: true; right: true }
         color: "transparent"

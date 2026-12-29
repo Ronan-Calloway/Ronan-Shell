@@ -1015,6 +1015,30 @@ Item {
             spacing: 16
 
             SettingGroup {
+                title: "Interactive Wallpaper Effects"
+                cardColor: root.withAlpha(root.cBgCard, 0.72)
+                borderColor: root.cBorder
+                titleColor: root.cSub
+
+                SettingRow {
+                    title: "Wallpaper Eye-Tracking"
+                    description: "Character eyes smoothly follow the desktop cursor on Alpine Mechanic wallpaper (auto-hides on other wallpapers)"
+                    isLast: true
+                    textColor: root.cText; descColor: root.cSub; dividerColor: root.cDivider
+                    StatusBadge {
+                        text: Boolean(root.cfgAppearance("eye_tracker", true)) ? "Active" : "Off"
+                        variant: Boolean(root.cfgAppearance("eye_tracker", true)) ? "ok" : "neutral"
+                        okColor: root.cGreen
+                    }
+                    ToggleSwitch {
+                        checked: Boolean(root.cfgAppearance("eye_tracker", true))
+                        accentColor: root.cAccent; checkedKnobColor: root.cOnAccent
+                        onToggled: (v) => root.setSetting("appearance", "eye_tracker", v)
+                    }
+                }
+            }
+
+            SettingGroup {
                 title: "Native Wayland-EGL Shader Overlay"
                 cardColor: root.withAlpha(root.cBgCard, 0.72)
                 borderColor: root.cBorder
