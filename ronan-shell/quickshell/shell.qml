@@ -6,6 +6,7 @@ import QtQuick
 import Quickshell
 import "dock" as DockMod
 import "widgets" as WidgetsMod
+import "eye-tracker" as EyeTrackerMod
 import "dashboard" as DashboardMod
 import "bar-popups" as BarPopupsMod
 import "menus" as MenusMod
@@ -20,6 +21,8 @@ ShellRoot {
     readonly property bool enableDashboard: (Quickshell.env("RONAN_QS_ENABLE_DASHBOARD") || "1") !== "0"
     readonly property bool enableWidgets: (Quickshell.env("RONAN_QS_ENABLE_WIDGETS") || "1") !== "0"
     readonly property bool enableDock: (Quickshell.env("RONAN_QS_ENABLE_DOCK") || "1") !== "0"
+
+    EyeTrackerMod.Module {}
 
     LazyLoader {
         active: host.enableDock

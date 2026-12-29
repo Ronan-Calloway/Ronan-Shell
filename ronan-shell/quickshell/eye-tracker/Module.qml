@@ -1,10 +1,7 @@
-// Ronan Shell — Interactive Eye-Tracking & Blinking Wallpaper Overlay
+// Ronan Shell — Interactive Gaze-Only Eye-Tracking Wallpaper Overlay
 // Targets: 12-alpine-mechanic-8K.png (auto-hides on any other wallpaper).
 // Pure Wayland (no sudo / no /dev/input): tracks cursor whenever pointer hovers
 // the desktop layer, smoothly returning to neutral when entering app windows.
-//
-// Standalone test:
-//   /usr/bin/qs -p ~/Ronan-Shell-Workspace/ronan-shell/quickshell/eye-tracker
 
 import QtQuick
 import QtQuick.Effects
@@ -52,40 +49,15 @@ Scope {
     }
 
     // Normalized gaze direction (-1 .. +1) with smooth damping
-    property real targetGazeX: 0.0
-    property real targetGazeY: 0.0
     property real gazeX: 0.0
     property real gazeY: 0.0
 
     Behavior on gazeX { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
     Behavior on gazeY { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
 
-    // Natural blink progress (0 = open, 1 = closed)
-    property real blinkProgress: 0.0
-
-    SequentialAnimation {
-        id: blinkAnim
-        NumberAnimation { target: root; property: "blinkProgress"; to: 1.0; duration: 65; easing.type: Easing.InQuad }
-        PauseAnimation { duration: 40 }
-        NumberAnimation { target: root; property: "blinkProgress"; to: 0.0; duration: 95; easing.type: Easing.OutCubic }
-    }
-
-    Timer {
-        id: blinkTimer
-        interval: 4200
-        running: root.featureEnabled && root.wallpaperMatches
-        repeat: true
-        onTriggered: {
-            blinkAnim.restart()
-            // Randomize natural interval between 3.2s and 6.5s
-            interval = 3200 + Math.floor(Math.random() * 3300)
-        }
-    }
-
     IpcHandler {
         target: "eye-tracker"
         function setEnabled(on: bool): void { root.featureEnabled = on }
-        function blinkNow(): void { blinkAnim.restart() }
         function status(): string {
             return (root.featureEnabled && root.wallpaperMatches) ? "active" : "idle"
         }
@@ -121,7 +93,6 @@ Scope {
                 const dy = point.position.y - win.eyeCenterScreenY
                 const radiusX = Math.max(180, win.width * 0.42)
                 const radiusY = Math.max(140, win.height * 0.42)
-                // Soft elliptical clamp so extreme edges keep gaze natural
                 let nx = dx / radiusX
                 let ny = dy / radiusY
                 const mag = Math.hypot(nx, ny)
@@ -129,15 +100,11 @@ Scope {
                     nx /= mag
                     ny /= mag
                 }
-                root.targetGazeX = nx
-                root.targetGazeY = ny
                 root.gazeX = nx
                 root.gazeY = ny
             }
             onHoveredChanged: {
                 if (!hovered) {
-                    root.targetGazeX = 0.0
-                    root.targetGazeY = 0.0
                     root.gazeX = 0.0
                     root.gazeY = 0.0
                 }
@@ -189,15 +156,6 @@ Scope {
                     source: Qt.resolvedUrl("assets/left_iris.png")
                     smooth: true
                 }
-                Image {
-                    visible: root.blinkProgress > 0.01
-                    x: 0
-                    y: -140.0 * (1.0 - root.blinkProgress) * win.wpScale
-                    width: parent.width
-                    height: parent.height
-                    source: Qt.resolvedUrl("assets/left_lid.png")
-                    smooth: true
-                }
             }
 
             // ---- RIGHT EYE ----
@@ -235,15 +193,6 @@ Scope {
                     width: parent.width
                     height: parent.height
                     source: Qt.resolvedUrl("assets/right_iris.png")
-                    smooth: true
-                }
-                Image {
-                    visible: root.blinkProgress > 0.01
-                    x: 0
-                    y: -136.0 * (1.0 - root.blinkProgress) * win.wpScale
-                    width: parent.width
-                    height: parent.height
-                    source: Qt.resolvedUrl("assets/right_lid.png")
                     smooth: true
                 }
             }
