@@ -1110,7 +1110,6 @@ Item {
                 SettingRow {
                     title: "Wallpaper Eye-Tracking"
                     description: "Character eyes smoothly follow the desktop cursor on Alpine Mechanic wallpaper (auto-hides on other wallpapers)"
-                    isLast: true
                     textColor: root.cText; descColor: root.cSub; dividerColor: root.cDivider
                     StatusBadge {
                         text: Boolean(root.cfgAppearance("eye_tracker", true)) ? "Active" : "Off"
@@ -1121,6 +1120,50 @@ Item {
                         checked: Boolean(root.cfgAppearance("eye_tracker", true))
                         accentColor: root.cAccent; checkedKnobColor: root.cOnAccent
                         onToggled: (v) => root.setSetting("appearance", "eye_tracker", v)
+                    }
+                }
+
+                SettingRow {
+                    title: "Ambient Snowfall"
+                    description: "Gentle alpine snow particles framing the edges of your desktop wallpaper"
+                    textColor: root.cText; descColor: root.cSub; dividerColor: root.cDivider
+                    StatusBadge {
+                        text: Boolean(root.cfgAppearance("snow_fx", true)) ? "Active" : "Off"
+                        variant: Boolean(root.cfgAppearance("snow_fx", true)) ? "ok" : "neutral"
+                        okColor: root.cGreen
+                    }
+                    ToggleSwitch {
+                        checked: Boolean(root.cfgAppearance("snow_fx", true))
+                        accentColor: root.cAccent; checkedKnobColor: root.cOnAccent
+                        onToggled: (v) => root.setSetting("appearance", "snow_fx", v)
+                    }
+                }
+
+                SettingRow {
+                    title: "Snowfall Intensity"
+                    description: "Number of active flakes rendered across far, mid, and edge-bokeh depth layers"
+                    textColor: root.cText; descColor: root.cSub; dividerColor: root.cDivider
+                    SegmentedControl {
+                        options: [
+                            { value: "subtle", label: "Subtle" },
+                            { value: "balanced", label: "Balanced" },
+                            { value: "flurry", label: "Flurry" }
+                        ]
+                        currentValue: String(root.cfgAppearance("snow_intensity", "balanced"))
+                        activeColor: root.cAccent; activeTextColor: root.cOnAccent; textColor: root.cSub
+                        onSelected: (v) => root.setSetting("appearance", "snow_intensity", String(v))
+                    }
+                }
+
+                SettingRow {
+                    title: "Keep Center Character Clear"
+                    description: "Smooth elliptical safe-zone fades snowflakes away from the character focus area"
+                    isLast: true
+                    textColor: root.cText; descColor: root.cSub; dividerColor: root.cDivider
+                    ToggleSwitch {
+                        checked: Boolean(root.cfgAppearance("snow_avoid_center", true))
+                        accentColor: root.cAccent; checkedKnobColor: root.cOnAccent
+                        onToggled: (v) => root.setSetting("appearance", "snow_avoid_center", v)
                     }
                 }
             }
