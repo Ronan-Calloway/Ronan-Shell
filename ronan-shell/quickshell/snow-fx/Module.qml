@@ -15,6 +15,7 @@ Scope {
     readonly property string settingsFilePath: homeDir + "/.config/ronan-shell/shell-settings.json"
     readonly property int maxFlakes: 96
 
+    property bool suppressed: false
     // Runtime IPC overrides (null/empty = follow shell-settings.json)
     property var ipcEnabledOverride: null
     property string ipcIntensityOverride: ""
@@ -53,7 +54,7 @@ Scope {
         return (s && s.snow_avoid_center !== undefined) ? Boolean(s.snow_avoid_center) : true
     }
 
-    readonly property bool isActive: (root.ipcEnabledOverride !== null) ? Boolean(root.ipcEnabledOverride) : root.settingEnabled
+    readonly property bool isActive: !root.suppressed && ((root.ipcEnabledOverride !== null) ? Boolean(root.ipcEnabledOverride) : root.settingEnabled)
     readonly property string activeIntensity: {
         const v = root.ipcIntensityOverride
         if (v === "subtle" || v === "balanced" || v === "flurry") return v

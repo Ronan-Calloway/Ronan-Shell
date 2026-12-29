@@ -1108,6 +1108,22 @@ Item {
                 titleColor: root.cSub
 
                 SettingRow {
+                    title: "Live2D Alpine Wallpaper"
+                    description: "Layered animated wallpaper (blinking, ear twitch, wind scarf cloth, breathing, parallax & 3D snow behind character)"
+                    textColor: root.cText; descColor: root.cSub; dividerColor: root.cDivider
+                    StatusBadge {
+                        text: Boolean(root.cfgAppearance("live2d_alpine", true)) ? "Active" : "Off"
+                        variant: Boolean(root.cfgAppearance("live2d_alpine", true)) ? "ok" : "neutral"
+                        okColor: root.cGreen
+                    }
+                    ToggleSwitch {
+                        checked: Boolean(root.cfgAppearance("live2d_alpine", true))
+                        accentColor: root.cAccent; checkedKnobColor: root.cOnAccent
+                        onToggled: (v) => root.setSetting("appearance", "live2d_alpine", v)
+                    }
+                }
+
+                SettingRow {
                     title: "Wallpaper Eye-Tracking"
                     description: "Character eyes smoothly follow the desktop cursor on Alpine Mechanic wallpaper (auto-hides on other wallpapers)"
                     textColor: root.cText; descColor: root.cSub; dividerColor: root.cDivider

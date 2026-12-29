@@ -15,6 +15,7 @@ Scope {
 
     property var pointerBus: null
     property bool featureEnabled: true
+    property bool suppressed: false
     readonly property string homeDir: Quickshell.env("HOME") || ""
     readonly property string currentWpFile: homeDir + "/.config/ronan-shell/current-wallpaper"
     readonly property string settingsFilePath: homeDir + "/.config/ronan-shell/shell-settings.json"
@@ -67,7 +68,7 @@ Scope {
         return true
     }
 
-    readonly property bool isActive: root.featureEnabled && root.settingEnabled && root.wallpaperMatches
+    readonly property bool isActive: !root.suppressed && root.featureEnabled && root.settingEnabled && root.wallpaperMatches
 
     readonly property bool wallpaperMatches: {
         if (root.forcePreview) return true

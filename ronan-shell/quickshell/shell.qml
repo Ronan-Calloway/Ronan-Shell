@@ -6,6 +6,7 @@ import QtQuick
 import Quickshell
 import "dock" as DockMod
 import "widgets" as WidgetsMod
+import "live2d-alpine" as Live2dMod
 import "eye-tracker" as EyeTrackerMod
 import "snow-fx" as SnowFxMod
 import "dashboard" as DashboardMod
@@ -29,11 +30,19 @@ ShellRoot {
     readonly property bool enableWidgets: (Quickshell.env("RONAN_QS_ENABLE_WIDGETS") || "1") !== "0"
     readonly property bool enableDock: (Quickshell.env("RONAN_QS_ENABLE_DOCK") || "1") !== "0"
 
-    EyeTrackerMod.Module {
+    Live2dMod.Module {
+        id: live2dMod
         pointerBus: host
     }
 
-    SnowFxMod.Module {}
+    EyeTrackerMod.Module {
+        pointerBus: host
+        suppressed: live2dMod.isActive
+    }
+
+    SnowFxMod.Module {
+        suppressed: live2dMod.isActive
+    }
 
     LazyLoader {
         active: host.enableDock
