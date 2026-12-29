@@ -1242,6 +1242,12 @@ def main(argv: list[str]) -> None:
                         shell_config.apply_widgets_settings(cfg)
                 elif key == "live_wallpaper":
                     ronan_common.send_daemon_cmd("reload-theme")
+                elif key == "live2d_alpine":
+                    qs_dir = str(CONFIG_DIR / "quickshell")
+                    _run_text(
+                        ["/usr/bin/qs", "-p", qs_dir, "ipc", "call", "live2d-alpine", "reload"],
+                        timeout=2.0,
+                    )
                 elif key == "eye_tracker":
                     qs_dir = str(CONFIG_DIR / "quickshell")
                     _run_text(

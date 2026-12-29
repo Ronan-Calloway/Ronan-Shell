@@ -49,6 +49,7 @@ DEFAULT_SETTINGS = {
         "theme": "rayin-rpg",
         "theme_sync_wallpaper": True,
         "live_wallpaper": False,
+        "live2d_alpine": True,
         "eye_tracker": True,
         "snow_fx": True,
         "snow_intensity": "balanced",
