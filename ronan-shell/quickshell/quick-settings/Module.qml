@@ -863,7 +863,7 @@ Scope {
 
     function openThemes() {
         root.close()
-        Quickshell.execDetached(["/usr/bin/python3", root.homeDir + "/.config/ronan-shell/scripts/ronan-settings.py", "--tab", "themes"])
+        Quickshell.execDetached([root.ctlPath, "toggle", "ronan-settings", "themes"])
     }
 
     // ---- Connectivity tiles ----

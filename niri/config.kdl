@@ -592,6 +592,16 @@ layer-rule {
     }
 }
 layer-rule {
+    match namespace="^ronan-qs-settings$"
+    opacity 1.0
+    background-effect {
+        blur true
+        xray false
+        noise 0.02
+        saturation 1.12
+    }
+}
+layer-rule {
     match namespace="^ronan-settings$"
     geometry-corner-radius 16
     opacity 0.98

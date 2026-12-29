@@ -12,6 +12,7 @@ import "menus" as MenusMod
 import "quick-settings" as QuickSettingsMod
 import "app-grid" as AppGridMod
 import "mini-launcher" as MiniLauncherMod
+import "settings" as SettingsMod
 
 ShellRoot {
     id: host
@@ -38,5 +39,6 @@ ShellRoot {
     QuickSettingsMod.Module {}
     AppGridMod.Module {}
     MiniLauncherMod.Module {}
+    SettingsMod.Module {}
 }
 
