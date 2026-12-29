@@ -1,5 +1,12 @@
 #!/usr/bin/env python3
-"""Extract spotless layered Live2D rig assets for 12-alpine-mechanic-8K.png."""
+"""Extract spotless Live2D rig assets for 12-alpine-mechanic-8K.png.
+
+Clean 4-sublayer rig (tail & body stay 100% intact inside char_body.png):
+- bg_clean.png (100% original wp_1920.png except tightly behind ears & scarves)
+- char_body.png (intact tail, tool pouch, hands, cuff & foreground hair)
+- ear_left.png, ear_right.png, scarf_left.png, scarf_right.png
+- eyes/: eye_lid_map.png, eye_closed_plate.png, brow_left.png, brow_right.png, brow_bg_patch.png
+"""
 
 import json
 import os
@@ -46,14 +53,11 @@ def flood_exterior(is_bg_candidate, seeds):
 
 def keep_largest_component(mask_bool):
     h, w = mask_bool.shape
-    visited = np.zeros((h, w), dtype=bool)
-    best_size = 0
-    best_pts = None
-    # Downsample step by checking only white pixels; fast enough on 1920x1200?
-    # Use 2x downsampled CC labeling for instant speed, then map back!
     sh, sw = h // 2, w // 2
     sm = mask_bool[::2, ::2]
     vis = np.zeros((sh, sw), dtype=bool)
+    best_size = 0
+    best_pts = None
     best_mask = np.zeros((sh, sw), dtype=bool)
     for sy in range(sh):
         for sx in range(sw):
@@ -78,7 +82,6 @@ def keep_largest_component(mask_bool):
         for x, y in best_pts:
             best_mask[y, x] = True
     up = np.repeat(np.repeat(best_mask, 2, axis=0), 2, axis=1)
-    # Dilate 1px so edge pixels stay covered
     up_img = Image.fromarray((up * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(5))
     return mask_bool & (np.asarray(up_img) > 127)
 
@@ -89,13 +92,9 @@ def build_character_mask(wp_rgb, bg_rgb):
     r, g, b = wp_rgb[..., 0], wp_rgb[..., 1], wp_rgb[..., 2]
     lum = 0.299 * r + 0.587 * g + 0.114 * b
 
-    seeds = []
-    for x in range(0, w, 4):
-        seeds.append((x, 0))
+    seeds = [(x, 0) for x in range(0, w, 4)]
     for y in range(0, h, 4):
-        seeds.append((0, y))
-        seeds.append((w - 1, y))
-    # Explicit enclosed background gaps inside character silhouette
+        seeds.extend([(0, y), (w - 1, y)])
     seeds.extend([
         (1290, 915), (1315, 975), (1245, 860), (1265, 920), (1305, 950),
         (1360, 1080), (1215, 790), (1185, 730), (1160, 620),
@@ -105,25 +104,43 @@ def build_character_mask(wp_rgb, bg_rgb):
         (650, 740), (680, 620),
     ])
 
-    # Tighter diff threshold to strip outer soft pink drop-glow specks around left shoulder & scarf
     is_bg = diff < 34.0
-    # In the left-shoulder exterior region, also allow flood-fill through cool blue-grey mountain pixels
-    # stopped strictly by dark ink outline (lum < 85) and warm jacket/fur (r > b + 8).
     yy_m, xx_m = np.mgrid[0:h, 0:w]
     left_sh_zone = (xx_m < 755) & (yy_m < 860)
     cool_mountain = left_sh_zone & ((b - r) > 4.0) & (lum > 102.0) & ~((r - b) > 8.0) & ~(lum < 85.0)
-    is_bg = is_bg | cool_mountain
-    is_bg &= ~(lum < 56.0)
+    is_bg = (is_bg | cool_mountain) & ~(lum < 56.0)
     ext = flood_exterior(is_bg, seeds)
-    char_bool = ~ext
-    char_bool = keep_largest_component(char_bool)
+    char_bool = keep_largest_component(~ext)
 
     m_img = Image.fromarray((char_bool.astype(np.uint8)) * 255, mode="L")
     m_img = m_img.filter(ImageFilter.MinFilter(3)).filter(ImageFilter.MaxFilter(3))
     m_img = m_img.filter(ImageFilter.GaussianBlur(radius=0.85))
     alpha = np.asarray(m_img, dtype=np.float32) / 255.0
-    alpha = np.clip((alpha - 0.30) / 0.48, 0.0, 1.0)
-    return alpha
+    return np.clip((alpha - 0.30) / 0.48, 0.0, 1.0)
+
+
+def build_brow_patch(eye_ref, brow_l_poly, brow_r_poly):
+    ew, eh = 920, 440
+    out = np.zeros((eh, ew, 4), dtype=np.float32)
+    for poly in (brow_l_poly, brow_r_poly):
+        m = poly_mask((ew, eh), poly, blur=0.0) > 0.5
+        m_dil = np.asarray(Image.fromarray((m * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(7)), dtype=np.uint8) > 127
+        m_ring = (np.asarray(Image.fromarray((m_dil * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(11)), dtype=np.uint8) > 127) & (~m_dil)
+        ring_rgb = eye_ref[m_ring]
+        r, g, b = ring_rgb[:, 0], ring_rgb[:, 1], ring_rgb[:, 2]
+        lum = 0.299 * r + 0.587 * g + 0.114 * b
+        slate = ring_rgb[(lum > 55) & (lum < 140) & (r - b < 32)]
+        fill_rgb = np.median(slate, axis=0) if len(slate) > 10 else np.array([92.0, 82.0, 108.0], dtype=np.float32)
+        m_soft = np.asarray(Image.fromarray((m_dil * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.4)), dtype=np.float32) / 255.0
+        sel = m_soft > out[..., 3]
+        out[sel, :3] = fill_rgb
+        out[sel, 3] = m_soft[sel]
+    yy_e, xx_e = np.mgrid[0:eh, 0:ew]
+    er, eg, eb = eye_ref[..., 0], eye_ref[..., 1], eye_ref[..., 2]
+    is_red_bang = (xx_e > 370) & (er > 175) & ((er - eb) > 62) & ((er - eg) > 36)
+    bg_g = np.asarray(Image.fromarray((is_red_bang * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(0.8)), dtype=np.float32) / 255.0
+    out[..., 3] *= (1.0 - bg_g)
+    return np.clip(np.dstack([out[..., :3], out[..., 3] * 255.0]), 0, 255).astype(np.uint8)
 
 
 def main():
@@ -133,245 +150,109 @@ def main():
     bg_rgb = np.asarray(bg_im, dtype=np.float32)
     h, w, _ = wp_rgb.shape
 
-    print("1. Building clean character silhouette mask...")
     char_alpha = build_character_mask(wp_rgb, bg_rgb)
-    Image.fromarray((char_alpha * 255).astype(np.uint8)).save(f"{SCRATCH}/char_mask_raw.png", "PNG")
 
-    # 2. Sub-layer separation with clean tuck overlap & NO ghost foreground copies!
-    # Helper: erode keep mask so moving sub-layer only keeps ~5px tucked behind stationary foreground
-    def make_sublayer(poly, keep_polys, crop_box, blur_outer=0.8, blur_keep=1.0, tuck_erode=9, extra_trim=None):
+    def make_sublayer(poly, keep_polys, crop_box, blur_outer=0.8, blur_keep=1.0, tuck_erode=9):
         x0, y0, x1, y1 = crop_box
         pm = poly_mask((w, h), poly, blur=blur_outer)
         keep_u = np.zeros((h, w), dtype=np.float32)
         for kp in keep_polys:
             keep_u = np.maximum(keep_u, poly_mask((w, h), kp, blur=blur_keep))
-
-        # Erode keep_u by tuck_erode px so sublayer extends slightly under foreground edge (0px gap!)
-        # while completely removing tail/hand/cuff/hair body from the moving sublayer!
         keep_img = Image.fromarray((np.clip(keep_u, 0, 1) * 255).astype(np.uint8), mode="L")
-        if tuck_erode > 0:
-            keep_eroded = np.asarray(keep_img.filter(ImageFilter.MinFilter(tuck_erode)).filter(ImageFilter.GaussianBlur(1.0)), dtype=np.float32) / 255.0
-        else:
-            keep_eroded = keep_u
-
+        keep_eroded = np.asarray(keep_img.filter(ImageFilter.MinFilter(tuck_erode)).filter(ImageFilter.GaussianBlur(1.0)), dtype=np.float32) / 255.0
         part_a = char_alpha * pm * (1.0 - keep_eroded)
-        if extra_trim is not None:
-            part_a *= (1.0 - extra_trim)
-
-        # Erase ONLY the exposed part outside keep_u from char_body.png
         erase_from_body = np.clip(pm * (1.0 - keep_u), 0.0, 1.0)
         rgba = np.dstack([np.clip(wp_rgb, 0, 255).astype(np.uint8), (np.clip(part_a, 0, 1) * 255).astype(np.uint8)])
         return Image.fromarray(rgba, mode="RGBA").crop((x0, y0, x1, y1)), erase_from_body
 
-    # Left upright ear (tighter around ear silhouette, tuck cleanly behind spiky cream hair tuft)
-    ear_left_poly = [
-        (860, 214), (874, 165), (898, 118), (924, 98), (944, 102),
-        (954, 145), (960, 210), (959, 252), (926, 254), (904, 245), (888, 216)
-    ]
-    ear_left_keep = [
-        (840, 255), (866, 200), (885, 205), (891, 193), (899, 205),
-        (904, 228), (912, 243), (929, 247), (955, 238), (968, 238), (968, 285), (840, 285)
-    ]
+    ear_left_poly = [(860, 214), (874, 165), (898, 118), (924, 98), (944, 102), (954, 145), (960, 210), (959, 252), (926, 254), (904, 245), (888, 216)]
+    ear_left_keep = [(840, 255), (866, 200), (885, 205), (891, 193), (899, 205), (904, 228), (912, 243), (929, 247), (955, 238), (968, 238), (968, 285), (840, 285)]
     ear_left_crop = (835, 90, 975, 275)
 
-    # Right angled ear (tighter along right bangs so zero brown hair lock rotates with ear)
-    ear_right_poly = [
-        (1038, 268), (1085, 250), (1145, 248), (1182, 262), (1186, 286),
-        (1145, 326), (1096, 360), (1065, 355), (1046, 315)
-    ]
-    ear_right_keep = [
-        (1010, 250), (1035, 272), (1055, 298), (1070, 325), (1082, 348),
-        (1092, 372), (1010, 372)
-    ]
+    ear_right_poly = [(1038, 268), (1085, 250), (1145, 248), (1182, 262), (1186, 286), (1145, 326), (1096, 360), (1065, 355), (1046, 315)]
+    ear_right_keep = [(1010, 250), (1035, 272), (1055, 298), (1070, 325), (1082, 348), (1092, 372), (1010, 372)]
     ear_right_crop = (1018, 238, 1196, 372)
 
-    # Left sweeping red scarf tail (removes white/cyan tail tip & right hand completely from scarf_left.png!)
-    scarf_left_poly = [
-        (215, 1052), (240, 990), (295, 945), (360, 932), (435, 940),
-        (510, 965), (575, 1005), (650, 1018), (725, 1008), (748, 1085),
-        (722, 1142), (645, 1148), (555, 1130), (455, 1118), (370, 1122),
-        (320, 1080), (290, 1018), (245, 1045)
-    ]
-    scarf_left_tail_keep = [
-        (465, 1199), (475, 1085), (496, 1030), (508, 1000), (532, 1020),
-        (558, 1042), (566, 1010), (582, 1025), (602, 1068), (632, 1088),
-        (658, 1132), (688, 1152), (710, 1199)
-    ]
-    scarf_left_hand_keep = [
-        (695, 950), (775, 950), (775, 1165), (702, 1140), (692, 1085), (690, 1025)
-    ]
+    scarf_left_poly = [(215, 1052), (240, 990), (295, 945), (360, 932), (435, 940), (510, 965), (575, 1005), (650, 1018), (725, 1008), (748, 1085), (722, 1142), (645, 1148), (555, 1130), (455, 1118), (370, 1122), (320, 1080), (290, 1018), (245, 1045)]
+    scarf_left_tail_keep = [(465, 1199), (475, 1085), (496, 1030), (508, 1000), (532, 1020), (558, 1042), (566, 1010), (582, 1025), (602, 1068), (632, 1088), (658, 1132), (688, 1152), (710, 1199)]
+    scarf_left_hand_keep = [(695, 950), (775, 950), (775, 1165), (702, 1140), (692, 1085), (690, 1025)]
     scarf_left_crop = (205, 920, 770, 1168)
 
-    # Right sweeping red scarf tail: trim inner grey mountain patch cleanly using diff & tighter polygon
-    scarf_right_poly = [
-        (1272, 706), (1336, 742), (1412, 800), (1476, 868), (1516, 946),
-        (1518, 1022), (1486, 1098), (1450, 1156), (1405, 1165), (1368, 1102),
-        (1348, 1024), (1330, 938), (1302, 862), (1266, 792)
-    ]
-    scarf_right_cuff_keep = [
-        (1180, 620), (1298, 620), (1282, 712), (1268, 760), (1256, 795), (1180, 815)
-    ]
-    scarf_right_tail_keep = [
-        (1180, 920), (1265, 935), (1325, 975), (1362, 1030), (1395, 1092),
-        (1422, 1148), (1420, 1199), (1180, 1199)
-    ]
+    scarf_right_poly = [(1272, 706), (1336, 742), (1412, 800), (1476, 868), (1516, 946), (1518, 1022), (1486, 1098), (1450, 1156), (1405, 1165), (1368, 1102), (1348, 1024), (1330, 938), (1302, 862), (1266, 792)]
+    scarf_right_cuff_keep = [(1180, 620), (1298, 620), (1282, 712), (1268, 760), (1256, 795), (1180, 815)]
+    scarf_right_tail_keep = [(1180, 920), (1265, 935), (1325, 975), (1362, 1030), (1395, 1092), (1422, 1148), (1420, 1199), (1180, 1199)]
     scarf_right_crop = (1240, 685, 1545, 1190)
-
-    # Clean out the tiny non-red mountain wedge inside scarf_right's upper inner curve (low saturation grey-blue)
-    r_ch, g_ch, b_ch = wp_rgb[..., 0], wp_rgb[..., 1], wp_rgb[..., 2]
-    is_scarf_red_or_ink = (r_ch - b_ch > 18) | (0.299 * r_ch + 0.587 * g_ch + 0.114 * b_ch < 85)
-    yy_f, xx_f = np.mgrid[0:h, 0:w]
-    inner_zone = (xx_f >= 1250) & (xx_f <= 1350) & (yy_f >= 770) & (yy_f <= 960)
-    trim_grey_wedge = (inner_zone & (~is_scarf_red_or_ink)).astype(np.float32)
 
     ear_l_im, erase_el = make_sublayer(ear_left_poly, [ear_left_keep], ear_left_crop, tuck_erode=9)
     ear_r_im, erase_er = make_sublayer(ear_right_poly, [ear_right_keep], ear_right_crop, tuck_erode=9)
     scarf_l_im, erase_sl = make_sublayer(scarf_left_poly, [scarf_left_tail_keep, scarf_left_hand_keep], scarf_left_crop, tuck_erode=11)
     scarf_r_im, erase_sr = make_sublayer(scarf_right_poly, [scarf_right_cuff_keep, scarf_right_tail_keep], scarf_right_crop, tuck_erode=11)
 
-    # Fill tiny transparent gaps in scarf_left's cropped region if needed? No, keep exact alpha cleanly.
     ear_l_im.save(f"{OUT}/ear_left.png", "PNG")
     ear_r_im.save(f"{OUT}/ear_right.png", "PNG")
     scarf_l_im.save(f"{OUT}/scarf_left.png", "PNG")
     scarf_r_im.save(f"{OUT}/scarf_right.png", "PNG")
 
-    # Erase exposed moving sub-layer pixels from char_body.png
     erase_total = np.clip(erase_el + erase_er + erase_sl + erase_sr, 0.0, 1.0)
     body_alpha = char_alpha * (1.0 - erase_total)
     body_rgba = np.dstack([np.clip(wp_rgb, 0, 255).astype(np.uint8), (np.clip(body_alpha, 0, 1) * 255).astype(np.uint8)])
     Image.fromarray(body_rgba, mode="RGBA").save(f"{OUT}/char_body.png", "PNG")
 
-    # Build crisp bg_clean.png: keep 100% original wp_1920.png pixels EVERYWHERE except tightly
-    # behind the 4 actually-moving sublayers (ear_left, ear_right, scarf_left, scarf_right)!
-    # Zero blur/smudge anywhere near static shoulders, hair, arms, wrench, or torso.
     mv_img = Image.fromarray((erase_total * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(9))
     mv_soft = np.asarray(mv_img.filter(ImageFilter.GaussianBlur(radius=3.0)), dtype=np.float32) / 255.0
     bg_clean = wp_rgb * (1.0 - mv_soft[..., None]) + bg_rgb * mv_soft[..., None]
     Image.fromarray(np.clip(bg_clean, 0, 255).astype(np.uint8)).save(f"{OUT}/bg_clean.png", "PNG")
 
-    # Save bright-green contour overlay + shoulder debug comparison strip for visual verification
-    edge_img = Image.fromarray((char_alpha * 255).astype(np.uint8))
-    edge_dil = np.asarray(edge_img.filter(ImageFilter.MaxFilter(3)), dtype=np.float32) / 255.0
-    edge_ero = np.asarray(edge_img.filter(ImageFilter.MinFilter(3)), dtype=np.float32) / 255.0
-    contour = np.clip((edge_dil - edge_ero) * 2.0, 0.0, 1.0)
-    contour_rgb = wp_rgb * (1.0 - contour[..., None]) + np.array([0.0, 255.0, 110.0]) * contour[..., None]
-    Image.fromarray(np.clip(contour_rgb, 0, 255).astype(np.uint8)).save(f"{SCRATCH}/char_mask_contour.png", "PNG")
-
-    sbox = (520, 520, 840, 880)
-    sw, sh = sbox[2] - sbox[0], sbox[3] - sbox[1]
-    strip = Image.new("RGB", (sw * 3, sh + 24), (20, 22, 34))
-    sd = ImageDraw.Draw(strip)
-    bg_cln_pil = Image.fromarray(np.clip(bg_clean, 0, 255).astype(np.uint8))
-    msk_pil = Image.fromarray((char_alpha * 255).astype(np.uint8)).convert("RGB")
-    for idx, (lbl, im_s) in enumerate([("orig wp", wp_im), ("new bg_clean", bg_cln_pil), ("new char_mask", msk_pil)]):
-        strip.paste(im_s.crop(sbox), (idx * sw, 24))
-        sd.text((idx * sw + 6, 4), lbl, fill=(247, 192, 154))
-    strip.save(f"{SCRATCH}/shoulder_debug_after.png", "PNG")
-
-    # 4. Spotless closed & half-closed eyelids (920x440 RGBA)
+    # Artist-plate closed eyes + floating eyebrows
     eye_ref = np.asarray(Image.open(f"{SCRATCH}/eye_crop_920.png").convert("RGB"), dtype=np.float32)
-    eye_closed = np.asarray(Image.open(f"{SCRATCH}/eyes_closed_aligned.png").convert("RGB"), dtype=np.float32)
+    Image.open(f"{SCRATCH}/eyes_closed_aligned.png").convert("RGB").save(f"{EYES_OUT}/eye_closed_plate.png", "PNG")
     ew, eh = 920, 440
-
-    # Generous socket masks covering full upper lash + iris + lower lid shadow (zero open-eye peeking!)
-    left_sock_pts = [
-        (72, 74), (175, 58), (298, 76), (382, 118), (390, 188),
-        (356, 248), (255, 272), (145, 260), (92, 198), (74, 132)
-    ]
-    right_sock_pts = [
-        (556, 192), (618, 174), (722, 162), (766, 182), (768, 254),
-        (742, 314), (668, 344), (586, 350), (550, 322), (550, 252)
-    ]
-    sock_mask = np.maximum(
-        poly_mask((ew, eh), left_sock_pts, blur=7.0),
-        poly_mask((ew, eh), right_sock_pts, blur=7.0),
-    )
-
-    # Strict red center hair bang guard + outer right cream hair lock guard
+    yy_eg, xx_eg = np.mgrid[0:eh, 0:ew].astype(np.float32)
     er, eg, eb = eye_ref[..., 0], eye_ref[..., 1], eye_ref[..., 2]
-    is_red_bang = (er > 175) & ((er - eb) > 62) & ((er - eg) > 36)
-    bang_guard = np.asarray(
-        Image.fromarray((is_red_bang * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(1.2)),
-        dtype=np.float32,
-    ) / 255.0
+    is_red_bang = (xx_eg > 370) & (er > 175) & ((er - eb) > 62) & ((er - eg) > 36)
+    bang_guard = np.asarray(Image.fromarray((is_red_bang * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(1.2)), dtype=np.float32) / 255.0
 
-    lid_alpha = np.clip(sock_mask * (1.0 - bang_guard), 0.0, 1.0)
-    closed_rgba = np.dstack([np.clip(eye_closed, 0, 255).astype(np.uint8), (lid_alpha * 255).astype(np.uint8)])
-    Image.fromarray(closed_rgba, mode="RGBA").save(f"{EYES_OUT}/eyes_closed.png", "PNG")
+    left_sock = [(70, 102), (112, 76), (200, 68), (278, 78), (328, 110), (376, 150), (380, 208), (344, 258), (256, 268), (146, 258), (92, 202), (70, 136)]
+    right_sock = [(546, 224), (582, 198), (645, 182), (724, 182), (792, 210), (786, 254), (748, 314), (674, 346), (586, 352), (546, 326)]
+    lid_map = np.zeros((eh, ew, 4), dtype=np.float32)
+    for pts, g_code in ((left_sock, 1.0), (right_sock, 128.0 / 255.0)):
+        sock_bin = poly_mask((ew, eh), pts, blur=0.0) > 0.5
+        sock_soft = poly_mask((ew, eh), pts, blur=4.0) * (1.0 - bang_guard)
+        ys_s, xs_s = np.where(sock_bin)
+        x_lo, x_hi = int(xs_s.min()), int(xs_s.max())
+        yt = np.zeros(ew, dtype=np.float32); yb = np.zeros(ew, dtype=np.float32)
+        for x in range(x_lo, x_hi + 1):
+            cy = np.where(sock_bin[:, x])[0]
+            if len(cy) >= 2: yt[x], yb[x] = float(cy.min()), float(cy.max())
+        yt[:x_lo], yt[x_hi+1:] = yt[x_lo], yt[x_hi]
+        yb[:x_lo], yb[x_hi+1:] = yb[x_lo], yb[x_hi]
+        k = np.hanning(11); k /= k.sum()
+        yt = np.convolve(np.pad(yt, 5, mode="edge"), k, mode="valid")
+        yb = np.convolve(np.pad(yb, 5, mode="edge"), k, mode="valid")
+        ch = np.maximum(16.0, yb[None, :] - yt[None, :])
+        sel = sock_soft > lid_map[..., 3]
+        lid_map[sel, 0] = np.clip((yy_eg - yt[None, :]) / ch, 0.0, 1.0)[sel]
+        lid_map[sel, 1] = g_code
+        lid_map[sel, 2] = np.broadcast_to(np.clip(ch / float(eh), 0.0, 1.0), (eh, ew))[sel]
+        lid_map[sel, 3] = sock_soft[sel]
+    Image.fromarray(np.clip(lid_map * 255.0, 0, 255).astype(np.uint8), "RGBA").save(f"{EYES_OUT}/eye_lid_map.png", "PNG")
 
-    # Build authentic Live2D-style HALF-BLINK frame:
-    # Fill upper half of each socket strictly with clean eyelid fur skin sampled from eye_closed ABOVE the closed lash
-    # (zero ghost lash!), then draw ONE clean curved dark-maroon anime eyelash along the curtain edge!
-    half_img = Image.new("RGBA", (ew, eh), (0, 0, 0, 0))
-    half_arr = np.zeros((eh, ew, 4), dtype=np.float32)
-    yy, xx = np.mgrid[0:eh, 0:ew].astype(np.float32)
+    brow_l_poly = [(280, 56), (344, 66), (402, 86), (406, 114), (396, 134), (368, 136), (318, 108), (282, 72)]
+    brow_r_poly = [(584, 174), (618, 138), (664, 116), (696, 118), (688, 152), (650, 182), (594, 190)]
+    Image.fromarray(np.dstack([np.clip(eye_ref, 0, 255).astype(np.uint8), (poly_mask((ew, eh), brow_l_poly, blur=1.1) * (1.0 - bang_guard) * 255).astype(np.uint8)]), "RGBA").save(f"{EYES_OUT}/brow_left.png", "PNG")
+    Image.fromarray(np.dstack([np.clip(eye_ref, 0, 255).astype(np.uint8), (poly_mask((ew, eh), brow_r_poly, blur=1.1) * (1.0 - bang_guard) * 255).astype(np.uint8)]), "RGBA").save(f"{EYES_OUT}/brow_right.png", "PNG")
+    Image.fromarray(build_brow_patch(eye_ref, brow_l_poly, brow_r_poly), "RGBA").save(f"{EYES_OUT}/brow_bg_patch.png", "PNG")
 
-    # Left half-lid arc: parabolic curve drooping slightly across mid-eye
-    l_y_curve = 176.0 + 0.14 * (xx - 220.0) - 0.0005 * ((xx - 220.0) ** 2)
-    # Right half-lid arc
-    r_y_curve = 264.0 - 0.08 * (xx - 655.0) - 0.0004 * ((xx - 655.0) ** 2)
-
-    # Smooth skin colors matched exactly to original open-eye face fur lighting
-    l_fur_rgb = np.array([255.0, 238.0, 222.0], dtype=np.float32)
-    r_fur_rgb = np.array([176.0, 168.0, 184.0], dtype=np.float32)
-    print("FUR_SAMPLES: left=", l_fur_rgb.round(1), "right=", r_fur_rgb.round(1))
-
-    # Left curtain mask (inside left socket, above l_y_curve)
-    l_sock = poly_mask((ew, eh), left_sock_pts, blur=5.0) * (1.0 - bang_guard)
-    l_curtain = np.clip((l_y_curve - yy) / 4.5 + 0.5, 0.0, 1.0) * l_sock
-    # Right curtain mask (inside right socket, above r_y_curve)
-    r_sock = poly_mask((ew, eh), right_sock_pts, blur=5.0) * (1.0 - bang_guard)
-    r_curtain = np.clip((r_y_curve - yy) / 4.5 + 0.5, 0.0, 1.0) * r_sock
-
-    # Apply subtle vertical shading gradient on eyelid skin (slightly darker warm crease near top)
-    l_shade = 1.0 - 0.07 * np.clip((155.0 - yy) / 55.0, 0.0, 1.0)
-    r_shade = 1.0 - 0.09 * np.clip((245.0 - yy) / 50.0, 0.0, 1.0)
-
-    skin_rgb = np.where(
-        (xx < 470)[..., None],
-        l_fur_rgb[None, None, :] * l_shade[..., None],
-        r_fur_rgb[None, None, :] * r_shade[..., None],
-    )
-    curtain_a = np.maximum(l_curtain, r_curtain)
-    half_arr[..., :3] = skin_rgb
-    half_arr[..., 3] = curtain_a * 255.0
-
-    # Composite drawn tapered dark-maroon anime lashes right on top of the curtain edge
-    half_pil = Image.fromarray(np.clip(half_arr, 0, 255).astype(np.uint8), mode="RGBA")
-    lash_layer = Image.new("RGBA", (ew, eh), (0, 0, 0, 0))
-    ld = ImageDraw.Draw(lash_layer)
-    lash_col = (58, 22, 32, 255)
-    # Left tapered lash curve (x: 106..342)
-    l_pts = [(float(x), float(176.0 + 0.14 * (x - 220.0) - 0.0005 * ((x - 220.0) ** 2))) for x in range(106, 342, 4)]
-    for i in range(len(l_pts) - 1):
-        t = i / max(1, len(l_pts) - 2)
-        thick = int(round(6 + 13 * np.sin(t * np.pi) ** 0.7))
-        ld.line([l_pts[i], l_pts[i + 1]], fill=lash_col, width=thick)
-    # Right tapered lash curve (x: 576..752)
-    r_pts = [(float(x), float(264.0 - 0.08 * (x - 655.0) - 0.0004 * ((x - 655.0) ** 2))) for x in range(576, 752, 4)]
-    for i in range(len(r_pts) - 1):
-        t = i / max(1, len(r_pts) - 2)
-        thick = int(round(6 + 11 * np.sin(t * np.pi) ** 0.7))
-        ld.line([r_pts[i], r_pts[i + 1]], fill=lash_col, width=thick)
-
-    lash_arr = np.asarray(lash_layer, dtype=np.float32)
-    lash_arr[..., 3] *= (1.0 - bang_guard) * sock_mask
-    half_pil = Image.alpha_composite(half_pil, Image.fromarray(np.clip(lash_arr, 0, 255).astype(np.uint8), mode="RGBA"))
-    half_pil.save(f"{EYES_OUT}/eyes_half.png", "PNG")
-
-    # 5. rig_meta.json
     def norm_vec(px0, py0, px1, py1, crop_box):
         x0, y0, x1, y1 = crop_box
         cw, ch = float(x1 - x0), float(y1 - y0)
-        pin_u = (px0 - x0) / cw
-        pin_v = (py0 - y0) / ch
         aspect = cw / ch
         dx = (px1 - px0) / cw * aspect
         dy = (py1 - py0) / ch
         span = float(np.hypot(dx, dy))
         return {
             "x": x0, "y": y0, "w": int(cw), "h": int(ch),
-            "pinX": round(pin_u, 4), "pinY": round(pin_v, 4),
+            "pinX": round((px0 - x0) / cw, 4), "pinY": round((py0 - y0) / ch, 4),
             "dirX": round(dx / max(span, 1e-5), 4), "dirY": round(dy / max(span, 1e-5), 4),
             "span": round(span, 4), "aspect": round(aspect, 4),
         }
@@ -379,58 +260,19 @@ def main():
     rig_meta = {
         "canvas_w": 1920,
         "canvas_h": 1200,
-        "eyes": {"x": 3360 // 4, "y": 1560 // 4, "w": 920 // 4, "h": 440 // 4, "src_w": 920, "src_h": 440},
+        "eyes": {"x": 840, "y": 390, "w": 230, "h": 110, "src_w": 920, "src_h": 440},
         "ear_left": norm_vec(916, 248, 934, 106, ear_left_crop),
         "ear_right": norm_vec(1058, 304, 1172, 268, ear_right_crop),
         "scarf_left": norm_vec(688, 1048, 226, 1038, scarf_left_crop),
         "scarf_right": norm_vec(1276, 742, 1475, 1055, scarf_right_crop),
+        "hitboxes": {
+            "ear_left":  {"x": 850,  "y": 95,  "w": 115, "h": 165},
+            "ear_right": {"x": 1035, "y": 240, "w": 155, "h": 125},
+        },
     }
     with open(f"{OUT}/rig_meta.json", "w", encoding="utf-8") as fh:
         json.dump(rig_meta, fh, indent=2)
-
-    # 6. Verification sheet scratch/layers_check.png
-    def checker(cw, ch, sq=16):
-        yy2, xx2 = np.mgrid[0:ch, 0:cw]
-        c = (((xx2 // sq) + (yy2 // sq)) % 2) * 38 + 44
-        return Image.fromarray(np.dstack([c, c, c + 8]).astype(np.uint8), mode="RGB")
-
-    def paste_rgba_fit(canvas, im_rgba, box):
-        bx, by, bw, bh = box
-        bg_c = checker(bw, bh)
-        tmp = im_rgba.copy()
-        tmp.thumbnail((bw - 12, bh - 12), Image.Resampling.LANCZOS)
-        ox = (bw - tmp.width) // 2
-        oy = (bh - tmp.height) // 2
-        bg_c.paste(tmp, (ox, oy), tmp)
-        canvas.paste(bg_c, (bx, by))
-
-    eye_ref_rgba = Image.open(f"{SCRATCH}/eye_crop_920.png").convert("RGBA")
-    sheet = Image.new("RGB", (1920, 980), (20, 22, 34))
-    draw = ImageDraw.Draw(sheet)
-    tw, th = 468, 460
-    panels = [
-        (0, 0, "bg_clean.png", bg_im.resize((tw, 292), Image.Resampling.LANCZOS), False),
-        (1, 0, "char_body.png (clean largest CC)", Image.fromarray(body_rgba, "RGBA"), True),
-        (2, 0, "ear_left.png (clean)", ear_l_im, True),
-        (3, 0, "ear_right.png (clean)", ear_r_im, True),
-        (0, 1, "scarf_left.png (no ghost tail/hand)", scarf_l_im, True),
-        (1, 1, "scarf_right.png (no ghost cuff/tail)", scarf_r_im, True),
-        (2, 1, "eyes_half (composited)", Image.alpha_composite(eye_ref_rgba, half_pil), True),
-        (3, 1, "eyes_closed (composited)", Image.alpha_composite(eye_ref_rgba, Image.fromarray(closed_rgba, "RGBA")), True),
-    ]
-    for col, row, title, im_p, use_chk in panels:
-        px = 12 + col * (tw + 8)
-        py = 12 + row * (th + 18)
-        if use_chk:
-            paste_rgba_fit(sheet, im_p.convert("RGBA"), (px, py + 24, tw, th - 24))
-        else:
-            bg_c = checker(tw, th - 24)
-            oy = (th - 24 - im_p.height) // 2
-            bg_c.paste(im_p, (0, oy))
-            sheet.paste(bg_c, (px, py + 24))
-        draw.text((px + 8, py + 4), title, fill=(245, 210, 165))
-    sheet.save(f"{SCRATCH}/layers_check.png", "PNG")
-    print("LAYERS_V2_OK")
+    print("CLEAN_RIG_OK")
 
 
 if __name__ == "__main__":

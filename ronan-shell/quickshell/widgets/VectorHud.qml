@@ -260,15 +260,26 @@ Scope {
         function nx(px) { return (px / 1536.0) * hudWin.width }
         function ny(py) { return (py / 960.0) * hudWin.height }
 
-        // Passive pointer forwarder (z:-10, acceptedButtons: NoButton) so the eye-tracker
-        // layer below receives desktop mouse coordinates without stealing any HUD clicks.
+        // Passive pointer & ear-drag forwarder (z:-10) below all HUD controls (z:0).
         Item {
             anchors.fill: parent
             z: -10
             MouseArea {
                 anchors.fill: parent
                 hoverEnabled: true
-                acceptedButtons: Qt.NoButton
+                readonly property bool canInteract: Boolean(hud.rootRef && hud.rootRef.pointerBus && hud.rootRef.pointerBus.desktopInteractive)
+                acceptedButtons: canInteract ? Qt.LeftButton : Qt.NoButton
+                onPressed: (mouse) => {
+                    if (hud.rootRef && hud.rootRef.pointerBus) {
+                        const bus = hud.rootRef.pointerBus
+                        bus.desktopMouseX = mouse.x
+                        bus.desktopMouseY = mouse.y
+                        bus.desktopMouseActive = true
+                        bus.desktopPressX = mouse.x
+                        bus.desktopPressY = mouse.y
+                        bus.desktopMousePressed = true
+                    }
+                }
                 onPositionChanged: (mouse) => {
                     if (hud.rootRef && hud.rootRef.pointerBus) {
                         hud.rootRef.pointerBus.desktopMouseX = mouse.x
@@ -276,8 +287,21 @@ Scope {
                         hud.rootRef.pointerBus.desktopMouseActive = true
                     }
                 }
-                onExited: {
+                onReleased: (mouse) => {
                     if (hud.rootRef && hud.rootRef.pointerBus) {
+                        const bus = hud.rootRef.pointerBus
+                        bus.desktopMouseX = mouse.x
+                        bus.desktopMouseY = mouse.y
+                        bus.desktopMousePressed = false
+                    }
+                }
+                onCanceled: {
+                    if (hud.rootRef && hud.rootRef.pointerBus) {
+                        hud.rootRef.pointerBus.desktopMousePressed = false
+                    }
+                }
+                onExited: {
+                    if (hud.rootRef && hud.rootRef.pointerBus && !hud.rootRef.pointerBus.desktopMousePressed) {
                         hud.rootRef.pointerBus.desktopMouseActive = false
                     }
                 }
