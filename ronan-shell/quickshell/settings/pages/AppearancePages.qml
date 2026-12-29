@@ -828,6 +828,93 @@ Item {
             }
 
             SettingGroup {
+                title: "Unified Multi-Color Icons (Papirus-Dark-Ronan)"
+                cardColor: root.withAlpha(root.cBgCard, 0.72)
+                borderColor: root.cBorder
+                titleColor: root.cSub
+                cardPadding: 14
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 12
+
+                    SettingRow {
+                        title: "Sync Folder Color with Active Theme"
+                        description: "Auto-matches Papirus folder accent when switching Ronan Shell themes"
+                        textColor: root.cText; descColor: root.cSub; dividerColor: root.cDivider
+                        StatusBadge {
+                            text: root.papirusColor
+                            variant: root.iconTheme === "Papirus-Dark-Ronan" ? "accent" : "neutral"
+                            accentColor: root.cAccent
+                        }
+                        ToggleSwitch {
+                            checked: Boolean(root.cfgAppearance("icon_sync_theme", true))
+                            accentColor: root.cAccent; checkedKnobColor: root.cOnAccent
+                            onToggled: (v) => root.setSetting("appearance", "icon_sync_theme", v)
+                        }
+                    }
+
+                    Text {
+                        text: "Choose Folder Accent Variant (25 colors · applies globally to GNOME Files / Nautilus, GTK & Quickshell)"
+                        color: root.cSub
+                        font.family: root.fTitle
+                        font.pixelSize: 11
+                        wrapMode: Text.WordWrap
+                        Layout.fillWidth: true
+                    }
+
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: 8
+
+                        Repeater {
+                            model: root.papirusColors || []
+                            delegate: Rectangle {
+                                required property var modelData
+                                readonly property bool isSel: root.iconTheme === "Papirus-Dark-Ronan" && root.papirusColor === modelData.id
+                                height: 30
+                                width: swRow.implicitWidth + 18
+                                radius: 9
+                                color: isSel ? root.withAlpha(root.cAccent, 0.20) : root.withAlpha(root.cBgCardSoft, 0.72)
+                                border.width: isSel ? 2 : 1
+                                border.color: isSel ? root.cAccent : (pMa.containsMouse ? root.withAlpha(root.cAccent, 0.55) : root.cBorder)
+                                scale: pMa.pressed ? 0.96 : 1.0
+                                Behavior on scale { NumberAnimation { duration: 80 } }
+
+                                Row {
+                                    id: swRow
+                                    anchors.centerIn: parent
+                                    spacing: 6
+                                    Rectangle {
+                                        width: 13; height: 13; radius: 6.5
+                                        color: modelData.hex
+                                        border.width: 1
+                                        border.color: Qt.rgba(1, 1, 1, 0.30)
+                                        anchors.verticalCenter: parent.verticalCenter
+                                    }
+                                    Text {
+                                        text: modelData.label
+                                        color: isSel ? root.cAccentHi : root.cText
+                                        font.family: root.fMono
+                                        font.pixelSize: 10
+                                        anchors.verticalCenter: parent.verticalCenter
+                                    }
+                                }
+
+                                MouseArea {
+                                    id: pMa
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: root.setPapirusColor(modelData.id, modelData.label)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            SettingGroup {
                 title: "Desktop Icon Packs"
                 cardColor: root.withAlpha(root.cBgCard, 0.72)
                 borderColor: root.cBorder

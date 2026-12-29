@@ -5700,6 +5700,26 @@ def apply_theme(theme_id, sync_wallpaper=None, notify=False):
     apply_starship_theme(t)
     apply_fastfetch_theme(t)
 
+    # Sync user-local Papirus-Dark-Ronan folder color with the active theme when enabled
+    if bool(cfg["appearance"].get("icon_sync_theme", True)):
+        try:
+            import papirus_icon_manager
+
+            cur_icon = ""
+            gtk3 = os.path.expanduser("~/.config/gtk-3.0/settings.ini")
+            if os.path.isfile(gtk3):
+                with open(gtk3, "r", encoding="utf-8", errors="replace") as fh:
+                    m = re.search(r"^gtk-icon-theme-name=(.+)$", fh.read(), re.MULTILINE)
+                    if m:
+                        cur_icon = m.group(1).strip()
+            if cur_icon == papirus_icon_manager.RONAN_ICON_THEME:
+                col = papirus_icon_manager.recommended_color_for_theme(t["id"])
+                papirus_icon_manager.set_papirus_color(col, apply_global=False, clear_caches=True)
+                cfg["appearance"]["papirus_folder_color"] = col
+                cfg = shell_config.save_settings(cfg)
+        except Exception:
+            pass
+
     if sync_wallpaper is None:
         sync_wallpaper = bool(cfg["appearance"].get("theme_sync_wallpaper", True))
     wp = os.path.expanduser(t.get("wallpaper", "")) if t.get("wallpaper") else ""
