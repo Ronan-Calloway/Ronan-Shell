@@ -25,10 +25,21 @@ GLib = None
 Gtk = None
 ronan_common = None
 _ICON_THEME = None
+_CANDY_THEME = None
+
+_CANDY_ALIASES = {
+    "vscode": ("code", "visual-studio-code", "vscode"),
+    "visual-studio-code": ("code", "visual-studio-code", "vscode"),
+    "org.telegram.desktop": ("telegram", "telegram-desktop", "org.telegram.desktop"),
+    "signal-desktop": ("signal", "signal-desktop"),
+    "org.gnome.nautilus": ("org.gnome.Nautilus", "system-file-manager", "nautilus"),
+    "applications-graphics": ("applications-graphics", "graphics-viewer-document", "preferences-desktop-color"),
+    "help-about": ("help-about", "help-info", "help-browser"),
+}
 
 
 def _ensure_gtk():
-    global _GTK_READY, Gio, GLib, Gtk, ronan_common, _ICON_THEME
+    global _GTK_READY, Gio, GLib, Gtk, ronan_common, _ICON_THEME, _CANDY_THEME
     if _GTK_READY:
         return
     for _p in (
@@ -51,6 +62,12 @@ def _ensure_gtk():
     except Exception:
         pass
     _ICON_THEME = Gtk.IconTheme.get_default()
+    try:
+        ct = Gtk.IconTheme()
+        ct.set_custom_theme("candy-icons")
+        _CANDY_THEME = ct
+    except Exception:
+        _CANDY_THEME = None
     _GTK_READY = True
 
 
@@ -198,6 +215,20 @@ def _custom_pin_id(label, exec_cmd):
     return f"ronan-pin-{slug}.desktop"
 
 
+def _expand_icon_names(name):
+    cands = []
+    seen = set()
+    raws = [name]
+    if name.endswith("-symbolic"):
+        raws = [name[:-9], name]
+    for r in raws:
+        for item in (r, r.lower()) + tuple(_CANDY_ALIASES.get(r.lower(), ())):
+            if item and item not in seen:
+                seen.add(item)
+                cands.append(item)
+    return cands
+
+
 def _lookup_icon_name(name, size=24):
     _ensure_gtk()
     if not name:
@@ -209,19 +240,32 @@ def _lookup_icon_name(name, size=24):
         _ICON_CACHE[name] = uri
         return uri
     uri = ""
-    if _ICON_THEME is not None:
-        try:
-            info = _ICON_THEME.lookup_icon(
-                name,
-                size,
-                Gtk.IconLookupFlags.FORCE_SIZE,
-            )
-            if info is not None:
-                fn = info.get_filename()
-                if fn and os.path.isfile(fn):
-                    uri = _to_file_uri(fn)
-        except Exception:
-            pass
+    cands = _expand_icon_names(name)
+    # 1. Prefer candy-icons for app & menu icons (excluding plain folder/places which stay Papirus-Dark-Ronan)
+    is_folder_like = name in ("folder", "folder-visiting", "inode-directory") or name.startswith("folder-")
+    if _CANDY_THEME is not None and not is_folder_like:
+        for cand in cands:
+            try:
+                info = _CANDY_THEME.lookup_icon(cand, size, Gtk.IconLookupFlags.FORCE_SIZE)
+                if info is not None:
+                    fn = info.get_filename()
+                    if fn and os.path.isfile(fn) and "/candy-icons/" in fn:
+                        uri = _to_file_uri(fn)
+                        break
+            except Exception:
+                pass
+    # 2. Fallback to active GTK theme (non-symbolic names first so category icons stay colorful)
+    if not uri and _ICON_THEME is not None:
+        for cand in cands:
+            try:
+                info = _ICON_THEME.lookup_icon(cand, size, Gtk.IconLookupFlags.FORCE_SIZE)
+                if info is not None:
+                    fn = info.get_filename()
+                    if fn and os.path.isfile(fn):
+                        uri = _to_file_uri(fn)
+                        break
+            except Exception:
+                pass
     _ICON_CACHE[name] = uri
     return uri
 
@@ -250,6 +294,12 @@ def _resolve_icon(gicon_or_name, size=24):
         except Exception:
             pass
 
+    if not uri and isinstance(gicon_or_name, Gio.ThemedIcon):
+        for n in gicon_or_name.get_names() or []:
+            uri = _lookup_icon_name(n, size=size)
+            if uri:
+                break
+
     if not uri and _ICON_THEME is not None:
         try:
             info = _ICON_THEME.lookup_by_gicon(
@@ -263,12 +313,6 @@ def _resolve_icon(gicon_or_name, size=24):
                     uri = _to_file_uri(fn)
         except Exception:
             pass
-
-    if not uri and isinstance(gicon_or_name, Gio.ThemedIcon):
-        for n in gicon_or_name.get_names() or []:
-            uri = _lookup_icon_name(n, size=size)
-            if uri:
-                break
 
     if not uri and isinstance(key, str) and os.path.isabs(key) and os.path.isfile(key):
         uri = _to_file_uri(key)

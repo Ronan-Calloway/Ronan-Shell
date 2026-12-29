@@ -657,11 +657,30 @@ def _apply_cursor_global(theme_name: str, size: int) -> tuple[bool, str]:
 
 
 def _apply_icon_theme(icon_theme: str) -> None:
+    _add_scripts_path()
+    try:
+        import papirus_icon_manager
+
+        papirus_icon_manager.apply_icon_theme_global(icon_theme)
+        papirus_icon_manager.clear_quickshell_icon_caches()
+        return
+    except Exception:
+        pass
     for ini in (HOME / ".config/gtk-3.0/settings.ini", HOME / ".config/gtk-4.0/settings.ini"):
         _sub_file(ini, [(r"^(gtk-icon-theme-name=).*$", rf"\g<1>{icon_theme}")])
     _sub_file(HOME / ".gtkrc-2.0", [(r"^(gtk-icon-theme-name=).*$", rf'\g<1>"{icon_theme}"')])
     if shutil.which("gsettings"):
         _run_text(["gsettings", "set", "org.gnome.desktop.interface", "icon-theme", icon_theme])
+
+
+def _papirus_info() -> tuple[str, list[dict[str, str]]]:
+    _add_scripts_path()
+    try:
+        import papirus_icon_manager
+
+        return papirus_icon_manager.get_current_papirus_color(), list(papirus_icon_manager.PAPIRUS_COLORS)
+    except Exception:
+        return "deeporange", []
 
 
 def _discover_cursors() -> list[dict[str, str]]:
@@ -964,6 +983,7 @@ def cmd_bootstrap() -> None:
         })
     accents = [{"name": n, "hex": h} for n, h in ronan_theme.get_accent_presets(active_theme)]
     cur_theme, cur_size = _get_cursor_settings()
+    pap_color, pap_colors = _papirus_info()
     av = cfg.setdefault("avatar", {"source_path": str(HOME / ".face"), "format": "portrait", "anchor": "top"})
     face_path = str(HOME / ".face")
     av_preview = av.get("source_path") if (av.get("source_path") and os.path.isfile(av["source_path"])) else (face_path if os.path.isfile(face_path) else "")
@@ -979,6 +999,8 @@ def cmd_bootstrap() -> None:
         "cursor_theme": cur_theme,
         "cursor_size": cur_size,
         "icon_theme": _get_icon_theme(),
+        "papirus_color": pap_color,
+        "papirus_colors": pap_colors,
         "avatar": {
             "source_path": av.get("source_path", ""),
             "format": av.get("format", "portrait"),
@@ -1047,11 +1069,14 @@ def main(argv: list[str]) -> None:
             return
         if cmd == "cursors":
             cur_t, cur_s = _get_cursor_settings()
+            pap_color, pap_colors = _papirus_info()
             _out({
                 "ok": True,
                 "active_theme": cur_t,
                 "active_size": cur_s,
                 "active_icon": _get_icon_theme(),
+                "papirus_color": pap_color,
+                "papirus_colors": pap_colors,
                 "cursors": _discover_cursors(),
                 "icons": _discover_icon_themes(),
                 "fonts": _discover_fonts(),
@@ -1224,6 +1249,20 @@ def main(argv: list[str]) -> None:
                         timeout=2.0,
                     )
             _out({"ok": True, "settings": cfg})
+            return
+
+        if cmd == "set-papirus-color":
+            if not args:
+                return _fail("Missing papirus color")
+            _add_scripts_path()
+            import papirus_icon_manager
+            import shell_config
+
+            res = papirus_icon_manager.set_papirus_color(args[0], apply_global=True, clear_caches=True)
+            cfg = shell_config.load_settings()
+            cfg.setdefault("appearance", {})["papirus_folder_color"] = res["color"]
+            shell_config.save_settings(cfg)
+            _out({"ok": True, "icon_theme": res["icon_theme"], "color": res["color"], "settings": cfg})
             return
 
         if cmd == "apply-cursor":

@@ -104,6 +104,8 @@ Scope {
     property string cursorTheme: "Ronan-Fursona-Pixel"
     property int cursorSize: 64
     property string iconTheme: ""
+    property string papirusColor: "deeporange"
+    property var papirusColors: []
     property var cursorThemes: []
     property var iconThemes: []
     property var fontFamilies: []
@@ -194,7 +196,7 @@ Scope {
         // Appearance
         { key: "wallpaper", title: "Wallpaper", nav: "Wallpaper", icon: "󰸉", cat: "Appearance", sub: "Choose backdrop or register a wallpaper folder", kw: "wallpaper backdrop image folder pictures" },
         { key: "themes", title: "Shell Themes", nav: "Themes", icon: "󰔎", cat: "Appearance", sub: "Switch full color palette, terminal, compositor, and wallpaper in one click", kw: "theme palette gruvbox catppuccin cyber alpine skybound sunset" },
-        { key: "cursor", title: "Cursor & Icons", nav: "Cursor & Icons", icon: "󰇀", cat: "Appearance", sub: "Preview installed XCursor themes, adjust pointer scale, and switch icon packs", kw: "cursor mouse pointer icon theme size pixel dragon" },
+        { key: "cursor", title: "Cursor & Icons", nav: "Cursor & Icons", icon: "󰇀", cat: "Appearance", sub: "Preview installed XCursor themes, adjust pointer scale, and switch multi-color icon packs", kw: "cursor mouse pointer icon theme size pixel dragon papirus folder color warna" },
         { key: "avatar", title: "Avatar & PlasmaLogin", nav: "Avatar", icon: "󰀄", cat: "Appearance", sub: "Set Portrait (70:88) or Square (1:1) user avatar for Ronan Shell & PlasmaLogin", kw: "avatar face portrait plasmalogin profile" },
         { key: "live_bg", title: "Live Wallpaper", nav: "Live Wallpaper", icon: "󰐌", cat: "Appearance", sub: "Control GLES3 shader backdrop, eye-tracking, and Smart Auto-Pause telemetry", kw: "live wallpaper shader particles gpu auto-pause animation eye mata melirik gaze tracker" },
         { key: "plasmalogin", title: "Login Screen", nav: "Login Screen", icon: "󰍂", cat: "Appearance", sub: "Switch Ronan's PlasmaLogin RPG profile between Beast and Ranger", kw: "plasmalogin login greeter beast rayin ranger" },
@@ -318,6 +320,8 @@ Scope {
             root.cursorTheme = res.cursor_theme || "Ronan-Fursona-Pixel"
             root.cursorSize = Number(res.cursor_size || 64)
             root.iconTheme = res.icon_theme || ""
+            if (res.papirus_color) root.papirusColor = res.papirus_color
+            if (res.papirus_colors) root.papirusColors = res.papirus_colors
             root.avatarData = res.avatar || root.avatarData
             root.plasmalogin = res.plasmalogin || root.plasmalogin
             root.niriCfg = res.niri || root.niriCfg
@@ -348,6 +352,8 @@ Scope {
             root.cursorTheme = res.active_theme || root.cursorTheme
             root.cursorSize = Number(res.active_size || root.cursorSize)
             root.iconTheme = res.active_icon || root.iconTheme
+            if (res.papirus_color) root.papirusColor = res.papirus_color
+            if (res.papirus_colors) root.papirusColors = res.papirus_colors
             root.cursorThemes = res.cursors || []
             root.iconThemes = res.icons || []
             root.fontFamilies = res.fonts || []
@@ -551,6 +557,22 @@ Scope {
         root.iconTheme = name
         runBackend(["apply-icon-theme", name], function(res) {
             if (res && res.ok) root.flashStatus("Icons set to " + name)
+        })
+    }
+
+    function setPapirusColor(colorId, label) {
+        root.iconTheme = "Papirus-Dark-Ronan"
+        root.papirusColor = colorId
+        root.flashStatus("Applying " + (label || colorId) + " folder icons...")
+        runBackend(["set-papirus-color", colorId], function(res) {
+            if (res && res.ok) {
+                root.iconTheme = res.icon_theme || "Papirus-Dark-Ronan"
+                root.papirusColor = res.color || colorId
+                if (res.settings) root.settingsData = res.settings
+                root.flashStatus("Papirus Icons: " + (label || colorId))
+            } else {
+                root.flashStatus("Icon color error: " + ((res && res.error) || "failed"))
+            }
         })
     }
 

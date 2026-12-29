@@ -69,6 +69,7 @@ def _compute_grid_signature():
     content_paths = [
         PINS_FILE,
         PHOTOS_FILE,
+        os.path.join(HOME, ".config", "gtk-3.0", "settings.ini"),
         os.path.join(CACHE_DIR, "db-list-cache.json"),
         os.path.join(CACHE_DIR, "nix-apps.json"),
     ]

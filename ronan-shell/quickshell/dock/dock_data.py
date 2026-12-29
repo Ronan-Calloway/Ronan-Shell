@@ -25,11 +25,21 @@ KNOWN_CONTAINERS = ("opensuse", "ubuntu", "alma")
 _GTK_READY = False
 _Gio = None
 _Gtk = None
+_CANDY_THEME = None
 _UNPINNED_ICON_CACHE = {}
+
+_CANDY_ALIASES = {
+    "vscode": ("code", "visual-studio-code", "vscode"),
+    "visual-studio-code": ("code", "visual-studio-code", "vscode"),
+    "org.telegram.desktop": ("telegram", "telegram-desktop", "org.telegram.desktop"),
+    "signal-desktop": ("signal", "signal-desktop"),
+    "org.gnome.nautilus": ("org.gnome.Nautilus", "system-file-manager", "nautilus"),
+    "steam": ("steam", "steam_icon"),
+}
 
 
 def _ensure_gtk():
-    global _GTK_READY, _Gio, _Gtk
+    global _GTK_READY, _Gio, _Gtk, _CANDY_THEME
     if _GTK_READY:
         return
     import gi
@@ -38,6 +48,12 @@ def _ensure_gtk():
     from gi.repository import Gio, Gtk
     _Gio = Gio
     _Gtk = Gtk
+    try:
+        ct = Gtk.IconTheme()
+        ct.set_custom_theme("candy-icons")
+        _CANDY_THEME = ct
+    except Exception:
+        _CANDY_THEME = None
     _GTK_READY = True
 
 
@@ -93,34 +109,98 @@ def _ensure_custom_desktop(pin_id, name, exec_cmd, icon_path, terminal=False):
     os.replace(tmp, dest)
 
 
-def _resolve_icon(gicon, fallback_name=""):
-    _ensure_gtk()
-    theme = _Gtk.IconTheme.get_default()
-    if theme is None:
+def _lookup_theme_icon(theme, name, require_sub=""):
+    if theme is None or not name:
         return ""
-    if gicon is not None:
-        if isinstance(gicon, _Gio.FileIcon):
-            try:
-                fp = gicon.get_file().get_path()
-                if fp and os.path.isfile(fp):
-                    return "file://" + fp
-            except Exception:
-                pass
-        info = theme.lookup_by_gicon(gicon, 64, _Gtk.IconLookupFlags.FORCE_SVG)
-        if info is not None:
-            fn = info.get_filename()
-            if fn and os.path.isfile(fn):
-                return "file://" + fn
-    for name in (fallback_name, fallback_name.lower(), fallback_name.rsplit(".", 1)[-1].lower()):
-        if not name:
-            continue
-        if os.path.isabs(name) and os.path.isfile(name):
-            return "file://" + name
+    try:
         info = theme.lookup_icon(name, 64, _Gtk.IconLookupFlags.FORCE_SVG)
         if info is not None:
             fn = info.get_filename()
-            if fn and os.path.isfile(fn):
+            if fn and os.path.isfile(fn) and (not require_sub or require_sub in fn):
                 return "file://" + fn
+    except Exception:
+        pass
+    return ""
+
+
+def _expand_icon_names(names):
+    out = []
+    seen = set()
+    for raw in names:
+        if not raw:
+            continue
+        cands = []
+        if raw.endswith("-symbolic"):
+            cands.append(raw[:-9])
+        cands.append(raw)
+        low = raw.lower()
+        if low != raw:
+            cands.append(low)
+        for alias in _CANDY_ALIASES.get(low, ()):
+            cands.append(alias)
+        for c in cands:
+            if c and c not in seen:
+                seen.add(c)
+                out.append(c)
+    return out
+
+
+def _resolve_icon(gicon, fallback_name=""):
+    _ensure_gtk()
+    theme = _Gtk.IconTheme.get_default()
+    if gicon is not None and isinstance(gicon, _Gio.FileIcon):
+        try:
+            fp = gicon.get_file().get_path()
+            if fp and os.path.isfile(fp):
+                return "file://" + fp
+        except Exception:
+            pass
+
+    gicon_names = []
+    if gicon is not None and isinstance(gicon, _Gio.ThemedIcon):
+        gicon_names.extend(gicon.get_names() or [])
+    gicon_cands = _expand_icon_names(gicon_names)
+
+    # 1. Prefer candy-icons for the app's explicit gicon names
+    if _CANDY_THEME is not None:
+        for name in gicon_cands:
+            hit = _lookup_theme_icon(_CANDY_THEME, name, require_sub="/candy-icons/")
+            if hit:
+                return hit
+
+    # 2. Check active GTK icon theme / hicolor for explicit gicon names so custom icons
+    #    (e.g. RonanDrake overriding firefox.desktop) are never shadowed by fallback_name
+    if theme is not None and gicon_names:
+        for name in gicon_cands:
+            hit = _lookup_theme_icon(theme, name)
+            if hit:
+                return hit
+        if gicon is not None:
+            info = theme.lookup_by_gicon(gicon, 64, _Gtk.IconLookupFlags.FORCE_SVG)
+            if info is not None:
+                fn = info.get_filename()
+                if fn and os.path.isfile(fn):
+                    return "file://" + fn
+
+    # 3. Only if gicon resolved nothing, try fallback_name (candy-icons first, then default theme)
+    fb_names = []
+    if fallback_name:
+        if os.path.isabs(fallback_name) and os.path.isfile(fallback_name):
+            return "file://" + fallback_name
+        fb_names.extend([fallback_name, fallback_name.lower(), fallback_name.rsplit(".", 1)[-1].lower()])
+    fb_cands = _expand_icon_names(fb_names)
+
+    if _CANDY_THEME is not None:
+        for name in fb_cands:
+            hit = _lookup_theme_icon(_CANDY_THEME, name, require_sub="/candy-icons/")
+            if hit:
+                return hit
+
+    if theme is not None:
+        for name in fb_cands:
+            hit = _lookup_theme_icon(theme, name)
+            if hit:
+                return hit
     return ""
 
 
@@ -162,12 +242,33 @@ def _detect_pin_container(desktop_id, raw_exec):
     return ""
 
 
+def _icon_theme_sig():
+    theme = ""
+    gtk3 = os.path.join(HOME, ".config", "gtk-3.0", "settings.ini")
+    try:
+        with open(gtk3, "r", encoding="utf-8", errors="replace") as fh:
+            m = re.search(r"^gtk-icon-theme-name=(.+)$", fh.read(), re.MULTILINE)
+            if m:
+                theme = m.group(1).strip()
+    except OSError:
+        pass
+    folder_svg = os.path.join(HOME, ".local", "share", "icons", theme, "48x48", "places", "folder.svg")
+    target = ""
+    try:
+        if theme and os.path.exists(folder_svg):
+            target = os.path.realpath(folder_svg)
+    except OSError:
+        pass
+    return f"candy-apps-v2|{theme}|{target}"
+
+
 def _load_resolved_pins(force=False):
+    icon_sig = _icon_theme_sig()
     try:
         st = os.stat(PINS_FILE)
-        sig = f"{st.st_mtime_ns}:{st.st_size}"
+        sig = f"{st.st_mtime_ns}:{st.st_size}:{icon_sig}"
     except OSError:
-        sig = "missing"
+        sig = f"missing:{icon_sig}"
 
     if not force:
         try:
