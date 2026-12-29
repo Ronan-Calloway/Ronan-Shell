@@ -1,7 +1,8 @@
 // Ronan Shell — Interactive Gaze-Only Eye-Tracking Wallpaper Overlay
 // Targets: 12-alpine-mechanic-8K.png (auto-hides on any other wallpaper).
-// Pure Wayland (no sudo / no /dev/input): tracks cursor whenever pointer hovers
-// the desktop layer, smoothly returning to neutral when entering app windows.
+// Pure Wayland (no sudo / no /dev/input): receives cursor coordinates from the
+// shared host pointerBus (forwarded passively by VectorHud) and falls back to
+// its own passive MouseArea when widgets are disabled or running standalone.
 
 import QtQuick
 import QtQuick.Effects
@@ -12,6 +13,7 @@ import Quickshell.Wayland
 Scope {
     id: root
 
+    property var pointerBus: null
     property bool featureEnabled: true
     readonly property string homeDir: Quickshell.env("HOME") || ""
     readonly property string currentWpFile: homeDir + "/.config/ronan-shell/current-wallpaper"
@@ -26,11 +28,11 @@ Scope {
     readonly property real patchW: 920
     readonly property real patchH: 440
 
-    // Maximum gaze travel in source 8K patch pixels
-    readonly property real maxDxLeft: 24.0
-    readonly property real maxDyLeft: 14.0
-    readonly property real maxDxRight: 20.0
-    readonly property real maxDyRight: 12.0
+    // Slightly punchier gaze travel in source 8K patch pixels so motion reads cleanly on 1536x960
+    readonly property real maxDxLeft: 30.0
+    readonly property real maxDyLeft: 18.0
+    readonly property real maxDxRight: 24.0
+    readonly property real maxDyRight: 15.0
 
     // Watch active wallpaper
     FileView {
@@ -48,18 +50,71 @@ Scope {
         return txt.indexOf(root.targetWpName) !== -1
     }
 
-    // Normalized gaze direction (-1 .. +1) with smooth damping
+    // Normalized gaze direction (-1 .. +1) with responsive smooth damping
     property real gazeX: 0.0
     property real gazeY: 0.0
 
-    Behavior on gazeX { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
-    Behavior on gazeY { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+    Behavior on gazeX { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
+    Behavior on gazeY { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
+
+    function updateGazeFromPoint(px, py) {
+        const dx = px - win.eyeCenterScreenX
+        const dy = py - win.eyeCenterScreenY
+        const radiusX = Math.max(180, win.width * 0.42)
+        const radiusY = Math.max(140, win.height * 0.42)
+        let nx = dx / radiusX
+        let ny = dy / radiusY
+        const mag = Math.hypot(nx, ny)
+        if (mag > 1.0) {
+            nx /= mag
+            ny /= mag
+        }
+        root.gazeX = nx
+        root.gazeY = ny
+    }
+
+    Connections {
+        target: root.pointerBus
+        function onDesktopMouseXChanged() {
+            if (root.pointerBus && root.pointerBus.desktopMouseActive) {
+                root.updateGazeFromPoint(root.pointerBus.desktopMouseX, root.pointerBus.desktopMouseY)
+            }
+        }
+        function onDesktopMouseYChanged() {
+            if (root.pointerBus && root.pointerBus.desktopMouseActive) {
+                root.updateGazeFromPoint(root.pointerBus.desktopMouseX, root.pointerBus.desktopMouseY)
+            }
+        }
+        function onDesktopMouseActiveChanged() {
+            if (!root.pointerBus || !root.pointerBus.desktopMouseActive) {
+                root.gazeX = 0.0
+                root.gazeY = 0.0
+            }
+        }
+    }
 
     IpcHandler {
         target: "eye-tracker"
         function setEnabled(on: bool): void { root.featureEnabled = on }
+        function look(gx: real, gy: real): void {
+            root.gazeX = Math.max(-1.0, Math.min(1.0, gx))
+            root.gazeY = Math.max(-1.0, Math.min(1.0, gy))
+        }
         function status(): string {
             return (root.featureEnabled && root.wallpaperMatches) ? "active" : "idle"
+        }
+        function debug(): string {
+            return JSON.stringify({
+                active: root.featureEnabled && root.wallpaperMatches,
+                screenW: win.width,
+                screenH: win.height,
+                wpScale: Number(win.wpScale.toFixed(4)),
+                gazeX: Number(root.gazeX.toFixed(3)),
+                gazeY: Number(root.gazeY.toFixed(3)),
+                busActive: root.pointerBus ? root.pointerBus.desktopMouseActive : false,
+                busX: root.pointerBus ? Math.round(root.pointerBus.desktopMouseX) : -1,
+                busY: root.pointerBus ? Math.round(root.pointerBus.desktopMouseY) : -1
+            })
         }
     }
 
@@ -83,28 +138,15 @@ Scope {
         readonly property real eyeCenterScreenX: wpOffX + (root.patchX + root.patchW * 0.48) * wpScale
         readonly property real eyeCenterScreenY: wpOffY + (root.patchY + root.patchH * 0.48) * wpScale
 
-        // Non-blocking full-desktop cursor tracking
-        HoverHandler {
-            id: hover
-            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-            onPointChanged: {
-                if (!hovered) return
-                const dx = point.position.x - win.eyeCenterScreenX
-                const dy = point.position.y - win.eyeCenterScreenY
-                const radiusX = Math.max(180, win.width * 0.42)
-                const radiusY = Math.max(140, win.height * 0.42)
-                let nx = dx / radiusX
-                let ny = dy / radiusY
-                const mag = Math.hypot(nx, ny)
-                if (mag > 1.0) {
-                    nx /= mag
-                    ny /= mag
-                }
-                root.gazeX = nx
-                root.gazeY = ny
-            }
-            onHoveredChanged: {
-                if (!hovered) {
+        // Fallback passive desktop tracking (used when widgets are disabled or standalone)
+        Item {
+            anchors.fill: parent
+            MouseArea {
+                anchors.fill: parent
+                hoverEnabled: true
+                acceptedButtons: Qt.NoButton
+                onPositionChanged: (mouse) => root.updateGazeFromPoint(mouse.x, mouse.y)
+                onExited: {
                     root.gazeX = 0.0
                     root.gazeY = 0.0
                 }

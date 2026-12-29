@@ -18,11 +18,19 @@ import "settings" as SettingsMod
 ShellRoot {
     id: host
 
+    // Shared Wayland desktop pointer bus so full-screen bottom overlays (VectorHud)
+    // can forward cursor coordinates to the eye-tracker without stealing clicks.
+    property real desktopMouseX: -1
+    property real desktopMouseY: -1
+    property bool desktopMouseActive: false
+
     readonly property bool enableDashboard: (Quickshell.env("RONAN_QS_ENABLE_DASHBOARD") || "1") !== "0"
     readonly property bool enableWidgets: (Quickshell.env("RONAN_QS_ENABLE_WIDGETS") || "1") !== "0"
     readonly property bool enableDock: (Quickshell.env("RONAN_QS_ENABLE_DOCK") || "1") !== "0"
 
-    EyeTrackerMod.Module {}
+    EyeTrackerMod.Module {
+        pointerBus: host
+    }
 
     LazyLoader {
         active: host.enableDock
@@ -30,7 +38,9 @@ ShellRoot {
     }
     LazyLoader {
         active: host.enableWidgets
-        component: WidgetsMod.Module {}
+        component: WidgetsMod.Module {
+            pointerBus: host
+        }
     }
     LazyLoader {
         active: host.enableDashboard
