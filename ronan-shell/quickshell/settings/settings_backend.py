@@ -1217,6 +1217,12 @@ def main(argv: list[str]) -> None:
                         shell_config.apply_widgets_settings(cfg)
                 elif key == "live_wallpaper":
                     ronan_common.send_daemon_cmd("reload-theme")
+                elif key == "eye_tracker":
+                    qs_dir = str(CONFIG_DIR / "quickshell")
+                    _run_text(
+                        ["/usr/bin/qs", "-p", qs_dir, "ipc", "call", "eye-tracker", "setEnabled", "true" if val else "false"],
+                        timeout=2.0,
+                    )
             _out({"ok": True, "settings": cfg})
             return
 

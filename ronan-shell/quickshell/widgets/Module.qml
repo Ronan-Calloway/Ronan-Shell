@@ -12,6 +12,8 @@ import Quickshell.Wayland
 Scope {
     id: root
 
+    property var pointerBus: null
+
     // ---- Wallpaper-adaptive palette ----
     readonly property string palettePath: Quickshell.env("HOME") + "/.cache/ronan-shell/wallswitch-palette.json"
     readonly property string activeThemePath: Quickshell.env("HOME") + "/.cache/ronan-shell/active-theme.json"

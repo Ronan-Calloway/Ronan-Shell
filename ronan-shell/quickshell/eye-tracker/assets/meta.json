@@ -1,0 +1,21 @@
+{
+  "wallpaper": "12-alpine-mechanic-8K.png",
+  "wp_w": 7680,
+  "wp_h": 4800,
+  "patch_x": 3360,
+  "patch_y": 1560,
+  "patch_w": 920,
+  "patch_h": 440,
+  "left_center": [
+    224.0,
+    172.0
+  ],
+  "right_center": [
+    630.0,
+    270.0
+  ],
+  "max_dx_left": 24.0,
+  "max_dy_left": 14.0,
+  "max_dx_right": 20.0,
+  "max_dy_right": 12.0
+}

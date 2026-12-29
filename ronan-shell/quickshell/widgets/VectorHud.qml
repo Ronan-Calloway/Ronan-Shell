@@ -260,6 +260,30 @@ Scope {
         function nx(px) { return (px / 1536.0) * hudWin.width }
         function ny(py) { return (py / 960.0) * hudWin.height }
 
+        // Passive pointer forwarder (z:-10, acceptedButtons: NoButton) so the eye-tracker
+        // layer below receives desktop mouse coordinates without stealing any HUD clicks.
+        Item {
+            anchors.fill: parent
+            z: -10
+            MouseArea {
+                anchors.fill: parent
+                hoverEnabled: true
+                acceptedButtons: Qt.NoButton
+                onPositionChanged: (mouse) => {
+                    if (hud.rootRef && hud.rootRef.pointerBus) {
+                        hud.rootRef.pointerBus.desktopMouseX = mouse.x
+                        hud.rootRef.pointerBus.desktopMouseY = mouse.y
+                        hud.rootRef.pointerBus.desktopMouseActive = true
+                    }
+                }
+                onExited: {
+                    if (hud.rootRef && hud.rootRef.pointerBus) {
+                        hud.rootRef.pointerBus.desktopMouseActive = false
+                    }
+                }
+            }
+        }
+
         // ==================== VECTOR LEADER LINES (NO SCRIMS, NO BOXES) ====================
         Canvas {
             id: vectorLines
