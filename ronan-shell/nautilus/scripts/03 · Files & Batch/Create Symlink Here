@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "${HOME}/.config/ronan-shell/scripts/nautilus_common.sh"
+
+mapfile -t paths < <(get_selected_paths)
+if [[ ${#paths[@]} -eq 0 ]]; then
+    notify_err "Create Symlink" "Pilih minimal satu file atau folder."
+    exit 1
+fi
+
+start_dir="$(dirname -- "${paths[0]}")"
+dest_dir="$(zenity --file-selection --directory --title="Pilih folder tujuan symlink" --filename="${start_dir}/" 2>/dev/null || true)"
+[[ -n "$dest_dir" ]] || exit 0
+
+created=0
+for src in "${paths[@]}"; do
+    base="$(basename -- "$src")"
+    target="${dest_dir}/${base}"
+    if [[ -e "$target" || -L "$target" ]]; then
+        target="${dest_dir}/${base}.link"
+        i=2
+        while [[ -e "$target" || -L "$target" ]]; do
+            target="${dest_dir}/${base}.link${i}"
+            ((i++))
+        done
+    fi
+    ln -s -- "$src" "$target"
+    ((created++))
+done
+
+notify_info "Symlink Dibuat" "${created} symlink di ${dest_dir}"
+

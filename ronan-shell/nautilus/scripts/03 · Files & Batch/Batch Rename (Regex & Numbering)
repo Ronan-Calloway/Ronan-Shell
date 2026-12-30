@@ -1,0 +1,223 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "${HOME}/.config/ronan-shell/scripts/nautilus_common.sh"
+
+mapfile -t paths < <(get_selected_paths)
+if [[ ${#paths[@]} -eq 0 ]]; then
+    notify_err "Batch Rename" "Pilih file atau folder terlebih dahulu."
+    exit 1
+fi
+
+python3 - "${paths[@]}" <<'PY'
+import os
+import re
+import subprocess
+import sys
+
+paths = [p for p in sys.argv[1:] if p and os.path.exists(p)]
+if not paths:
+    sys.exit(0)
+
+
+def zenity(*args):
+    res = subprocess.run(["zenity", *args], capture_output=True, text=True)
+    if res.returncode != 0:
+        return None
+    return res.stdout.rstrip("\n")
+
+
+def split_name(path: str):
+    base = os.path.basename(path.rstrip("/"))
+    if os.path.isdir(path):
+        return base, ""
+    # Preserve compound tar extensions
+    for compound in (".tar.gz", ".tar.xz", ".tar.zst", ".tar.bz2"):
+        if base.lower().endswith(compound):
+            return base[: -len(compound)], base[-len(compound) :]
+    stem, ext = os.path.splitext(base)
+    return stem, ext
+
+
+mode = zenity(
+    "--list",
+    "--title=Batch Rename",
+    "--text=Pilih mode rename untuk {} item:".format(len(paths)),
+    "--width=460",
+    "--height=310",
+    "--column=Mode",
+    "--column=Deskripsi",
+    "replace", "Find & Replace (Plain atau Regex)",
+    "affix", "Tambah Prefix / Suffix (sebelum ekstensi)",
+    "number", "Penomoran Berurutan (prefix_001.ext)",
+    "case", "Ubah Kapitalisasi / snake_case / kebab-case",
+)
+if not mode:
+    sys.exit(0)
+
+plan = []
+
+if mode == "replace":
+    use_re = subprocess.run(
+        ["zenity", "--question", "--title=Batch Rename", "--text=Gunakan Regex (Python re)?", "--ok-label=Ya (Regex)", "--cancel-label=Teks Biasa"]
+    ).returncode == 0
+    raw = zenity(
+        "--forms",
+        "--title=Batch Rename — Find & Replace",
+        "--text=Masukkan pola pencarian dan pengganti (berlaku pada nama file):",
+        "--add-entry=Find / Pattern",
+        "--add-entry=Replace With",
+    )
+    if raw is None:
+        sys.exit(0)
+    find_s, repl_s = raw.split("|", 1) if "|" in raw else (raw, "")
+    if not find_s:
+        zenity("--error", "--text=Pola pencarian tidak boleh kosong.")
+        sys.exit(1)
+    for p in paths:
+        parent = os.path.dirname(p.rstrip("/"))
+        base = os.path.basename(p.rstrip("/"))
+        try:
+            new_base = re.sub(find_s, repl_s, base) if use_re else base.replace(find_s, repl_s)
+        except re.error as exc:
+            zenity("--error", f"--text=Regex error: {exc}")
+            sys.exit(1)
+        plan.append((p, os.path.join(parent, new_base)))
+
+elif mode == "affix":
+    raw = zenity(
+        "--forms",
+        "--title=Batch Rename — Prefix & Suffix",
+        "--text=Tambahkan teks sebelum/sesudah nama dasar (sebelum ekstensi):",
+        "--add-entry=Prefix",
+        "--add-entry=Suffix",
+    )
+    if raw is None:
+        sys.exit(0)
+    prefix, suffix = raw.split("|", 1) if "|" in raw else (raw, "")
+    for p in paths:
+        parent = os.path.dirname(p.rstrip("/"))
+        stem, ext = split_name(p)
+        plan.append((p, os.path.join(parent, f"{prefix}{stem}{suffix}{ext}")))
+
+elif mode == "number":
+    raw = zenity(
+        "--forms",
+        "--title=Batch Rename — Numbering",
+        "--text=Format: <Prefix><nomor><Suffix><ext>",
+        "--add-entry=Prefix (contoh: shot_)",
+        "--add-entry=Start Number (default: 1)",
+        "--add-entry=Padding Digits (default: 3)",
+        "--add-entry=Suffix (opsional)",
+    )
+    if raw is None:
+        sys.exit(0)
+    parts = raw.split("|")
+    while len(parts) < 4:
+        parts.append("")
+    prefix, start_s, pad_s, suffix = parts[:4]
+    start = int(start_s) if start_s.strip().isdigit() else 1
+    pad = int(pad_s) if pad_s.strip().isdigit() else 3
+    for idx, p in enumerate(sorted(paths), start=start):
+        parent = os.path.dirname(p.rstrip("/"))
+        _, ext = split_name(p)
+        num = str(idx).zfill(max(1, pad))
+        plan.append((p, os.path.join(parent, f"{prefix}{num}{suffix}{ext}")))
+
+elif mode == "case":
+    cmode = zenity(
+        "--list",
+        "--title=Batch Rename — Case Transform",
+        "--width=420",
+        "--height=300",
+        "--column=Transform",
+        "lowercase",
+        "UPPERCASE",
+        "Title Case",
+        "snake_case",
+        "kebab-case",
+        "Strip Spaces -> _",
+    )
+    if not cmode:
+        sys.exit(0)
+    for p in paths:
+        parent = os.path.dirname(p.rstrip("/"))
+        stem, ext = split_name(p)
+        if cmode == "lowercase":
+            ns = stem.lower()
+        elif cmode == "UPPERCASE":
+            ns = stem.upper()
+        elif cmode == "Title Case":
+            ns = stem.title()
+        elif cmode == "snake_case":
+            ns = re.sub(r"[\s\-]+", "_", stem)
+            ns = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", ns).lower()
+            ns = re.sub(r"_+", "_", ns).strip("_")
+        elif cmode == "kebab-case":
+            ns = re.sub(r"[\s_]+", "-", stem)
+            ns = re.sub(r"([a-z0-9])([A-Z])", r"\1-\2", ns).lower()
+            ns = re.sub(r"-+", "-", ns).strip("-")
+        else:
+            ns = re.sub(r"\s+", "_", stem)
+        plan.append((p, os.path.join(parent, f"{ns}{ext}")))
+
+changes = [(src, dst) for src, dst in plan if os.path.abspath(src) != os.path.abspath(dst)]
+if not changes:
+    zenity("--info", "--title=Batch Rename", "--text=Tidak ada perubahan nama.")
+    sys.exit(0)
+
+# Collision detection
+dst_set = set()
+errors = []
+src_set = {os.path.abspath(s) for s, _ in changes}
+for src, dst in changes:
+    adst = os.path.abspath(dst)
+    if not os.path.basename(dst):
+        errors.append(f"Nama kosong: {src}")
+    if adst in dst_set:
+        errors.append(f"Duplikat target: {os.path.basename(dst)}")
+    if os.path.exists(dst) and adst not in src_set:
+        errors.append(f"Target sudah ada: {os.path.basename(dst)}")
+    dst_set.add(adst)
+
+if errors:
+    subprocess.run(
+        ["zenity", "--error", "--title=Batch Rename — Konflik", "--width=520", "--text=" + "\n".join(errors[:20])]
+    )
+    sys.exit(1)
+
+preview = "\n".join(f"{os.path.basename(s)}  →  {os.path.basename(d)}" for s, d in changes)
+confirm = subprocess.run(
+    [
+        "zenity",
+        "--text-info",
+        "--title=Preview Batch Rename ({} item)".format(len(changes)),
+        "--width=680",
+        "--height=420",
+        "--ok-label=Terapkan Rename",
+        "--cancel-label=Batal",
+    ],
+    input=preview,
+    text=True,
+)
+if confirm.returncode != 0:
+    sys.exit(0)
+
+# Two-phase rename via temporary names to handle cycles/case-only changes safely.
+temps = []
+try:
+    for idx, (src, dst) in enumerate(changes):
+        tmp = os.path.join(os.path.dirname(src), f".__ronan_ren_{os.getpid()}_{idx}__")
+        os.rename(src, tmp)
+        temps.append((tmp, dst))
+    for tmp, dst in temps:
+        os.rename(tmp, dst)
+except OSError as exc:
+    zenity("--error", f"--text=Gagal rename: {exc}")
+    sys.exit(1)
+
+subprocess.run(
+    ["notify-send", "-a", "GNOME Files", "-i", "system-file-manager", "Batch Rename Selesai", f"{len(changes)} item berhasil diubah namanya."],
+    check=False,
+)
+PY
+

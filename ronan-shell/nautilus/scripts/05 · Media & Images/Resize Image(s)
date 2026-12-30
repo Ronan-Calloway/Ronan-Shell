@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "${HOME}/.config/ronan-shell/scripts/nautilus_common.sh"
+
+mapfile -t paths < <(get_selected_paths)
+[[ ${#paths[@]} -gt 0 ]] || exit 1
+
+geom="$(zenity --list --title="Resize Image(s)" \
+    --text="Pilih ukuran maksimum (proporsi tetap terjaga):" \
+    --width=400 --height=300 \
+    --column="Geometry" --column="Keterangan" \
+    "1920x>" "Maks lebar 1920px (FHD)" \
+    "1280x>" "Maks lebar 1280px (HD)" \
+    "800x>" "Maks lebar 800px (Web)" \
+    "512x>" "Maks lebar 512px (Avatar/Icon)" \
+    "50%" "Skala 50%" \
+    "custom" "Masukkan manual (mis. 1024x1024>)" 2>/dev/null || true)"
+[[ -n "$geom" ]] || exit 0
+if [[ "$geom" == "custom" ]]; then
+    geom="$(zenity --entry --title="Custom Resize" --text="Geometry ImageMagick:" --entry-text="1024x>" 2>/dev/null || true)"
+    [[ -n "$geom" ]] || exit 0
+fi
+
+count=0
+for img in "${paths[@]}"; do
+    [[ -f "$img" ]] || continue
+    base="${img%.*}"
+    ext="${img##*.}"
+    [[ "$base" == "$img" ]] && ext="png"
+    out="${base}_resized.${ext}"
+    magick "$img" -resize "$geom" "$out"
+    ((count++))
+done
+notify_info "Resize Selesai" "${count} gambar (${geom})"
+

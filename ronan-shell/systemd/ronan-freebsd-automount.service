@@ -1,0 +1,13 @@
+[Unit]
+Description=Ronan FreeBSD Auto-Mount Daemon for GNOME Files (Nautilus)
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 %h/.config/ronan-shell/scripts/freebsd-nautilus-mount.py watch
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
+

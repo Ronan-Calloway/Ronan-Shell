@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "${HOME}/.config/ronan-shell/scripts/nautilus_common.sh"
+
+mapfile -t paths < <(get_selected_paths)
+[[ ${#paths[@]} -gt 0 ]] || exit 1
+
+fmt="$(zenity --list --title="Convert Image(s)" \
+    --text="Pilih format output untuk ${#paths[@]} file:" \
+    --width=380 --height=290 \
+    --column="Format" --column="Keterangan" \
+    "png" "Lossless PNG" \
+    "jpg" "JPEG (foto)" \
+    "webp" "WebP (modern & ringan)" \
+    "avif" "AVIF (kompresi ultra)" \
+    "ico" "Icon (256x256)" 2>/dev/null || true)"
+[[ -n "$fmt" ]] || exit 0
+
+quality="90"
+if [[ "$fmt" == "jpg" || "$fmt" == "webp" || "$fmt" == "avif" ]]; then
+    q_in="$(zenity --entry --title="Kualitas Output" --text="Kualitas (1-100):" --entry-text="90" 2>/dev/null || true)"
+    [[ "$q_in" =~ ^[0-9]+$ ]] && quality="$q_in"
+fi
+
+count=0
+for img in "${paths[@]}"; do
+    [[ -f "$img" ]] || continue
+    out="${img%.*}.${fmt}"
+    if [[ "$out" == "$img" ]]; then
+        out="${img%.*}_converted.${fmt}"
+    fi
+    if [[ "$fmt" == "ico" ]]; then
+        magick "$img" -resize '256x256>' "$out"
+    elif [[ "$fmt" == "png" ]]; then
+        magick "$img" "$out"
+    else
+        magick "$img" -quality "$quality" "$out"
+    fi
+    ((count++))
+done
+notify_info "Konversi Gambar Selesai" "${count} gambar -> .${fmt}"
+

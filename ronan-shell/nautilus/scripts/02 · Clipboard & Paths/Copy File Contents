@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "${HOME}/.config/ronan-shell/scripts/nautilus_common.sh"
+
+mapfile -t paths < <(get_selected_paths)
+file="${paths[0]:-}"
+if [[ -z "$file" || ! -f "$file" ]]; then
+    notify_err "Copy File Contents" "Pilih satu file terlebih dahulu."
+    exit 1
+fi
+
+ext="${file##*.}"
+ext_lc="${ext,,}"
+case "$ext_lc" in
+    png)
+        wl-copy --type image/png < "$file"
+        notify_info "Copied Image" "$(basename -- "$file") (PNG)"
+        exit 0
+        ;;
+    jpg|jpeg|webp|bmp|gif|avif|ico|tiff|tif)
+        magick "$file" png:- | wl-copy --type image/png
+        notify_info "Copied Image" "$(basename -- "$file") -> PNG clipboard"
+        exit 0
+        ;;
+esac
+
+size="$(stat -c%s -- "$file")"
+if (( size > 5242880 )); then
+    notify_err "File Terlalu Besar" "$(basename -- "$file") > 5 MiB."
+    exit 1
+fi
+
+enc="$(file -b --mime-encoding -- "$file" 2>/dev/null || echo unknown)"
+if [[ "$enc" == "binary" ]]; then
+    notify_err "File Biner" "Hanya file teks (<= 5 MiB) atau gambar yang bisa disalin."
+    exit 1
+fi
+
+wl-copy < "$file"
+notify_info "Copied File Contents" "$(basename -- "$file") (${size} bytes)"
+

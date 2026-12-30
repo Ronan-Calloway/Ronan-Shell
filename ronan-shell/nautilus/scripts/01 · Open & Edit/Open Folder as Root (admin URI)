@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "${HOME}/.config/ronan-shell/scripts/nautilus_common.sh"
+
+target_dir="$(get_target_dir)"
+encoded="$(python3 -c 'import urllib.parse, sys; print(urllib.parse.quote(sys.argv[1]))' "$target_dir")"
+nohup nautilus --new-window "admin://${encoded}" >/dev/null 2>&1 &
+disown 2>/dev/null || true
+

@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "${HOME}/.config/ronan-shell/scripts/nautilus_common.sh"
+
+if ! python3 "$FREEBSD_HELPER" mount; then
+    if zenity --question --title="FreeBSD VM Sedang Mati" \
+        --text="VM FreeBSD belum aktif (127.0.0.1:${FREEBSD_PORT} offline).\nNyalakan VM & mount sekarang?" \
+        --ok-label="Nyalakan & Mount" --cancel-label="Batal"; then
+        (
+            python3 "$FREEBSD_HELPER" start-and-open auto
+        ) | zenity --progress --pulsate --auto-close --no-cancel \
+            --title="FreeBSD VM" --text="Menyalakan VM FreeBSD & mounting…"
+    fi
+fi
+

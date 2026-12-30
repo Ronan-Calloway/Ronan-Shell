@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "${HOME}/.config/ronan-shell/scripts/nautilus_common.sh"
+
+mapfile -t paths < <(get_selected_paths)
+target_dir="$(get_target_dir)"
+open_kitty_in_dir "$target_dir" "Neovim · $(basename -- "$target_dir")" /usr/bin/nvim -- "${paths[@]}"
+

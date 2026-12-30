@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "${HOME}/.config/ronan-shell/scripts/nautilus_common.sh"
+
+target_dir="$(get_target_dir)"
+open_kitty_in_dir "$target_dir" "FreeBSD Shell · bsdctl" "$BSDCTL_BIN"
+

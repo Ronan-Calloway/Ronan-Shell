@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "${HOME}/.config/ronan-shell/scripts/nautilus_common.sh"
+
+python3 "$FREEBSD_HELPER" unmount
+

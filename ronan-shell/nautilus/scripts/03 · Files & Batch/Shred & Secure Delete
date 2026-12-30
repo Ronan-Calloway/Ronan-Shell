@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "${HOME}/.config/ronan-shell/scripts/nautilus_common.sh"
+
+mapfile -t paths < <(get_selected_paths)
+if [[ ${#paths[@]} -eq 0 ]]; then
+    notify_err "Shred" "Tidak ada item yang dipilih."
+    exit 1
+fi
+
+listing="$(printf '• %s\n' "${paths[@]}")"
+if ! zenity --question --title="PERINGATAN: Shred & Secure Delete" \
+    --width=520 --default-cancel \
+    --ok-label="Hancurkan Permanen" --cancel-label="Batal" \
+    --text="Item berikut akan ditimpa 3x + zero pass dan DIHAPUS PERMANEN (tidak bisa dipulihkan):\n\n${listing}"; then
+    exit 0
+fi
+
+count=0
+for item in "${paths[@]}"; do
+    [[ -e "$item" || -L "$item" ]] || continue
+    if [[ -L "$item" ]]; then
+        rm -f -- "$item"
+    elif [[ -f "$item" ]]; then
+        shred -u -z -n 3 -- "$item"
+    elif [[ -d "$item" ]]; then
+        find "$item" -type f -exec shred -u -z -n 3 -- {} +
+        rm -rf -- "$item"
+    fi
+    ((count++))
+done
+
+notify_info "Shred Selesai" "${count} item dihancurkan secara permanen."
+

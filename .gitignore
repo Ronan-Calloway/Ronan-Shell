@@ -1,5 +1,6 @@
 # Build & cache artifacts
 ronan-shell-rs/target/
+ronan-shell/nautilus/native-ext/build/
 **/__pycache__/
 *.pyc
 *.pyo

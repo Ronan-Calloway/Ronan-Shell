@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "${HOME}/.config/ronan-shell/scripts/nautilus_common.sh"
+
+mapfile -t paths < <(get_selected_paths)
+target="${paths[0]:-}"
+if [[ -z "$target" || ! -e "$target" ]]; then
+    notify_err "Inspector" "Item tidak ditemukan."
+    exit 1
+fi
+
+stat_info="$(stat --printf='Path       : %n\nType       : %F\nPermissions: %A (%a)\nOwner      : %U (%u) : %G (%g)\nSize       : %s bytes\nModified   : %y\nAccessed   : %x\nChanged    : %z\nInode      : %i\nLinks      : %h\n' -- "$target")"
+disk_usage="$(du -sh -- "$target" 2>/dev/null | cut -f1 || echo '?')"
+mime_info="$(file -b --mime -- "$target" 2>/dev/null || echo 'unknown')"
+file_desc="$(file -b -- "$target" 2>/dev/null || echo 'unknown')"
+
+report="${stat_info}"$'\n'"Disk Usage : ${disk_usage}"$'\n'"MIME       : ${mime_info}"$'\n'"Detail     : ${file_desc}"
+
+if zenity --text-info --title="Permissions & Disk Usage · $(basename -- "$target")" \
+    --width=640 --height=380 \
+    --ok-label="Ubah chmod…" --cancel-label="Tutup" <<< "$report"; then
+    choice="$(zenity --list --title="Ubah Permissions (chmod)" \
+        --text="Pilih permission baru untuk $(basename -- "$target"):" \
+        --width=420 --height=290 \
+        --column="Mode" --column="Keterangan" \
+        "644" "rw-r--r-- (File biasa)" \
+        "755" "rwxr-xr-x (Executable / Folder)" \
+        "600" "rw------- (Privat, SSH key/secret)" \
+        "700" "rwx------ (Folder privat)" \
+        "664" "rw-rw-r-- (Shared grup)" \
+        "custom" "Masukkan oktal kustom…" 2>/dev/null || true)"
+    [[ -n "$choice" ]] || exit 0
+    if [[ "$choice" == "custom" ]]; then
+        choice="$(zenity --entry --title="chmod kustom" --text="Masukkan mode oktal (mis. 640 atau 0750):" 2>/dev/null || true)"
+    fi
+    if [[ ! "$choice" =~ ^0?[0-7]{3}$ ]]; then
+        notify_err "chmod Gagal" "Mode oktal tidak valid: ${choice}"
+        exit 1
+    fi
+    if [[ -d "$target" ]] && zenity --question --title="chmod Rekursif?" --text="Terapkan ${choice} secara rekursif ke semua isi folder?"; then
+        chmod -R "$choice" -- "$target"
+    else
+        chmod "$choice" -- "$target"
+    fi
+    notify_info "Permissions Diubah" "$(basename -- "$target") -> ${choice}"
+fi
+

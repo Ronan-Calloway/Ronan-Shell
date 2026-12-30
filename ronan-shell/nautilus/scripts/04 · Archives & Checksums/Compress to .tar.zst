@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "${HOME}/.config/ronan-shell/scripts/nautilus_common.sh"
+
+mapfile -t paths < <(get_selected_paths)
+[[ ${#paths[@]} -gt 0 ]] || exit 1
+parent="$(dirname -- "${paths[0]}")"
+if [[ ${#paths[@]} -eq 1 ]]; then
+    default_name="$(basename -- "${paths[0]}").tar.zst"
+else
+    default_name="$(basename -- "$parent").tar.zst"
+fi
+
+name="$(zenity --entry --title="Compress to .tar.zst" \
+    --text="Nama arsip di ${parent}:" --entry-text="$default_name" 2>/dev/null || true)"
+[[ -n "$name" ]] || exit 0
+[[ "$name" == *.tar.zst ]] || name="${name}.tar.zst"
+
+rel_items=()
+for p in "${paths[@]}"; do
+    rel_items+=("$(basename -- "$p")")
+done
+
+(
+    tar --zstd -C "$parent" -cf "${parent}/${name}" -- "${rel_items[@]}"
+) | zenity --progress --pulsate --auto-close --no-cancel --title="Compressing ${name}…" --text="Membuat arsip Zstandard…"
+notify_info "Arsip Dibuat" "${parent}/${name}"
+

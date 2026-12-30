@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "${HOME}/.config/ronan-shell/scripts/nautilus_common.sh"
+
+reachable="$(python3 -c 'import json, subprocess, sys; print(json.loads(subprocess.check_output(["python3", sys.argv[1], "status"], text=True))["ssh_reachable"])' "$FREEBSD_HELPER")"
+if [[ "$reachable" == "True" ]]; then
+    python3 "$FREEBSD_HELPER" open sftp
+else
+    if zenity --question --title="FreeBSD VM Sedang Mati" \
+        --text="VM FreeBSD belum aktif.\nNyalakan VM lalu buka lewat SFTP?" \
+        --ok-label="Nyalakan & Buka SFTP" --cancel-label="Batal"; then
+        (
+            python3 "$FREEBSD_HELPER" start-and-open sftp
+        ) | zenity --progress --pulsate --auto-close --no-cancel \
+            --title="FreeBSD SFTP" --text="Menyalakan VM FreeBSD & menghubungkan SFTP…"
+    fi
+fi
+

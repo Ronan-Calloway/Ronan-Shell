@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "${HOME}/.config/ronan-shell/scripts/nautilus_common.sh"
+
+target_dir="$(get_target_dir)"
+query="$(zenity --entry --title="Search Content Here" \
+    --text="Cari teks di dalam:\n${target_dir}" \
+    --width=480 2>/dev/null || true)"
+[[ -n "$query" ]] || exit 0
+
+open_kitty_in_dir "$target_dir" "Search · ${query}" \
+    bash -c 'grep -rnI --color=always --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=__pycache__ -e "$1" -- "$2" | less -R; printf "\nSelesai. Tekan Enter untuk menutup…"; read -r _' _ "$query" "$target_dir"
+
