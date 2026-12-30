@@ -1109,7 +1109,7 @@ Item {
 
                 SettingRow {
                     title: "Live2D Alpine Wallpaper"
-                    description: "Layered animated wallpaper (blinking, ear twitch, wind scarf cloth, breathing, parallax & 3D snow behind character)"
+                    description: "Layered animated wallpaper (blinking, ear twitch, wind scarf cloth & 3D snow); turning Off falls back to the plain 8K theme wallpaper (12-alpine-mechanic-8K.png) with no extra character overlay"
                     textColor: root.cText; descColor: root.cSub; dividerColor: root.cDivider
                     StatusBadge {
                         text: Boolean(root.cfgAppearance("live2d_alpine", true)) ? "Active" : "Off"
