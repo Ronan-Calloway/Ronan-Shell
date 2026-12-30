@@ -116,7 +116,7 @@ Scope {
         exclusiveZone: 0
         mask: Region {}
         WlrLayershell.namespace: "ronan-qs-snow-fx"
-        WlrLayershell.layer: WlrLayer.Bottom
+        WlrLayershell.layer: WlrLayer.Background
         WlrLayershell.exclusionMode: ExclusionMode.Ignore
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 

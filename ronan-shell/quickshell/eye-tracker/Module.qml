@@ -154,7 +154,7 @@ Scope {
         color: "transparent"
         exclusiveZone: 0
         WlrLayershell.namespace: "ronan-qs-eye-tracker"
-        WlrLayershell.layer: WlrLayer.Bottom
+        WlrLayershell.layer: WlrLayer.Background
         WlrLayershell.exclusionMode: ExclusionMode.Ignore
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 

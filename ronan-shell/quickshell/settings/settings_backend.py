@@ -1243,6 +1243,29 @@ def main(argv: list[str]) -> None:
                 elif key == "live_wallpaper":
                     ronan_common.send_daemon_cmd("reload-theme")
                 elif key == "live2d_alpine":
+                    if not val:
+                        theme_id = str(cfg.get("appearance", {}).get("theme") or "alpine-mechanic")
+                        fallback_wp = ""
+                        theme_json = CONFIG_DIR / "themes" / f"{theme_id}.json"
+                        if theme_json.is_file():
+                            try:
+                                tdata = json.loads(theme_json.read_text(encoding="utf-8"))
+                                wp_cand = str(tdata.get("wallpaper") or "")
+                                if wp_cand and os.path.isfile(wp_cand):
+                                    fallback_wp = wp_cand
+                            except (OSError, ValueError):
+                                pass
+                        if not fallback_wp:
+                            cand = HOME / "Pictures" / "Wallpapers" / "12-alpine-mechanic-8K.png"
+                            if cand.is_file():
+                                fallback_wp = str(cand)
+                        if fallback_wp:
+                            rc_sw, sw_out, _ = _run_text(
+                                ["pgrep", "-u", str(os.getuid()), "-af", r"^swaybg "],
+                                timeout=2.0,
+                            )
+                            if rc_sw != 0 or fallback_wp not in sw_out:
+                                ronan_common.apply_wallpaper(fallback_wp, animate=False)
                     qs_dir = str(CONFIG_DIR / "quickshell")
                     _run_text(
                         ["/usr/bin/qs", "-p", qs_dir, "ipc", "call", "live2d-alpine", "reload"],

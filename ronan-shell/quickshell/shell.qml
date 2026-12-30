@@ -41,7 +41,9 @@ ShellRoot {
 
     EyeTrackerMod.Module {
         pointerBus: host
-        suppressed: live2dMod.isActive
+        // Keep eye-tracker suppressed on the Live2D wallpaper so disabling Live2D
+        // falls back cleanly to the plain 8K theme wallpaper with no extra character overlay.
+        suppressed: live2dMod.wallpaperMatches
     }
 
     SnowFxMod.Module {

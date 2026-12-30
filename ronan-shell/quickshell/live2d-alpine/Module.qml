@@ -336,7 +336,7 @@ Scope {
         exclusiveZone: 0
         mask: Region {}
         WlrLayershell.namespace: "ronan-qs-live2d-alpine"
-        WlrLayershell.layer: WlrLayer.Bottom
+        WlrLayershell.layer: WlrLayer.Background
         WlrLayershell.exclusionMode: ExclusionMode.Ignore
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
