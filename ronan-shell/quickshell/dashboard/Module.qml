@@ -50,7 +50,9 @@ Scope {
 
     // Linear mix: t = 0 -> a, t = 1 -> b
     function mixColor(a, b, t) {
-        return Qt.rgba(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, a.a + (b.a - a.a) * t)
+        const ca = (typeof a === "string") ? Qt.color(a) : a
+        const cb = (typeof b === "string") ? Qt.color(b) : b
+        return Qt.rgba(ca.r + (cb.r - ca.r) * t, ca.g + (cb.g - ca.g) * t, ca.b + (cb.b - ca.b) * t, ca.a + (cb.a - ca.a) * t)
     }
 
     function withAlpha(c, alpha) {
@@ -159,6 +161,188 @@ Scope {
     property bool lyricsCached: false
     property var lyricsLines: []
     property int activeLyricIdx: -1
+
+    // Real-time ALL-processes monitor state (processes.py)
+    property bool procPaused: false
+    property bool procLoading: false
+    property bool procSearchFocused: false
+    property string procSearch: ""
+    property string procSortKey: "cpu"   // pid | name | cpu | mem | gpu
+    property bool procSortDesc: true
+    property int procTotalCount: 0
+    property int procShownCount: 0
+    property int procRunningCount: 0
+    property real procCpuTotal: 0
+    property real procMemUsedGb: 0
+    property real procMemTotalGb: 0
+    property real procMemPct: 0
+    property real procGpuBusyPct: -1
+    property real procVramUsedMb: -1
+    property real procVramTotalMb: -1
+    property var procAllList: []
+    property int confirmKillPid: -1
+    property string confirmKillName: ""
+    property string procToastText: ""
+    property bool procToastErr: false
+    readonly property bool procWatchActive: root.opened && root.currentTab === 4 && !root.procPaused
+
+    ListModel {
+        id: procModel
+    }
+
+    function fmtMemMb(mb) {
+        if (mb >= 1024)
+            return (mb / 1024).toFixed(2) + " GB"
+        if (mb >= 100)
+            return Math.round(mb) + " MB"
+        return mb.toFixed(1) + " MB"
+    }
+
+    function setProcSort(key) {
+        if (procSortKey === key) {
+            procSortDesc = !procSortDesc
+        } else {
+            procSortKey = key
+            procSortDesc = (key === "cpu" || key === "mem" || key === "gpu")
+        }
+        rebuildProcModel()
+    }
+
+    function applyProcSnapshot(rawLine) {
+        if (!rawLine || rawLine.length === 0)
+            return
+        let data
+        try {
+            data = JSON.parse(rawLine)
+        } catch (e) {
+            return
+        }
+        if (!data || !data.procs)
+            return
+        procLoading = false
+        procTotalCount = data.count || data.procs.length
+        procRunningCount = data.running || 0
+        procCpuTotal = (typeof data.cpu_total === "number") ? data.cpu_total : 0
+        procMemUsedGb = (typeof data.mem_used_gb === "number") ? data.mem_used_gb : 0
+        procMemTotalGb = (typeof data.mem_total_gb === "number") ? data.mem_total_gb : 0
+        procMemPct = (typeof data.mem_pct === "number") ? data.mem_pct : 0
+        procGpuBusyPct = (typeof data.gpu_busy_pct === "number") ? data.gpu_busy_pct : -1
+        procVramUsedMb = (typeof data.vram_used_mb === "number") ? data.vram_used_mb : -1
+        procVramTotalMb = (typeof data.vram_total_mb === "number") ? data.vram_total_mb : -1
+        procAllList = data.procs
+        rebuildProcModel()
+    }
+
+    function rebuildProcModel() {
+        const src = procAllList || []
+        const q = (procSearch || "").trim().toLowerCase()
+        const filtered = []
+        for (let i = 0; i < src.length; i++) {
+            const p = src[i]
+            if (q.length > 0) {
+                const pidStr = "" + p.pid
+                const n = (p.name || "").toLowerCase()
+                const u = (p.user || "").toLowerCase()
+                const c = (p.cmd || "").toLowerCase()
+                if (pidStr.indexOf(q) < 0 && n.indexOf(q) < 0 && u.indexOf(q) < 0 && c.indexOf(q) < 0)
+                    continue
+            }
+            filtered.push(p)
+        }
+
+        const key = procSortKey
+        const dir = procSortDesc ? -1 : 1
+        filtered.sort(function(a, b) {
+            let cmp = 0
+            if (key === "pid") {
+                cmp = a.pid - b.pid
+            } else if (key === "name") {
+                const na = (a.name || "").toLowerCase()
+                const nb = (b.name || "").toLowerCase()
+                cmp = na < nb ? -1 : (na > nb ? 1 : 0)
+            } else if (key === "mem") {
+                cmp = a.mem_mb - b.mem_mb
+            } else if (key === "gpu") {
+                cmp = a.gpu - b.gpu
+                if (cmp === 0) cmp = a.gpu_vram_mb - b.gpu_vram_mb
+            } else {
+                cmp = a.cpu - b.cpu
+            }
+            if (cmp === 0) cmp = b.mem_mb - a.mem_mb
+            if (cmp === 0) return a.pid - b.pid
+            return cmp * dir
+        })
+
+        procShownCount = filtered.length
+        const existing = procModel.count
+        const target = filtered.length
+        const common = Math.min(existing, target)
+
+        // Update in place so ListView preserves exact scroll position on live ticks.
+        for (let i = 0; i < common; i++) {
+            const p = filtered[i]
+            procModel.set(i, {
+                pid: p.pid,
+                name: p.name || "",
+                user: p.user || "",
+                state: p.state || "",
+                cpu: p.cpu || 0,
+                memMb: p.mem_mb || 0,
+                memPct: p.mem_pct || 0,
+                gpu: p.gpu || 0,
+                gpuVramMb: p.gpu_vram_mb || 0,
+                gpuGttMb: p.gpu_gtt_mb || 0,
+                gpuOk: !!p.gpu_ok,
+                cmd: p.cmd || ""
+            })
+        }
+        for (let i = common; i < target; i++) {
+            const p = filtered[i]
+            procModel.append({
+                pid: p.pid,
+                name: p.name || "",
+                user: p.user || "",
+                state: p.state || "",
+                cpu: p.cpu || 0,
+                memMb: p.mem_mb || 0,
+                memPct: p.mem_pct || 0,
+                gpu: p.gpu || 0,
+                gpuVramMb: p.gpu_vram_mb || 0,
+                gpuGttMb: p.gpu_gtt_mb || 0,
+                gpuOk: !!p.gpu_ok,
+                cmd: p.cmd || ""
+            })
+        }
+        if (existing > target) {
+            procModel.remove(target, existing - target)
+        }
+    }
+
+    function refreshProcsOnce() {
+        procLoading = true
+        if (!procOnceProc.running)
+            procOnceProc.running = true
+    }
+
+    function showProcToast(msg, isErr) {
+        procToastText = msg
+        procToastErr = !!isErr
+        procToastTimer.restart()
+    }
+
+    function killProcess(pid, sigName) {
+        confirmKillPid = -1
+        confirmKillName = ""
+        procKillProc.command = [
+            "python3",
+            Qt.resolvedUrl("processes.py").toString().replace(/^file:\/\//, ""),
+            "--kill",
+            "" + pid,
+            sigName || "TERM"
+        ]
+        procKillProc.running = false
+        procKillProc.running = true
+    }
 
     readonly property real mediaRatio: {
         if (mediaLen <= 0)
@@ -474,6 +658,71 @@ Scope {
         onTriggered: root.refresh()
     }
 
+    onProcWatchActiveChanged: {
+        if (procWatchActive && procAllList.length === 0)
+            procLoading = true
+    }
+
+    Process {
+        id: procWatch
+        running: root.procWatchActive
+        command: [
+            "python3",
+            Qt.resolvedUrl("processes.py").toString().replace(/^file:\/\//, ""),
+            "--watch",
+            "--interval",
+            "1.5"
+        ]
+        stdout: SplitParser {
+            onRead: line => root.applyProcSnapshot(line)
+        }
+    }
+
+    Process {
+        id: procOnceProc
+        command: [
+            "python3",
+            Qt.resolvedUrl("processes.py").toString().replace(/^file:\/\//, ""),
+            "--once"
+        ]
+        stdout: StdioCollector {
+            onStreamFinished: root.applyProcSnapshot(text)
+        }
+    }
+
+    Process {
+        id: procKillProc
+        command: ["python3", Qt.resolvedUrl("processes.py").toString().replace(/^file:\/\//, ""), "--once"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const res = JSON.parse(text)
+                    if (res.ok)
+                        root.showProcToast(res.msg || ("Sinyal terkirim ke PID " + res.pid), false)
+                    else
+                        root.showProcToast(res.error || "Gagal menghentikan proses", true)
+                } catch (e) {
+                    root.showProcToast("Gagal memproses hasil kill", true)
+                }
+                procAfterKillRefresh.restart()
+            }
+        }
+    }
+
+    Timer {
+        id: procAfterKillRefresh
+        interval: 280
+        repeat: false
+        onTriggered: root.refreshProcsOnce()
+    }
+
+    Timer {
+        id: procToastTimer
+        interval: 3400
+        repeat: false
+        onTriggered: root.procToastText = ""
+    }
+
     Process {
         id: statusProc
         command: ["/bin/sh", Qt.resolvedUrl("status.sh").toString().replace(/^file:\/\//, "")]
@@ -716,7 +965,7 @@ Scope {
         function show(): void { root.open() }
         function hide(): void { root.close() }
         function setTab(idx: int): void {
-            root.currentTab = Math.max(0, Math.min(3, idx))
+            root.currentTab = Math.max(0, Math.min(4, idx))
             if (!root.opened) root.open()
         }
         function isOpen(): string { return root.opened ? "1" : "0" }
@@ -747,14 +996,30 @@ Scope {
         Item {
             anchors.fill: parent
             focus: root.opened
-            Keys.onEscapePressed: root.close()
-            Keys.onLeftPressed: root.currentTab = Math.max(0, root.currentTab - 1)
-            Keys.onRightPressed: root.currentTab = Math.min(3, root.currentTab + 1)
+            Keys.onEscapePressed: {
+                if (root.confirmKillPid >= 0) {
+                    root.confirmKillPid = -1
+                    root.confirmKillName = ""
+                } else {
+                    root.close()
+                }
+            }
+            Keys.onLeftPressed: {
+                if (!root.procSearchFocused)
+                    root.currentTab = Math.max(0, root.currentTab - 1)
+            }
+            Keys.onRightPressed: {
+                if (!root.procSearchFocused)
+                    root.currentTab = Math.min(4, root.currentTab + 1)
+            }
             Keys.onPressed: event => {
+                if (root.procSearchFocused)
+                    return
                 if (event.key === Qt.Key_1) root.currentTab = 0
                 else if (event.key === Qt.Key_2) root.currentTab = 1
                 else if (event.key === Qt.Key_3) root.currentTab = 2
                 else if (event.key === Qt.Key_4) root.currentTab = 3
+                else if (event.key === Qt.Key_5) root.currentTab = 4
             }
 
             // Dim scrim; click outside closes the drawer
@@ -806,15 +1071,17 @@ Scope {
                         // ---- Tabs ----
                         Item {
                             id: tabsHeader
-                            Layout.preferredWidth: viewWrapper.width
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: viewWrapper.animW
                             Layout.preferredHeight: tabRow.implicitHeight + 6
 
-                            property int tabCount: 4
+                            property int tabCount: 5
                             readonly property var tabDefs: [
                                 { icon: "◈", label: "Dashboard" },
                                 { icon: "♪", label: "Media" },
                                 { icon: "⚡", label: "Performance" },
-                                { icon: "☁", label: "Weather" }
+                                { icon: "☁", label: "Weather" },
+                                { icon: "⚙", label: "Processes" }
                             ]
 
                             RowLayout {
@@ -879,7 +1146,7 @@ Scope {
                                             onClicked: root.currentTab = index
                                             onWheel: wheel => {
                                                 if (wheel.angleDelta.y < 0)
-                                                    root.currentTab = Math.min(3, root.currentTab + 1)
+                                                    root.currentTab = Math.min(4, root.currentTab + 1)
                                                 else if (wheel.angleDelta.y > 0)
                                                     root.currentTab = Math.max(0, root.currentTab - 1)
                                             }
@@ -893,9 +1160,9 @@ Scope {
                                 id: tabIndicatorWrap
                                 anchors.top: tabRow.bottom
                                 anchors.topMargin: 2
-                                width: Math.max(40, (tabsHeader.width / 4) * 0.34)
+                                width: Math.max(40, (tabsHeader.width / 5) * 0.34)
                                 height: 2
-                                x: (tabsHeader.width / 4) * root.currentTab + ((tabsHeader.width / 4) - width) / 2
+                                x: (tabsHeader.width / 5) * root.currentTab + ((tabsHeader.width / 5) - width) / 2
                                 Behavior on x { SpatialAnim {} }
                                 Behavior on width { SpatialAnim {} }
 
@@ -922,12 +1189,20 @@ Scope {
                             id: viewWrapper
                             clip: true
 
-                            readonly property real targetW: pageView.currentItem ? pageView.currentItem.implicitWidth : 736
-                            readonly property real targetH: pageView.currentItem ? pageView.currentItem.implicitHeight : 320
-                            width: targetW
-                            height: targetH
-                            Behavior on width { SpatialAnim {} }
-                            Behavior on height { SpatialAnim {} }
+                            readonly property Item activePage: (pageView.currentItem && pageView.currentItem.item) ? pageView.currentItem.item : null
+                            readonly property real targetW: activePage ? activePage.implicitWidth : 736
+                            readonly property real targetH: activePage ? activePage.implicitHeight : 320
+                            property real animW: targetW
+                            property real animH: targetH
+                            Behavior on animW { SpatialAnim {} }
+                            Behavior on animH { SpatialAnim {} }
+
+                            Layout.preferredWidth: animW
+                            Layout.preferredHeight: animH
+                            implicitWidth: animW
+                            implicitHeight: animH
+                            width: animW
+                            height: animH
 
                             Flickable {
                                 id: pageView
@@ -935,7 +1210,7 @@ Scope {
                                 flickableDirection: Flickable.HorizontalFlick
                                 contentWidth: pagesRow.implicitWidth
                                 contentHeight: pagesRow.implicitHeight
-                                interactive: true
+                                interactive: root.currentTab !== 4
 
                                 readonly property Item currentItem: pageRepeater.itemAt(root.currentTab)
                                 contentX: currentItem ? currentItem.x : 0
@@ -945,7 +1220,7 @@ Scope {
                                     if (!currentItem) return
                                     const dx = contentX - currentItem.x
                                     if (dx > currentItem.width / 10)
-                                        root.currentTab = Math.min(3, root.currentTab + 1)
+                                        root.currentTab = Math.min(4, root.currentTab + 1)
                                     else if (dx < -currentItem.width / 10)
                                         root.currentTab = Math.max(0, root.currentTab - 1)
                                 }
@@ -956,7 +1231,7 @@ Scope {
 
                                     Repeater {
                                         id: pageRepeater
-                                        model: [tabDash, tabMedia, tabPerf, tabWeather]
+                                        model: [tabDash, tabMedia, tabPerf, tabWeather, tabProcs]
                                         delegate: Loader {
                                             required property int index
                                             required property var modelData
@@ -1880,7 +2155,7 @@ Scope {
         id: tabPerf
         Item {
             implicitWidth: 730
-            implicitHeight: 292
+            implicitHeight: 320
 
             ColumnLayout {
                 anchors.fill: parent
@@ -2161,6 +2436,53 @@ Scope {
                         }
                     }
                 }
+
+                // Quick jump bar to the full real-time Processes tab
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 32
+                    radius: 12
+                    color: jumpProcMouse.containsMouse ? root.cAccentSoft : root.withAlpha(root.cBgCard, 0.62)
+                    border.width: 1
+                    border.color: jumpProcMouse.containsMouse ? root.cBorderStrong : root.cBorder
+                    Behavior on color { ColorAnimation { duration: 150 } }
+                    Behavior on border.color { ColorAnimation { duration: 150 } }
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 14
+                        anchors.rightMargin: 14
+                        spacing: 8
+                        Text {
+                            text: "⚙"
+                            color: root.cAccent
+                            font.family: root.fMono
+                            font.pixelSize: 12
+                        }
+                        Text {
+                            text: "Lihat Semua Proses Real-Time (CPU · RAM · GPU · PID · Kill)"
+                            color: root.cText
+                            font.family: root.fSans
+                            font.pixelSize: 11
+                        }
+                        Item { Layout.fillWidth: true }
+                        Text {
+                            text: (root.procTotalCount > 0 ? root.procTotalCount + " proses  " : "") + "→"
+                            color: root.cAccent
+                            font.family: root.fMono
+                            font.pixelSize: 11
+                            font.bold: true
+                        }
+                    }
+
+                    MouseArea {
+                        id: jumpProcMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root.currentTab = 4
+                    }
+                }
             }
         }
     }
@@ -2331,6 +2653,832 @@ Scope {
                                 }
                             }
                         }
+                    }
+                }
+            }
+        }
+    }
+
+    // =========================================================================
+    // TAB 4: ALL RUNNING PROCESSES (REAL-TIME CPU / RAM / GPU / PID / KILL)
+    // =========================================================================
+    Component {
+        id: tabProcs
+        Item {
+            id: procsRoot
+            implicitWidth: 736
+            implicitHeight: 320
+
+            ColumnLayout {
+                anchors.fill: parent
+                spacing: 6
+
+                // ---- Top Header & Controls ----
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 5
+
+                    // Live dot + title + exact count
+                    Rectangle {
+                        Layout.preferredHeight: 28
+                        Layout.preferredWidth: procTitleRow.implicitWidth + 14
+                        radius: 10
+                        color: root.withAlpha(root.cBgCard, 0.62)
+                        border.width: 1
+                        border.color: root.cBorder
+
+                        Row {
+                            id: procTitleRow
+                            anchors.centerIn: parent
+                            spacing: 5
+
+                            Rectangle {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 6
+                                height: 6
+                                radius: 3
+                                color: root.procPaused ? root.cBronze : root.cGreen
+                                opacity: livePulse ? 1.0 : 0.45
+                                property bool livePulse: true
+                                Timer {
+                                    running: root.procWatchActive
+                                    interval: 900
+                                    repeat: true
+                                    onTriggered: parent.livePulse = !parent.livePulse
+                                }
+                                Behavior on opacity { NumberAnimation { duration: 400 } }
+                            }
+
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: root.procSearch.trim().length > 0
+                                    ? (root.procShownCount + "/" + root.procTotalCount)
+                                    : (root.procTotalCount + " proc")
+                                color: root.cTextBright
+                                font.family: root.fMono
+                                font.pixelSize: 9
+                                font.bold: true
+                            }
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: root.procRunningCount + "R"
+                                color: root.cMuted
+                                font.family: root.fMono
+                                font.pixelSize: 8
+                                visible: root.procTotalCount > 0
+                            }
+                        }
+                    }
+
+                    // Mini live system summary chips
+                    Rectangle {
+                        Layout.preferredHeight: 28
+                        Layout.preferredWidth: cpuChipTxt.implicitWidth + 12
+                        radius: 10
+                        color: root.withAlpha(root.cBgCard, 0.62)
+                        border.width: 1
+                        border.color: root.cBorder
+                        Text {
+                            id: cpuChipTxt
+                            anchors.centerIn: parent
+                            text: "CPU " + root.procCpuTotal.toFixed(1) + "%"
+                            color: root.procCpuTotal >= 75 ? root.cRed : root.cAccent
+                            font.family: root.fMono
+                            font.pixelSize: 9
+                            font.bold: true
+                        }
+                    }
+
+                    Rectangle {
+                        Layout.preferredHeight: 28
+                        Layout.preferredWidth: ramChipTxt.implicitWidth + 12
+                        radius: 10
+                        color: root.withAlpha(root.cBgCard, 0.62)
+                        border.width: 1
+                        border.color: root.cBorder
+                        Text {
+                            id: ramChipTxt
+                            anchors.centerIn: parent
+                            text: "RAM " + root.procMemUsedGb.toFixed(1) + "/" + root.procMemTotalGb.toFixed(1) + "G"
+                            color: root.cBronze
+                            font.family: root.fMono
+                            font.pixelSize: 9
+                            font.bold: true
+                        }
+                    }
+
+                    Rectangle {
+                        Layout.preferredHeight: 28
+                        Layout.preferredWidth: gpuChipTxt.implicitWidth + 12
+                        radius: 10
+                        color: root.withAlpha(root.cBgCard, 0.62)
+                        border.width: 1
+                        border.color: root.cBorder
+                        visible: root.procGpuBusyPct >= 0 || root.procVramUsedMb >= 0
+                        Text {
+                            id: gpuChipTxt
+                            anchors.centerIn: parent
+                            text: {
+                                let parts = []
+                                if (root.procGpuBusyPct >= 0) parts.push("GPU " + Math.round(root.procGpuBusyPct) + "%")
+                                if (root.procVramUsedMb >= 0 && root.procVramTotalMb > 0)
+                                    parts.push(Math.round(root.procVramUsedMb) + "/" + Math.round(root.procVramTotalMb) + "M")
+                                return parts.length > 0 ? parts.join(" ") : "GPU –"
+                            }
+                            color: root.cGreen
+                            font.family: root.fMono
+                            font.pixelSize: 9
+                            font.bold: true
+                        }
+                    }
+
+                    Item { Layout.fillWidth: true }
+
+                    // Search / Filter input
+                    Rectangle {
+                        Layout.preferredWidth: 162
+                        Layout.preferredHeight: 28
+                        radius: 10
+                        color: root.withAlpha(root.cBgCardSoft, 0.85)
+                        border.width: 1
+                        border.color: searchInput.activeFocus ? root.cBorderStrong : root.cBorder
+
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: 8
+                            anchors.rightMargin: 6
+                            spacing: 4
+
+                            Text {
+                                text: "⌕"
+                                color: searchInput.activeFocus ? root.cAccent : root.cMuted
+                                font.family: root.fMono
+                                font.pixelSize: 11
+                            }
+
+                            TextInput {
+                                id: searchInput
+                                Layout.fillWidth: true
+                                Layout.alignment: Qt.AlignVCenter
+                                color: root.cTextBright
+                                selectionColor: root.cAccentSoftStrong
+                                selectedTextColor: root.cTextBright
+                                font.family: root.fMono
+                                font.pixelSize: 9
+                                clip: true
+                                text: root.procSearch
+                                onTextChanged: {
+                                    root.procSearch = text
+                                    root.rebuildProcModel()
+                                }
+                                onActiveFocusChanged: root.procSearchFocused = activeFocus
+                                Keys.onEscapePressed: {
+                                    if (text.length > 0)
+                                        text = ""
+                                    else
+                                        focus = false
+                                }
+
+                                Text {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: "Filter nama/PID/user"
+                                    color: root.cMuted
+                                    font.family: root.fMono
+                                    font.pixelSize: 9
+                                    visible: searchInput.text.length === 0 && !searchInput.activeFocus
+                                }
+                            }
+
+                            Text {
+                                text: "✕"
+                                color: clearHover.containsMouse ? root.cAccent : root.cMuted
+                                font.family: root.fMono
+                                font.pixelSize: 9
+                                visible: searchInput.text.length > 0
+                                MouseArea {
+                                    id: clearHover
+                                    anchors.fill: parent
+                                    anchors.margins: -4
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: searchInput.text = ""
+                                }
+                            }
+                        }
+                    }
+
+                    // Pause / Resume live polling (compact icon toggle)
+                    Rectangle {
+                        Layout.preferredHeight: 28
+                        Layout.preferredWidth: 28
+                        radius: 10
+                        color: root.procPaused
+                            ? root.cSecondarySoft
+                            : (pauseMouse.containsMouse ? root.cAccentSoft : root.withAlpha(root.cBgCard, 0.62))
+                        border.width: 1
+                        border.color: root.procPaused || pauseMouse.containsMouse ? root.cBorderStrong : root.cBorder
+                        Text {
+                            anchors.centerIn: parent
+                            text: root.procPaused ? "▶" : "❚❚"
+                            color: root.procPaused ? root.cAccent : root.cSub
+                            font.family: root.fMono
+                            font.pixelSize: 9
+                        }
+                        MouseArea {
+                            id: pauseMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.procPaused = !root.procPaused
+                        }
+                    }
+
+                    // Manual refresh
+                    RoundButton {
+                        glyph: "↻"
+                        size: 28
+                        onClicked: root.refreshProcsOnce()
+                    }
+                }
+
+                // ---- Process Table Card ----
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    radius: 16
+                    color: root.withAlpha(root.cBgCard, 0.68)
+                    border.width: 1
+                    border.color: root.cBorder
+                    clip: true
+
+                    ColumnLayout {
+                        anchors.fill: parent
+                        spacing: 0
+
+                        // Sortable Header Row
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 24
+                            color: root.withAlpha(root.cBgCardSoft, 0.85)
+
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 8
+                                anchors.rightMargin: 13
+                                spacing: 5
+
+                                // PID header
+                                Item {
+                                    Layout.preferredWidth: 52
+                                    Layout.fillHeight: true
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: "PID" + (root.procSortKey === "pid" ? (root.procSortDesc ? " ▼" : " ▲") : "")
+                                        color: root.procSortKey === "pid" ? root.cAccent : root.cSub
+                                        font.family: root.fMono
+                                        font.pixelSize: 9
+                                        font.bold: true
+                                    }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: root.setProcSort("pid")
+                                    }
+                                }
+
+                                // Process header
+                                Item {
+                                    Layout.fillWidth: true
+                                    Layout.fillHeight: true
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: "PROSES / CMD" + (root.procSortKey === "name" ? (root.procSortDesc ? " ▼" : " ▲") : "")
+                                        color: root.procSortKey === "name" ? root.cAccent : root.cSub
+                                        font.family: root.fMono
+                                        font.pixelSize: 9
+                                        font.bold: true
+                                    }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: root.setProcSort("name")
+                                    }
+                                }
+
+                                // CPU header
+                                Item {
+                                    Layout.preferredWidth: 54
+                                    Layout.fillHeight: true
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        anchors.right: parent.right
+                                        text: "CPU" + (root.procSortKey === "cpu" ? (root.procSortDesc ? " ▼" : " ▲") : "")
+                                        color: root.procSortKey === "cpu" ? root.cAccent : root.cSub
+                                        font.family: root.fMono
+                                        font.pixelSize: 9
+                                        font.bold: true
+                                    }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: root.setProcSort("cpu")
+                                    }
+                                }
+
+                                // RAM header
+                                Item {
+                                    Layout.preferredWidth: 96
+                                    Layout.fillHeight: true
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        anchors.right: parent.right
+                                        text: "RAM" + (root.procSortKey === "mem" ? (root.procSortDesc ? " ▼" : " ▲") : "")
+                                        color: root.procSortKey === "mem" ? root.cBronze : root.cSub
+                                        font.family: root.fMono
+                                        font.pixelSize: 9
+                                        font.bold: true
+                                    }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: root.setProcSort("mem")
+                                    }
+                                }
+
+                                // GPU header
+                                Item {
+                                    Layout.preferredWidth: 74
+                                    Layout.fillHeight: true
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        anchors.right: parent.right
+                                        text: "GPU/VRAM" + (root.procSortKey === "gpu" ? (root.procSortDesc ? " ▼" : " ▲") : "")
+                                        color: root.procSortKey === "gpu" ? root.cGreen : root.cSub
+                                        font.family: root.fMono
+                                        font.pixelSize: 9
+                                        font.bold: true
+                                    }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: root.setProcSort("gpu")
+                                    }
+                                }
+
+                                // Action header
+                                Item {
+                                    Layout.preferredWidth: 92
+                                    Layout.fillHeight: true
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        anchors.right: parent.right
+                                        text: "AKSI"
+                                        color: root.cSub
+                                        font.family: root.fMono
+                                        font.pixelSize: 9
+                                        font.bold: true
+                                    }
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            Layout.fillWidth: true
+                            height: 1
+                            color: root.cBorder
+                        }
+
+                        // Scrollable ListView showing LITERALLY ALL processes
+                        Item {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            clip: true
+
+                            ListView {
+                                id: procListView
+                                anchors.fill: parent
+                                anchors.rightMargin: 9
+                                model: procModel
+                                boundsBehavior: Flickable.StopAtBounds
+                                cacheBuffer: 480
+                                clip: true
+
+                                ScrollBar.vertical: ScrollBar {
+                                    id: procScrollBar
+                                    policy: ScrollBar.AlwaysOn
+                                    width: 7
+                                    anchors.top: parent.top
+                                    anchors.bottom: parent.bottom
+                                    anchors.right: parent.right
+                                    anchors.rightMargin: -8
+                                    contentItem: Rectangle {
+                                        implicitWidth: 5
+                                        radius: 3
+                                        color: procScrollBar.pressed
+                                            ? root.cAccent
+                                            : (procScrollBar.hovered ? root.withAlpha(root.cAccent, 0.85) : root.withAlpha(root.cOutline, 0.75))
+                                    }
+                                    background: Rectangle {
+                                        radius: 3
+                                        color: root.withAlpha(root.cBgDeep, 0.35)
+                                    }
+                                }
+
+                                delegate: Rectangle {
+                                    id: procRow
+                                    required property int index
+                                    required property int pid
+                                    required property string name
+                                    required property string user
+                                    required property string state
+                                    required property real cpu
+                                    required property real memMb
+                                    required property real memPct
+                                    required property real gpu
+                                    required property real gpuVramMb
+                                    required property real gpuGttMb
+                                    required property bool gpuOk
+                                    required property string cmd
+
+                                    readonly property bool isConfirming: root.confirmKillPid === pid
+                                    readonly property bool isHovered: rowMouse.containsMouse
+
+                                    width: procListView.width
+                                    height: 31
+                                    color: isConfirming
+                                        ? root.withAlpha(root.cRed, 0.16)
+                                        : (isHovered
+                                            ? root.withAlpha(root.cText, 0.08)
+                                            : (index % 2 === 1 ? root.withAlpha(root.cBgDeep, 0.22) : "transparent"))
+
+                                    MouseArea {
+                                        id: rowMouse
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        acceptedButtons: Qt.NoButton
+                                    }
+
+                                    // Bottom hairline divider
+                                    Rectangle {
+                                        anchors.left: parent.left
+                                        anchors.right: parent.right
+                                        anchors.bottom: parent.bottom
+                                        anchors.leftMargin: 8
+                                        anchors.rightMargin: 4
+                                        height: 1
+                                        color: root.withAlpha(root.cBorder, 0.26)
+                                    }
+
+                                    RowLayout {
+                                        anchors.fill: parent
+                                        anchors.leftMargin: 8
+                                        anchors.rightMargin: 4
+                                        spacing: 5
+
+                                        // PID
+                                        Text {
+                                            Layout.preferredWidth: 52
+                                            text: "" + procRow.pid
+                                            color: root.cMuted
+                                            font.family: root.fMono
+                                            font.pixelSize: 9
+                                            elide: Text.ElideRight
+                                        }
+
+                                        // Name + user/state + cmdline
+                                        Column {
+                                            Layout.fillWidth: true
+                                            Layout.alignment: Qt.AlignVCenter
+                                            spacing: 1
+
+                                            Row {
+                                                width: parent.width
+                                                spacing: 4
+                                                Text {
+                                                    text: procRow.name
+                                                    color: root.cTextBright
+                                                    font.family: root.fSans
+                                                    font.pixelSize: 10
+                                                    font.bold: true
+                                                    elide: Text.ElideRight
+                                                    width: Math.min(implicitWidth, Math.max(60, parent.width - 96))
+                                                }
+                                                Text {
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    text: procRow.user
+                                                    color: procRow.user === "root" ? root.cBronze : root.cMuted
+                                                    font.family: root.fMono
+                                                    font.pixelSize: 8
+                                                }
+                                                Rectangle {
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    width: 12
+                                                    height: 11
+                                                    radius: 3
+                                                    color: procRow.state === "R"
+                                                        ? root.withAlpha(root.cGreen, 0.25)
+                                                        : (procRow.state === "Z" ? root.withAlpha(root.cRed, 0.3) : root.withAlpha(root.cOutline, 0.25))
+                                                    Text {
+                                                        anchors.centerIn: parent
+                                                        text: procRow.state
+                                                        color: procRow.state === "R" ? root.cGreen : (procRow.state === "Z" ? root.cRed : root.cSub)
+                                                        font.family: root.fMono
+                                                        font.pixelSize: 7
+                                                        font.bold: true
+                                                    }
+                                                }
+                                            }
+
+                                            Text {
+                                                width: parent.width
+                                                text: procRow.cmd
+                                                color: root.cMuted
+                                                font.family: root.fMono
+                                                font.pixelSize: 8
+                                                elide: Text.ElideRight
+                                                opacity: 0.78
+                                            }
+                                        }
+
+                                        // CPU % + mini bar
+                                        Column {
+                                            Layout.preferredWidth: 54
+                                            Layout.alignment: Qt.AlignVCenter
+                                            spacing: 2
+                                            Text {
+                                                width: parent.width
+                                                horizontalAlignment: Text.AlignRight
+                                                text: procRow.cpu.toFixed(1) + "%"
+                                                color: procRow.cpu >= 25 ? root.cRed : (procRow.cpu >= 5 ? root.cAccent : root.cText)
+                                                font.family: root.fMono
+                                                font.pixelSize: 9
+                                                font.bold: procRow.cpu >= 5
+                                            }
+                                            Rectangle {
+                                                width: parent.width
+                                                height: 2
+                                                radius: 1
+                                                color: root.withAlpha(root.cTrack, 0.7)
+                                                Rectangle {
+                                                    width: parent.width * Math.max(0, Math.min(1, procRow.cpu / 100.0))
+                                                    height: parent.height
+                                                    radius: 1
+                                                    color: procRow.cpu >= 25 ? root.cRed : root.cAccent
+                                                }
+                                            }
+                                        }
+
+                                        // RAM MB/GB + % + mini bar
+                                        Column {
+                                            Layout.preferredWidth: 96
+                                            Layout.alignment: Qt.AlignVCenter
+                                            spacing: 2
+                                            Row {
+                                                anchors.right: parent.right
+                                                spacing: 3
+                                                Text {
+                                                    text: root.fmtMemMb(procRow.memMb)
+                                                    color: procRow.memPct >= 10 ? root.cBronze : root.cText
+                                                    font.family: root.fMono
+                                                    font.pixelSize: 9
+                                                    font.bold: procRow.memPct >= 5
+                                                }
+                                                Text {
+                                                    text: procRow.memPct.toFixed(1) + "%"
+                                                    color: root.cMuted
+                                                    font.family: root.fMono
+                                                    font.pixelSize: 8
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                }
+                                            }
+                                            Rectangle {
+                                                width: parent.width
+                                                height: 2
+                                                radius: 1
+                                                color: root.withAlpha(root.cTrack, 0.7)
+                                                Rectangle {
+                                                    width: parent.width * Math.max(0, Math.min(1, procRow.memPct / 100.0))
+                                                    height: parent.height
+                                                    radius: 1
+                                                    color: root.cBronze
+                                                }
+                                            }
+                                        }
+
+                                        // GPU % + VRAM MB
+                                        Column {
+                                            Layout.preferredWidth: 74
+                                            Layout.alignment: Qt.AlignVCenter
+                                            spacing: 1
+                                            Text {
+                                                width: parent.width
+                                                horizontalAlignment: Text.AlignRight
+                                                text: procRow.gpuOk ? (procRow.gpu.toFixed(1) + "%") : "–"
+                                                color: !procRow.gpuOk
+                                                    ? root.cMuted
+                                                    : (procRow.gpu >= 2 ? root.cGreen : root.cSub)
+                                                font.family: root.fMono
+                                                font.pixelSize: 9
+                                                font.bold: procRow.gpu >= 2
+                                            }
+                                            Text {
+                                                width: parent.width
+                                                horizontalAlignment: Text.AlignRight
+                                                text: procRow.gpuOk
+                                                    ? (procRow.gpuVramMb > 0 ? Math.round(procRow.gpuVramMb) + "M VRAM" : (procRow.gpuGttMb > 0 ? Math.round(procRow.gpuGttMb) + "M GTT" : ""))
+                                                    : "no access"
+                                                color: root.cMuted
+                                                font.family: root.fMono
+                                                font.pixelSize: 7
+                                                opacity: procRow.gpuOk ? 0.85 : 0.55
+                                            }
+                                        }
+
+                                        // Kill action (direct per row, PID-locked inline confirm)
+                                        Item {
+                                            Layout.preferredWidth: 92
+                                            Layout.preferredHeight: 20
+                                            Layout.alignment: Qt.AlignVCenter
+
+                                            // Default single Kill pill
+                                            Rectangle {
+                                                visible: !procRow.isConfirming
+                                                anchors.right: parent.right
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                width: 44
+                                                height: 19
+                                                radius: 6
+                                                color: killBtnMouse.containsMouse
+                                                    ? root.withAlpha(root.cRed, 0.28)
+                                                    : root.withAlpha(root.cBgCardSoft, 0.65)
+                                                border.width: 1
+                                                border.color: killBtnMouse.containsMouse
+                                                    ? root.cRed
+                                                    : root.withAlpha(root.cBorder, 0.9)
+                                                Behavior on color { ColorAnimation { duration: 120 } }
+                                                Behavior on border.color { ColorAnimation { duration: 120 } }
+
+                                                Text {
+                                                    anchors.centerIn: parent
+                                                    text: "Kill"
+                                                    color: killBtnMouse.containsMouse ? root.cRed : root.cSub
+                                                    font.family: root.fMono
+                                                    font.pixelSize: 9
+                                                    font.bold: true
+                                                }
+                                                MouseArea {
+                                                    id: killBtnMouse
+                                                    anchors.fill: parent
+                                                    hoverEnabled: true
+                                                    cursorShape: Qt.PointingHandCursor
+                                                    onClicked: {
+                                                        root.confirmKillPid = procRow.pid
+                                                        root.confirmKillName = procRow.name
+                                                    }
+                                                }
+                                            }
+
+                                            // Inline confirm: TERM | KILL | X (34 + 3 + 34 + 3 + 18 = 92px)
+                                            Row {
+                                                visible: procRow.isConfirming
+                                                anchors.right: parent.right
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                spacing: 3
+
+                                                Rectangle {
+                                                    width: 34
+                                                    height: 19
+                                                    radius: 5
+                                                    color: termMouse.containsMouse ? root.withAlpha(root.cBronze, 0.42) : root.withAlpha(root.cBronze, 0.22)
+                                                    border.width: 1
+                                                    border.color: root.cBronze
+                                                    Text {
+                                                        anchors.centerIn: parent
+                                                        text: "TERM"
+                                                        color: root.cTextBright
+                                                        font.family: root.fMono
+                                                        font.pixelSize: 7
+                                                        font.bold: true
+                                                    }
+                                                    MouseArea {
+                                                        id: termMouse
+                                                        anchors.fill: parent
+                                                        hoverEnabled: true
+                                                        cursorShape: Qt.PointingHandCursor
+                                                        onClicked: root.killProcess(procRow.pid, "TERM")
+                                                    }
+                                                }
+
+                                                Rectangle {
+                                                    width: 34
+                                                    height: 19
+                                                    radius: 5
+                                                    color: forceMouse.containsMouse ? root.withAlpha(root.cRed, 0.55) : root.withAlpha(root.cRed, 0.32)
+                                                    border.width: 1
+                                                    border.color: root.cRed
+                                                    Text {
+                                                        anchors.centerIn: parent
+                                                        text: "KILL"
+                                                        color: root.cTextBright
+                                                        font.family: root.fMono
+                                                        font.pixelSize: 7
+                                                        font.bold: true
+                                                    }
+                                                    MouseArea {
+                                                        id: forceMouse
+                                                        anchors.fill: parent
+                                                        hoverEnabled: true
+                                                        cursorShape: Qt.PointingHandCursor
+                                                        onClicked: root.killProcess(procRow.pid, "KILL")
+                                                    }
+                                                }
+
+                                                Rectangle {
+                                                    width: 18
+                                                    height: 19
+                                                    radius: 5
+                                                    color: cancelMouse.containsMouse ? root.cHover : root.withAlpha(root.cBgCardSoft, 0.7)
+                                                    border.width: 1
+                                                    border.color: root.cBorder
+                                                    Text {
+                                                        anchors.centerIn: parent
+                                                        text: "✕"
+                                                        color: root.cSub
+                                                        font.family: root.fMono
+                                                        font.pixelSize: 8
+                                                    }
+                                                    MouseArea {
+                                                        id: cancelMouse
+                                                        anchors.fill: parent
+                                                        hoverEnabled: true
+                                                        cursorShape: Qt.PointingHandCursor
+                                                        onClicked: {
+                                                            root.confirmKillPid = -1
+                                                            root.confirmKillName = ""
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Loading / Empty state
+                            ColumnLayout {
+                                anchors.centerIn: parent
+                                spacing: 5
+                                visible: procModel.count === 0
+
+                                Text {
+                                    Layout.alignment: Qt.AlignHCenter
+                                    text: root.procLoading ? "Memuat semua proses..." : "Tidak ada proses yang cocok"
+                                    color: root.cText
+                                    font.family: root.fSans
+                                    font.pixelSize: 12
+                                    font.bold: true
+                                }
+                                Text {
+                                    Layout.alignment: Qt.AlignHCenter
+                                    text: root.procSearch.trim().length > 0
+                                        ? ("Filter: \"" + root.procSearch + "\"")
+                                        : "Membaca /proc & /proc/*/fdinfo..."
+                                    color: root.cMuted
+                                    font.family: root.fMono
+                                    font.pixelSize: 9
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ---- Bottom status / toast bar ----
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 15
+                    spacing: 6
+
+                    Text {
+                        text: root.procToastText.length > 0
+                            ? root.procToastText
+                            : (root.confirmKillPid >= 0
+                                ? ("Kill " + root.confirmKillName + " (PID " + root.confirmKillPid + "): TERM (halus) / KILL (paksa)")
+                                : "Scroll lihat semua proses · Klik header urutkan · GPU via DRM fdinfo")
+                        color: root.procToastText.length > 0
+                            ? (root.procToastErr ? root.cRed : root.cGreen)
+                            : (root.confirmKillPid >= 0 ? root.cBronze : root.cMuted)
+                        font.family: root.fMono
+                        font.pixelSize: 9
+                        elide: Text.ElideRight
+                        Layout.fillWidth: true
+                    }
+
+                    Text {
+                        text: root.procPaused ? "PAUSED" : "LIVE 1.5s"
+                        color: root.procPaused ? root.cBronze : root.cGreen
+                        font.family: root.fMono
+                        font.pixelSize: 8
+                        font.bold: true
                     }
                 }
             }
