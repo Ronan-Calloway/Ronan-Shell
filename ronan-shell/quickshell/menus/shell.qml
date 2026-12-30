@@ -47,7 +47,7 @@ ShellRoot {
         onFileChanged: {
             reload()
             root.menuCache = ({})
-            root.loadMenu(root.activeKind || "launcher", true)
+            root.loadKind(root.activeKind || "launcher", true)
         }
     }
 

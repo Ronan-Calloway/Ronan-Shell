@@ -47,7 +47,7 @@ Scope {
         onFileChanged: {
             reload()
             root.menuCache = ({})
-            root.loadMenu(root.activeKind || "launcher", true)
+            root.loadKind(root.activeKind || "launcher", true)
         }
     }
 
@@ -441,18 +441,19 @@ Scope {
         property bool showFooter: false
         property bool isLoading: false
         property bool shown: false
+        property bool keepVisible: false
         signal itemHovered(int idx, var item, real rowY)
         signal itemClicked(int idx, var item, real rowY)
         signal itemRightClicked(int idx, var item, real gx, real gy)
 
         width: showFooter ? 324 : 258
-        height: Math.min(showFooter ? 520 : 500, mainRow.implicitHeight + 16)
+        height: Math.max(showFooter ? 426 : 0, Math.min(showFooter ? 520 : 500, mainRow.implicitHeight + 16))
         radius: 15
         color: root.withAlpha(root.cBgDeep, 0.62)
         border.width: 1
         border.color: root.withAlpha(root.cAccent, 0.28)
         clip: true
-        visible: opacity > 0.01
+        visible: keepVisible || opacity > 0.01
 
         opacity: shown ? 1 : 0
         scale: shown ? 1 : 0.96
@@ -886,11 +887,17 @@ Scope {
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.keyboardFocus: root.opened ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         BackgroundEffect.blurRegion: Region {
-            Region { item: rootBox.visible ? rootBox : null; radius: rootBox.radius; intersection: Intersection.Combine }
-            Region { item: sub1Box.visible ? sub1Box : null; radius: sub1Box.radius; intersection: Intersection.Combine }
-            Region { item: sub2Box.visible ? sub2Box : null; radius: sub2Box.radius; intersection: Intersection.Combine }
-            Region { item: sub3Box.visible ? sub3Box : null; radius: sub3Box.radius; intersection: Intersection.Combine }
-            Region { item: ctxMenu.visible ? ctxMenu : null; radius: ctxMenu.radius; intersection: Intersection.Combine }
+            x: Math.round(rootBox.x)
+            y: Math.round(rootBox.y)
+            width: Math.max(1, Math.round(rootBox.width))
+            height: Math.max(1, Math.round(rootBox.height))
+            radius: rootBox.radius
+            regions: [
+                Region { item: sub1Box.visible ? sub1Box : null; radius: sub1Box.radius; intersection: Intersection.Combine },
+                Region { item: sub2Box.visible ? sub2Box : null; radius: sub2Box.radius; intersection: Intersection.Combine },
+                Region { item: sub3Box.visible ? sub3Box : null; radius: sub3Box.radius; intersection: Intersection.Combine },
+                Region { item: ctxMenu.visible ? ctxMenu : null; radius: ctxMenu.radius; intersection: Intersection.Combine }
+            ]
         }
 
         Item {
@@ -923,6 +930,7 @@ Scope {
                 }
                 y: root.opened ? 30 : 20
                 shown: root.opened
+                keepVisible: true
                 headerTitle: root.menuTitle
                 headerGlyph: root.menuGlyph
                 headerIconPath: root.menuIconPath
