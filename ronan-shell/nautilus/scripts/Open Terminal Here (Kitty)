@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "${HOME}/.config/ronan-shell/scripts/nautilus_common.sh"
+
+check_src=""
+if [[ -n "${NAUTILUS_SCRIPT_SELECTED_URIS:-}" ]]; then
+    check_src="$(printf '%s\n' "$NAUTILUS_SCRIPT_SELECTED_URIS" | sed '/^[[:space:]]*$/d' | head -n 1)"
+elif [[ -n "${NAUTILUS_SCRIPT_SELECTED_FILE_PATHS:-}" ]]; then
+    check_src="$(printf '%s\n' "$NAUTILUS_SCRIPT_SELECTED_FILE_PATHS" | sed '/^[[:space:]]*$/d' | head -n 1)"
+elif [[ -n "${NAUTILUS_SCRIPT_CURRENT_URI:-}" ]]; then
+    check_src="$NAUTILUS_SCRIPT_CURRENT_URI"
+fi
+
+remote_path=""
+if [[ -n "$check_src" ]] && rp="$(extract_freebsd_remote_path "$check_src" 2>/dev/null)"; then
+    remote_path="$rp"
+fi
+
+if [[ -n "$remote_path" ]]; then
+    # If local SSHFS path exists and is a regular file, jump to its parent directory.
+    if [[ "$check_src" != sftp://* && -e "$check_src" && ! -d "$check_src" ]]; then
+        remote_path="$(dirname -- "$remote_path")"
+    elif [[ "$check_src" == sftp://* ]]; then
+        lp="$(uri_to_local_path "$check_src" 2>/dev/null || true)"
+        if [[ -n "$lp" && -e "$lp" && ! -d "$lp" ]]; then
+            remote_path="$(dirname -- "$remote_path")"
+        fi
+    fi
+    quoted_remote="$(python3 -c 'import shlex, sys; print(shlex.quote(sys.argv[1]))' "$remote_path")"
+    nohup kitty --title "FreeBSD · ${remote_path}" ssh -t \
+        -i "${HOME}/.ssh/id_ed25519" \
+        -o StrictHostKeyChecking=accept-new \
+        -p "${FREEBSD_PORT}" \
+        "${FREEBSD_USER}@${FREEBSD_HOST}" \
+        "cd ${quoted_remote} 2>/dev/null || cd ~; exec \${SHELL:-/bin/sh} -l" \
+        >/dev/null 2>&1 &
+    disown 2>/dev/null || true
+    exit 0
+fi
+
+target_dir="$(get_target_dir)"
+open_kitty_in_dir "$target_dir" "Kitty · $(basename -- "$target_dir")"
+

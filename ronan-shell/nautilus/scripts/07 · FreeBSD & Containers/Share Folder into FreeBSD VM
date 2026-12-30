@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "${HOME}/.config/ronan-shell/scripts/nautilus_common.sh"
+
+target_dir="$(get_target_dir)"
+folder_name="$(basename -- "$target_dir")"
+guest_dir="$(zenity --entry --title="Share Folder into FreeBSD VM" \
+    --text="Host folder: ${target_dir}\n\nGuest mountpoint di FreeBSD:" \
+    --entry-text="/home/${FREEBSD_USER}/host/${folder_name}" --width=500 2>/dev/null || true)"
+[[ -n "$guest_dir" ]] || exit 0
+
+if out="$("$BSDCTL_BIN" mount --mode sshfs --persist "$FREEBSD_INSTANCE" "$target_dir" "$guest_dir" 2>&1)"; then
+    notify_info "Folder Di-share ke FreeBSD" "${target_dir} -> ${guest_dir}"
+else
+    zenity --error --title="Gagal Share ke FreeBSD" --width=520 --text="$out"
+    exit 1
+fi
+

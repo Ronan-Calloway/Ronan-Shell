@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "${HOME}/.config/ronan-shell/scripts/nautilus_common.sh"
+
+mapfile -t paths < <(get_selected_paths)
+[[ ${#paths[@]} -gt 0 ]] || exit 1
+
+preset="$(zenity --list --title="Convert Media (ffmpeg)" \
+    --text="Pilih format output untuk ${#paths[@]} file media:" \
+    --width=440 --height=300 \
+    --column="Preset" --column="Keterangan" \
+    "mp4" "Video H.264 + AAC (.mp4)" \
+    "webm" "Video VP9 + Opus (.webm)" \
+    "mp3" "Audio MP3 192kbps (.mp3)" \
+    "flac" "Audio Lossless (.flac)" \
+    "gif" "Animated GIF (15fps, maks 640px)" 2>/dev/null || true)"
+[[ -n "$preset" ]] || exit 0
+
+count=0
+(
+    for src in "${paths[@]}"; do
+        [[ -f "$src" ]] || continue
+        out="${src%.*}.${preset}"
+        [[ "$out" == "$src" ]] && out="${src%.*}_conv.${preset}"
+        case "$preset" in
+            mp4)
+                ffmpeg -y -i "$src" -c:v libx264 -preset medium -crf 22 -c:a aac -b:a 160k "$out" >/dev/null 2>&1
+                ;;
+            webm)
+                ffmpeg -y -i "$src" -c:v libvpx-vp9 -crf 32 -b:v 0 -c:a libopus "$out" >/dev/null 2>&1
+                ;;
+            mp3)
+                ffmpeg -y -i "$src" -vn -c:a libmp3lame -b:a 192k "$out" >/dev/null 2>&1
+                ;;
+            flac)
+                ffmpeg -y -i "$src" -vn -c:a flac "$out" >/dev/null 2>&1
+                ;;
+            gif)
+                ffmpeg -y -i "$src" -vf "fps=15,scale='min(640,iw)':-1:flags=lanczos,split[s0][s1];[s0]palettegen[p];[s1][p]paletteuse" "$out" >/dev/null 2>&1
+                ;;
+        esac
+        ((count++))
+    done
+) | zenity --progress --pulsate --auto-close --no-cancel --title="Converting Media (${preset})…" --text="Sedang memproses dengan ffmpeg…"
+notify_info "Konversi Media Selesai" "File dikonversi ke .${preset}"
+

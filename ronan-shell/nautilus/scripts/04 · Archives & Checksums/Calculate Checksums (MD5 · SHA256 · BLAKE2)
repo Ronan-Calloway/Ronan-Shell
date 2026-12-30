@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "${HOME}/.config/ronan-shell/scripts/nautilus_common.sh"
+
+mapfile -t paths < <(get_selected_paths)
+report=""
+sha_list=""
+count=0
+
+for f in "${paths[@]}"; do
+    [[ -f "$f" ]] || continue
+    md5="$(md5sum -- "$f" | awk '{print $1}')"
+    sha="$(sha256sum -- "$f" | awk '{print $1}')"
+    b2="$(b2sum -- "$f" | awk '{print $1}')"
+    report+="=== $(basename -- "$f") ==="$'\n'
+    report+="MD5    : ${md5}"$'\n'
+    report+="SHA256 : ${sha}"$'\n'
+    report+="BLAKE2 : ${b2}"$'\n\n'
+    sha_list+="${sha}"$'\n'
+    ((count++))
+done
+
+if [[ $count -eq 0 ]]; then
+    notify_err "Checksums" "Pilih minimal satu file biasa."
+    exit 1
+fi
+
+clip_copy "${sha_list%$'\n'}"
+notify_info "SHA256 Disalin ke Clipboard" "${count} file dihitung."
+zenity --text-info --title="Checksums (MD5 · SHA256 · BLAKE2)" \
+    --width=760 --height=420 --ok-label="Tutup" <<< "$report" || true
+

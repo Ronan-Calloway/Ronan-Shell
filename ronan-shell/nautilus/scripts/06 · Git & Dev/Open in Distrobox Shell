@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "${HOME}/.config/ronan-shell/scripts/nautilus_common.sh"
+
+target_dir="$(get_target_dir)"
+mapfile -t boxes < <(distrobox list --no-color 2>/dev/null | awk -F'|' 'NR>1 {gsub(/^[ \t]+|[ \t]+$/, "", $2); if ($2 != "") print $2}')
+if [[ ${#boxes[@]} -eq 0 ]]; then
+    notify_err "Distrobox" "Tidak ada container Distrobox ditemukan."
+    exit 1
+fi
+
+picked="$(zenity --list --title="Open in Distrobox Shell" \
+    --text="Pilih container untuk dibuka di:\n${target_dir}" \
+    --width=420 --height=280 \
+    --column="Container" "${boxes[@]}" 2>/dev/null || true)"
+[[ -n "$picked" ]] || exit 0
+
+open_kitty_in_dir "$target_dir" "Distrobox · ${picked}" distrobox enter "$picked"
+

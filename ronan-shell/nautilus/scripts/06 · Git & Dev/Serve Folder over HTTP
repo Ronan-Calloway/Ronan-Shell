@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "${HOME}/.config/ronan-shell/scripts/nautilus_common.sh"
+
+target_dir="$(get_target_dir)"
+port="$(zenity --entry --title="Serve Folder over HTTP" \
+    --text="Port lokal untuk:\n${target_dir}" --entry-text="8080" 2>/dev/null || true)"
+[[ -n "$port" ]] || exit 0
+if [[ ! "$port" =~ ^[0-9]+$ ]] || (( port < 1024 || port > 65535 )); then
+    notify_err "Port Tidak Valid" "Masukkan angka antara 1024-65535."
+    exit 1
+fi
+
+url="http://127.0.0.1:${port}"
+clip_copy "$url"
+notify_info "HTTP Server Aktif" "${url} disalin ke clipboard."
+open_kitty_in_dir "$target_dir" "HTTP · ${port}" \
+    bash -c 'printf "\033[1;32mServing %s at http://127.0.0.1:%s\033[0m\nTekan Ctrl+C untuk berhenti.\n\n" "$1" "$2"; exec python3 -m http.server "$2" --bind 127.0.0.1' _ "$target_dir" "$port"
+

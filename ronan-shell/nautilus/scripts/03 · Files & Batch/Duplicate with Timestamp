@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "${HOME}/.config/ronan-shell/scripts/nautilus_common.sh"
+
+mapfile -t paths < <(get_selected_paths)
+ts="$(date +%Y%m%d-%H%M%S)"
+count=0
+
+for src in "${paths[@]}"; do
+    [[ -e "$src" ]] || continue
+    parent="$(dirname -- "$src")"
+    base="$(basename -- "$src")"
+    if [[ -d "$src" ]]; then
+        dst="${parent}/${base}_${ts}"
+    elif [[ "$base" == *.* && "$base" != .* ]]; then
+        stem="${base%.*}"
+        ext="${base##*.}"
+        dst="${parent}/${stem}_${ts}.${ext}"
+    else
+        dst="${parent}/${base}_${ts}"
+    fi
+    cp -a -- "$src" "$dst"
+    ((count++))
+done
+
+notify_info "Duplikasi Selesai" "${count} item diduplikasi dengan timestamp ${ts}"
+

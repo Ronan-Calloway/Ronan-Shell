@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "${HOME}/.config/ronan-shell/scripts/nautilus_common.sh"
+
+mapfile -t paths < <(get_selected_paths)
+summary=""
+for f in "${paths[@]}"; do
+    [[ -e "$f" ]] || continue
+    if [[ -x "$f" && ! -d "$f" ]]; then
+        chmod a-x -- "$f"
+        state="OFF (-x)"
+    elif [[ ! -d "$f" ]]; then
+        chmod u+x -- "$f"
+        state="ON (+x)"
+    else
+        continue
+    fi
+    octal="$(stat -c%a -- "$f")"
+    summary+="$(basename -- "$f"): ${state} [${octal}]"$'\n'
+done
+
+if [[ -z "$summary" ]]; then
+    notify_err "Toggle Executable" "Pilih file biasa (bukan folder)."
+    exit 1
+fi
+notify_info "Executable Bit Diubah" "${summary%$'\n'}"
+

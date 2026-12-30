@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "${HOME}/.config/ronan-shell/scripts/nautilus_common.sh"
+
+target=""
+if [[ -n "${NAUTILUS_SCRIPT_SELECTED_URIS:-}" ]]; then
+    first_uri="$(printf '%s\n' "$NAUTILUS_SCRIPT_SELECTED_URIS" | sed '/^[[:space:]]*$/d' | head -n 1)"
+    lp="$(uri_to_local_path "$first_uri" 2>/dev/null || true)"
+    if [[ -n "$lp" && -d "$lp" ]]; then
+        target="$first_uri"
+    fi
+fi
+
+if [[ -z "$target" ]]; then
+    if [[ -n "${NAUTILUS_SCRIPT_CURRENT_URI:-}" ]]; then
+        target="$NAUTILUS_SCRIPT_CURRENT_URI"
+    else
+        target="$(get_target_dir)"
+    fi
+fi
+
+nohup nautilus --new-window "$target" >/dev/null 2>&1 &
+disown 2>/dev/null || true
+

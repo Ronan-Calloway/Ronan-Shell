@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "${HOME}/.config/ronan-shell/scripts/nautilus_common.sh"
+
+target_dir="$(get_target_dir)"
+open_kitty_in_dir "$target_dir" "Disk Usage · $(basename -- "$target_dir")" \
+    bash -c 'printf "\033[1;33mTop 25 Disk Usage: %s\033[0m\n\n" "$1"; du -xh --max-depth=2 -- "$1" 2>/dev/null | sort -hr | head -n 25; printf "\n\033[2mTekan Enter untuk menutup…\033[0m"; read -r _' _ "$target_dir"
+

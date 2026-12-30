@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "${HOME}/.config/ronan-shell/scripts/nautilus_common.sh"
+
+mapfile -t paths < <(get_selected_paths)
+count=0
+
+for arc in "${paths[@]}"; do
+    [[ -f "$arc" ]] || continue
+    parent="$(dirname -- "$arc")"
+    base="$(basename -- "$arc")"
+    stem="$base"
+    for ext in .tar.zst .tar.gz .tgz .tar.xz .txz .tar.bz2 .tbz2 .tar .zip .7z .rar .gz .bz2 .xz .zst .iso; do
+        if [[ "${base,,}" == *"$ext" ]]; then
+            stem="${base:0:${#base}-${#ext}}"
+            break
+        fi
+    done
+    dest="${parent}/${stem}"
+    i=2
+    while [[ -e "$dest" ]]; do
+        dest="${parent}/${stem}_${i}"
+        ((i++))
+    done
+    mkdir -p "$dest"
+
+    lc="${base,,}"
+    (
+        if [[ "$lc" == *.tar.zst || "$lc" == *.tzst ]]; then
+            tar --zstd -xf "$arc" -C "$dest"
+        elif [[ "$lc" == *.tar.gz || "$lc" == *.tgz || "$lc" == *.tar.xz || "$lc" == *.txz || "$lc" == *.tar.bz2 || "$lc" == *.tbz2 || "$lc" == *.tar ]]; then
+            bsdtar -xf "$arc" -C "$dest"
+        else
+            7z x -y "-o${dest}" "$arc" >/dev/null
+        fi
+    ) | zenity --progress --pulsate --auto-close --no-cancel --title="Extracting ${base}…" --text="Mengekstrak ke ${dest}"
+    ((count++))
+done
+
+if [[ $count -eq 0 ]]; then
+    notify_err "Extract Here" "Tidak ada arsip yang dipilih."
+    exit 1
+fi
+notify_info "Ekstrak Selesai" "${count} arsip berhasil diekstrak."
+

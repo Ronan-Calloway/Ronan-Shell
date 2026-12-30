@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "${HOME}/.config/ronan-shell/scripts/nautilus_common.sh"
+
+if zenity --question --title="Stop FreeBSD VM" \
+    --text="Lepas mount Root/Home/SFTP dan matikan VM FreeBSD ('${FREEBSD_INSTANCE}')?" \
+    --ok-label="Matikan VM" --cancel-label="Batal"; then
+    (
+        python3 "$FREEBSD_HELPER" stop-vm
+    ) | zenity --progress --pulsate --auto-close --no-cancel \
+        --title="Menghentikan FreeBSD…" --text="Melepas mount & menghentikan VM…"
+fi
+

@@ -1,11 +1,10 @@
 #!/usr/bin/python3
-"""Ronan Shell Hardware Telemetry & One-Shot 15W TDP Daemon (no polling ryzenadj, no overclock)."""
+"""Ronan Shell Hardware Telemetry & One-Shot Thermal Limit Daemon (no polling ryzenadj, no overclock)."""
 import argparse
 import fcntl
 import glob
 import json
 import os
-import shutil
 import signal
 import subprocess
 import sys
@@ -15,10 +14,12 @@ RYZENADJ_BIN = "/usr/bin/ryzenadj"
 LIMIT15_BIN = "/usr/local/bin/limit15"
 LIMIT15_CMD = [
     RYZENADJ_BIN,
-    "--stapm-limit=15000",
-    "--fast-limit=20000",
-    "--slow-limit=15000",
+    "--stapm-limit=14000",
+    "--fast-limit=18000",
+    "--slow-limit=12000",
+    "--tctl-temp=85",
 ]
+TDP_LABEL = "12W Thermal Limit (14W STAPM / 18W Fast / 85\xb0C cap)"
 
 
 def _read_text(path):
@@ -99,23 +100,14 @@ def _active_sclk(gpu_dev):
 
 
 def _restore_system_defaults(gpu_dev, dry_run=False):
-    """Ensure GPU DPM and CPU bounds are at clean system defaults (balanced, auto, no overclock)."""
+    """Ensure GPU DPM and CPU bounds are at clean system defaults (auto, no overclock).
+
+    Power profile (power-profiles-daemon) is intentionally left untouched so the
+    user's chosen profile is not overwritten on service restart.
+    """
     if not dry_run:
         if gpu_dev:
             _write_sysfs(os.path.join(gpu_dev, "power_dpm_force_performance_level"), "auto")
-
-        ppd = shutil.which("powerprofilesctl")
-        if ppd:
-            try:
-                subprocess.run(
-                    [ppd, "set", "balanced"],
-                    shell=False,
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
-                    timeout=3,
-                )
-            except (OSError, subprocess.SubprocessError):
-                pass
 
         for cpudir in sorted(glob.glob("/sys/devices/system/cpu/cpufreq/policy*")):
             if os.path.islink(cpudir):
@@ -161,8 +153,8 @@ def _read_hw_telemetry(gpu_dev):
 
 
 def _apply_limit15(dry_run=False):
-    """Apply 15W TDP limit once (no periodic polling)."""
-    label = "15W Thermal Limit (15W STAPM / 20W Fast)"
+    """Apply the thermal limit once (no periodic polling)."""
+    label = TDP_LABEL
     if dry_run:
         return True, label, ""
     cmd = [LIMIT15_BIN] if (os.path.isfile(LIMIT15_BIN) and os.access(LIMIT15_BIN, os.X_OK)) else LIMIT15_CMD
@@ -179,7 +171,7 @@ def _apply_limit15(dry_run=False):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Ronan Shell Hardware Telemetry & 15W TDP Daemon")
+    parser = argparse.ArgumentParser(description="Ronan Shell Hardware Telemetry & Thermal Limit Daemon")
     parser.add_argument("--config", required=True, help="Path to shell-settings.json")
     parser.add_argument("--state", default="/run/ronan-power/state.json", help="Path to telemetry state JSON")
     parser.add_argument("--dry-run", action="store_true", help="Simulate hardware writes without root")

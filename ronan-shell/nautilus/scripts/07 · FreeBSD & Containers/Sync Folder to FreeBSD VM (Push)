@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "${HOME}/.config/ronan-shell/scripts/nautilus_common.sh"
+
+target_dir="$(get_target_dir)"
+folder_name="$(basename -- "$target_dir")"
+guest_dir="$(zenity --entry --title="Sync Folder to FreeBSD VM (Push)" \
+    --text="Host -> FreeBSD\nSource: ${target_dir}\n\nGuest destination:" \
+    --entry-text="/home/${FREEBSD_USER}/sync/${folder_name}" --width=500 2>/dev/null || true)"
+[[ -n "$guest_dir" ]] || exit 0
+
+if out="$("$BSDCTL_BIN" sync "$FREEBSD_INSTANCE" "$target_dir" "$guest_dir" 2>&1)"; then
+    notify_info "Sync Push Selesai" "${target_dir} -> FreeBSD:${guest_dir}"
+else
+    zenity --error --title="Sync Push Gagal" --width=520 --text="$out"
+    exit 1
+fi
+

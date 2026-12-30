@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "${HOME}/.config/ronan-shell/scripts/nautilus_common.sh"
+
+target_dir="$(get_target_dir)"
+open_kitty_in_dir "$target_dir" "Git · $(basename -- "$target_dir")" \
+    bash -c 'git status -sb && echo && git log --oneline --graph --decorate --color=always -n 25 | less -R; printf "\nTekan Enter untuk menutup…"; read -r _'
+

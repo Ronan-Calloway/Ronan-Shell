@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "${HOME}/.config/ronan-shell/scripts/nautilus_common.sh"
+
+declare -a names=()
+
+while IFS= read -r p; do
+    [[ -n "$p" ]] || continue
+    trimmed="${p%/}"
+    if [[ -z "$trimmed" ]]; then
+        names+=("/")
+    else
+        names+=("$(basename -- "$trimmed")")
+    fi
+done < <(get_selected_paths)
+
+if [[ ${#names[@]} -eq 0 ]]; then
+    names+=("$(basename -- "$(pwd)")")
+fi
+
+joined="$(printf '%s\n' "${names[@]}")"
+joined="${joined%$'\n'}"
+clip_copy "$joined"
+
+if [[ ${#names[@]} -eq 1 ]]; then
+    notify_info "Copied Filename" "${names[0]}"
+else
+    notify_info "Copied ${#names[@]} Filenames" "${names[0]} ..."
+fi
+

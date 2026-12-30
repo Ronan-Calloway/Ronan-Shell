@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "${HOME}/.config/ronan-shell/scripts/nautilus_common.sh"
+
+mapfile -t paths < <(get_selected_paths)
+file="${paths[0]:-}"
+if [[ -z "$file" || ! -f "$file" ]]; then
+    notify_err "Media Info" "Pilih satu file media atau gambar."
+    exit 1
+fi
+
+mime="$(file -b --mime-type -- "$file" 2>/dev/null || echo unknown)"
+if [[ "$mime" == image/* ]]; then
+    report="$(magick identify -verbose -- "$file" 2>&1 | head -n 160)"
+elif [[ "$mime" == video/* || "$mime" == audio/* ]]; then
+    report="$(ffprobe -hide_banner -v error -show_format -show_streams -- "$file" 2>&1)"
+else
+    report="MIME: ${mime}"$'\n'"$(file -- "$file")"$'\n\n'"$(ffprobe -hide_banner -v error -show_format -- "$file" 2>&1 || true)"
+fi
+
+zenity --text-info --title="Media & Image Info · $(basename -- "$file")" \
+    --width=720 --height=480 --ok-label="Tutup" <<< "$report" || true
+

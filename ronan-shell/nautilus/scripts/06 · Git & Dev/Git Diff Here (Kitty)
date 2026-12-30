@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "${HOME}/.config/ronan-shell/scripts/nautilus_common.sh"
+
+target_dir="$(get_target_dir)"
+open_kitty_in_dir "$target_dir" "Git Diff · $(basename -- "$target_dir")" \
+    bash -c 'if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then echo "Bukan repository Git."; elif [[ -n "$(git diff)" ]]; then git diff --color=always | less -R; else git diff --cached --color=always | less -R; fi; printf "\nTekan Enter untuk menutup…"; read -r _'
+

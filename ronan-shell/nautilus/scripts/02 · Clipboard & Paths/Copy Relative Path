@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "${HOME}/.config/ronan-shell/scripts/nautilus_common.sh"
+
+mapfile -t paths < <(get_selected_paths)
+base_dir="$(get_target_dir)"
+git_root="$(git -C "$base_dir" rev-parse --show-toplevel 2>/dev/null || true)"
+root="${git_root:-$HOME}"
+
+out="$(python3 - "$root" "${paths[@]}" <<'PY'
+import os, sys
+root = sys.argv[1]
+rels = [os.path.relpath(p, root) for p in sys.argv[2:]]
+print("\n".join(rels))
+PY
+)"
+clip_copy "$out"
+label="relative to $(basename -- "$root")"
+[[ -n "$git_root" ]] && label="relative to Git root ($(basename -- "$git_root"))"
+notify_info "Copied Relative Path ($label)" "$(printf '%s' "$out" | head -n 1)"
+

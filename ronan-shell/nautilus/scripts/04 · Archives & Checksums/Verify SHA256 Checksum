@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "${HOME}/.config/ronan-shell/scripts/nautilus_common.sh"
+
+mapfile -t paths < <(get_selected_paths)
+file="${paths[0]:-}"
+if [[ -z "$file" || ! -f "$file" ]]; then
+    notify_err "Verify SHA256" "Pilih satu file biasa."
+    exit 1
+fi
+
+expected="$(zenity --entry --title="Verify SHA256 · $(basename -- "$file")" \
+    --text="Tempel expected SHA256 checksum:" --width=560 2>/dev/null || true)"
+expected="$(printf '%s' "$expected" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
+[[ -n "$expected" ]] || exit 0
+
+actual="$(sha256sum -- "$file" | awk '{print tolower($1)}')"
+if [[ "$actual" == "$expected" ]]; then
+    zenity --info --title="SHA256 MATCH" --width=560 \
+        --text="Checksum COCOK!\n\nFile   : $(basename -- "$file")\nSHA256 : ${actual}"
+else
+    zenity --error --title="SHA256 MISMATCH!" --width=560 \
+        --text="PERINGATAN: Checksum TIDAK cocok!\n\nFile     : $(basename -- "$file")\nExpected : ${expected}\nActual   : ${actual}"
+fi
+

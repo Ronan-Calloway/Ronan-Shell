@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "${HOME}/.config/ronan-shell/scripts/nautilus_common.sh"
+
+declare -a out=()
+is_remote=0
+
+if [[ -n "${NAUTILUS_SCRIPT_SELECTED_FILE_PATHS:-}" ]]; then
+    while IFS= read -r p; do
+        [[ -n "$p" ]] || continue
+        out+=("$p")
+    done <<< "$NAUTILUS_SCRIPT_SELECTED_FILE_PATHS"
+fi
+
+if [[ ${#out[@]} -eq 0 && -n "${NAUTILUS_SCRIPT_SELECTED_URIS:-}" ]]; then
+    while IFS= read -r u; do
+        [[ -n "$u" ]] || continue
+        if rp="$(extract_freebsd_remote_path "$u" 2>/dev/null)" && [[ "$u" == sftp://* ]]; then
+            out+=("$rp")
+            is_remote=1
+        elif lp="$(uri_to_local_path "$u" 2>/dev/null)" && [[ -n "$lp" ]]; then
+            out+=("$lp")
+        else
+            out+=("$u")
+        fi
+    done <<< "$NAUTILUS_SCRIPT_SELECTED_URIS"
+fi
+
+if [[ ${#out[@]} -eq 0 && -n "${NAUTILUS_SCRIPT_CURRENT_URI:-}" ]]; then
+    u="$NAUTILUS_SCRIPT_CURRENT_URI"
+    if rp="$(extract_freebsd_remote_path "$u" 2>/dev/null)" && [[ "$u" == sftp://* ]]; then
+        out+=("$rp")
+        is_remote=1
+    elif lp="$(uri_to_local_path "$u" 2>/dev/null)" && [[ -n "$lp" ]]; then
+        out+=("$lp")
+    else
+        out+=("$u")
+    fi
+fi
+
+if [[ ${#out[@]} -eq 0 ]]; then
+    out+=("$(pwd)")
+fi
+
+joined="$(printf '%s\n' "${out[@]}")"
+joined="${joined%$'\n'}"
+clip_copy "$joined"
+
+if [[ ${#out[@]} -eq 1 ]]; then
+    if [[ $is_remote -eq 1 ]]; then
+        notify_info "Copied FreeBSD Path" "${out[0]}"
+    else
+        notify_info "Copied Path" "${out[0]}"
+    fi
+else
+    if [[ $is_remote -eq 1 ]]; then
+        notify_info "Copied ${#out[@]} FreeBSD Paths" "${out[0]} ..."
+    else
+        notify_info "Copied ${#out[@]} Paths" "${out[0]} ..."
+    fi
+fi
+

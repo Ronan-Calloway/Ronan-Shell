@@ -1,0 +1,11 @@
+; Ronan-Shell Nautilus Power Suite Keyboard Accelerators
+<Control><Shift>c Copy Path
+<Alt><Shift>c Copy Filename
+F4 Open Terminal Here (Kitty)
+F3 Split View (Side-by-Side)
+<Control><Shift>e Open in Antigravity IDE
+<Control><Shift>d Compare Two Files (Diff)
+<Control><Shift>h Calculate Checksums (MD5 · SHA256 · BLAKE2)
+<Control><Alt>r Batch Rename (Regex & Numbering)
+<Control><Alt>f Start FreeBSD VM & Open in Files
+

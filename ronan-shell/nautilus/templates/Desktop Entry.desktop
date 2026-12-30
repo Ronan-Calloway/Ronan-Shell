@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Application Name
+Comment=Description
+Exec=/path/to/binary
+Icon=application-x-executable
+Terminal=false
+Categories=Utility;
+

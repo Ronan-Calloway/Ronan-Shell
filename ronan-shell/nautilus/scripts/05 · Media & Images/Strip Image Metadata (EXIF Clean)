@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "${HOME}/.config/ronan-shell/scripts/nautilus_common.sh"
+
+mapfile -t paths < <(get_selected_paths)
+[[ ${#paths[@]} -gt 0 ]] || exit 1
+
+mode="$(zenity --list --title="Strip Image Metadata" \
+    --text="Hapus EXIF / GPS / metadata dari ${#paths[@]} gambar:" \
+    --width=420 --height=220 \
+    --column="Mode" --column="Keterangan" \
+    "copy" "Simpan sebagai *_clean.<ext> (aman)" \
+    "overwrite" "Timpa file asli langsung" 2>/dev/null || true)"
+[[ -n "$mode" ]] || exit 0
+
+count=0
+for img in "${paths[@]}"; do
+    [[ -f "$img" ]] || continue
+    if [[ "$mode" == "overwrite" ]]; then
+        tmp="${img}.__strip_tmp__"
+        magick "$img" -strip "$tmp"
+        mv -f -- "$tmp" "$img"
+    else
+        base="${img%.*}"
+        ext="${img##*.}"
+        magick "$img" -strip "${base}_clean.${ext}"
+    fi
+    ((count++))
+done
+notify_info "Metadata Dihapus" "${count} gambar dibersihkan."
+

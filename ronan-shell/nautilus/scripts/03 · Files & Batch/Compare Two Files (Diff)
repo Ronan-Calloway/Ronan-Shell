@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "${HOME}/.config/ronan-shell/scripts/nautilus_common.sh"
+
+mapfile -t paths < <(get_selected_paths)
+if [[ ${#paths[@]} -ge 2 ]]; then
+    f1="${paths[0]}"
+    f2="${paths[1]}"
+elif [[ ${#paths[@]} -eq 1 && -f "${paths[0]}" ]]; then
+    f1="${paths[0]}"
+    f2="$(zenity --file-selection --title="Pilih file kedua untuk dibandingkan dengan $(basename -- "$f1")" --filename="$(dirname -- "$f1")/" 2>/dev/null || true)"
+    [[ -n "$f2" ]] || exit 0
+else
+    notify_err "Compare Files" "Pilih 2 file (atau 1 file untuk memilih pembanding)."
+    exit 1
+fi
+
+mode="$(zenity --list --title="Compare Two Files" \
+    --text="$(basename -- "$f1")  vs  $(basename -- "$f2")" \
+    --width=440 --height=220 \
+    --column="Mode" --column="Deskripsi" \
+    "unified" "Colored Unified Diff (Kitty + less)" \
+    "nvim" "Side-by-Side Diff (Neovim -d)" 2>/dev/null || true)"
+[[ -n "$mode" ]] || exit 0
+
+dir="$(dirname -- "$f1")"
+if [[ "$mode" == "nvim" ]]; then
+    open_kitty_in_dir "$dir" "Diff · $(basename -- "$f1") vs $(basename -- "$f2")" /usr/bin/nvim -d -- "$f1" "$f2"
+else
+    open_kitty_in_dir "$dir" "Diff · $(basename -- "$f1") vs $(basename -- "$f2")" \
+        bash -c 'diff -u --color=always -- "$1" "$2" | less -R; echo; printf "Tekan Enter untuk menutup…"; read -r _' _ "$f1" "$f2"
+fi
+

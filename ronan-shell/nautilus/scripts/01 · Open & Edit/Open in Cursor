@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "${HOME}/.config/ronan-shell/scripts/nautilus_common.sh"
+
+mapfile -t paths < <(get_selected_paths)
+if [[ ${#paths[@]} -eq 0 ]]; then
+    paths=("$(get_current_dir)")
+fi
+nohup /usr/share/cursor/cursor "${paths[@]}" >/dev/null 2>&1 &
+disown 2>/dev/null || true
+
