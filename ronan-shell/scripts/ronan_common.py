@@ -1090,8 +1090,43 @@ def apply_video_wallpaper(video_path, poster_path=None, auto_pause=True):
     return True
 
 
+def _fast_wp_proxy(path, target_w=1920, target_h=1200):
+    """Return a fast 1920x1200 cached proxy for huge (e.g. 8K) wallpapers so GPU transitions start in <20ms."""
+    if not path or not os.path.isfile(path):
+        return path
+    try:
+        rp = os.path.realpath(path)
+        st = os.stat(rp)
+        # Small files (<1.5MB) already decode fast directly
+        if st.st_size < 1_500_000:
+            return rp
+        import hashlib
+        key = hashlib.sha1(f"{rp}:{st.st_mtime_ns}:{st.st_size}:{target_w}x{target_h}".encode("utf-8")).hexdigest()[:16]
+        cache_dir = os.path.join(CACHE_DIR, "wp-fast")
+        proxy = os.path.join(cache_dir, f"{key}.jpg")
+        if os.path.isfile(proxy) and os.path.getsize(proxy) > 4096:
+            return proxy
+        os.makedirs(cache_dir, exist_ok=True)
+        magick = shutil.which("magick")
+        if magick:
+            tmp = proxy + ".tmp.jpg"
+            subprocess.Popen(
+                [
+                    "/bin/sh", "-c",
+                    'magick "$1" -resize "${3}x${4}^" -gravity center -extent "${3}x${4}" -quality 93 "$2" && mv -f "$2" "$5"',
+                    "wp-proxy", rp, tmp, str(target_w), str(target_h), proxy,
+                ],
+                start_new_session=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+    except OSError:
+        pass
+    return path
+
+
 def apply_wallpaper(path, accent=None, animate=True):
-    """Switch swaybg wallpaper with a 60fps Cairo transition (fallback: zero-flash swaybg swap)."""
+    """Switch swaybg wallpaper with GPU-accelerated Quickshell transition (fallback: Cairo / direct swaybg)."""
     if not path or not os.path.isfile(path):
         return False
     if path.lower().endswith(VIDEO_EXTS):
@@ -1106,6 +1141,35 @@ def apply_wallpaper(path, accent=None, animate=True):
             pass
     with open(WALLPAPER_FILE, "w", encoding="utf-8") as fh:
         fh.write(path + "\n")
+
+    # Prefer zero-latency GPU ShaderEffect transition inside the running Quickshell host
+    qs_host = os.path.join(CONFIG_DIR, "quickshell")
+    qs_bin = shutil.which("qs") or "/usr/bin/qs"
+    if (
+        animate
+        and not had_video
+        and old_path
+        and os.path.isfile(old_path)
+        and os.path.realpath(old_path) != os.path.realpath(path)
+        and os.path.isfile(os.path.join(qs_host, "wp-transition", "Module.qml"))
+        and os.path.exists(qs_bin)
+    ):
+        try:
+            old_disp = _fast_wp_proxy(old_path)
+            new_disp = _fast_wp_proxy(path)
+            res = subprocess.run(
+                [
+                    qs_bin, "-p", qs_host, "ipc", "call", "wp-transition", "play",
+                    old_disp, new_disp, path, "auto", accent or "#3898ff", "560",
+                ],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=1.5,
+            )
+            if res.returncode == 0:
+                return True
+        except (OSError, subprocess.TimeoutExpired):
+            pass
 
     transition_script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "wallpaper-transition.py")
     if (

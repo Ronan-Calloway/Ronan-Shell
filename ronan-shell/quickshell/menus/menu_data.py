@@ -17,7 +17,7 @@ import sys
 
 HOME = os.path.expanduser("~")
 CACHE_DIR = os.path.join(HOME, ".cache", "ronan-shell")
-CACHE_VERSION = 2
+CACHE_VERSION = 3
 
 _GTK_READY = False
 Gio = None
@@ -71,9 +71,13 @@ def _ensure_gtk():
     _GTK_READY = True
 
 
-def compute_menu_signature(extra_paths=()):
-    """Compute a fast signature across XDG app dirs (mtime) and cache JSONs (content hash)."""
-    stat_paths = [
+def compute_menu_signature(kind="launcher", extra_paths=()):
+    """Compute a fast per-kind signature across ONLY the desktop/cache paths that affect this menu.
+
+    Crucially, `launcher` and `kali-launcher` do NOT hash `bsd-cache` or `/run/systemd/machines`
+    so background VM polling (`bsd-waybar.py`) never invalidates the Applications menu cache.
+    """
+    desktop_stat_paths = [
         os.path.abspath(__file__),
         "/usr/share/applications",
         "/usr/local/share/applications",
@@ -82,29 +86,60 @@ def compute_menu_signature(extra_paths=()):
         os.path.join(HOME, ".local", "share", "flatpak", "exports", "share", "applications"),
         "/etc/xdg/menus",
         os.path.join(HOME, ".config", "menus"),
-        "/run/systemd/machines",
     ]
-    content_paths = [
-        os.path.join(CACHE_DIR, "db-list-cache.json"),
-        os.path.join(CACHE_DIR, "nix-apps.json"),
-    ]
+    stat_paths = [os.path.abspath(__file__)]
+    content_paths = []
+
+    if kind == "launcher":
+        stat_paths.extend(desktop_stat_paths)
+        content_paths.extend([
+            os.path.join(CACHE_DIR, "db-list-cache.json"),
+            os.path.join(CACHE_DIR, "nix-apps.json"),
+        ])
+        db_dir = os.path.join(CACHE_DIR, "db-cache")
+        if os.path.isdir(db_dir):
+            try:
+                for fn in sorted(os.listdir(db_dir)):
+                    if fn.endswith(".json"):
+                        content_paths.append(os.path.join(db_dir, fn))
+            except OSError:
+                pass
+    elif kind == "kali-launcher":
+        stat_paths.extend(desktop_stat_paths)
+    elif kind == "db-launcher":
+        stat_paths.append(os.path.join(HOME, ".local", "share", "applications"))
+        content_paths.append(os.path.join(CACHE_DIR, "db-list-cache.json"))
+        db_dir = os.path.join(CACHE_DIR, "db-cache")
+        if os.path.isdir(db_dir):
+            try:
+                for fn in sorted(os.listdir(db_dir)):
+                    if fn.endswith(".json"):
+                        content_paths.append(os.path.join(db_dir, fn))
+            except OSError:
+                pass
+    elif kind == "nix-launcher":
+        stat_paths.append("/run/systemd/machines")
+        content_paths.append(os.path.join(CACHE_DIR, "nix-apps.json"))
+    elif kind == "bsd-launcher":
+        bsd_dir = os.path.join(CACHE_DIR, "bsd-cache")
+        if os.path.isdir(bsd_dir):
+            try:
+                for fn in sorted(os.listdir(bsd_dir)):
+                    if fn.endswith(".json"):
+                        content_paths.append(os.path.join(bsd_dir, fn))
+            except OSError:
+                pass
+    else:
+        stat_paths.extend(desktop_stat_paths)
+
     for p in extra_paths:
         if p.endswith(".json"):
             content_paths.append(p)
         else:
             stat_paths.append(p)
 
-    for sub_dir in (os.path.join(CACHE_DIR, "db-cache"), os.path.join(CACHE_DIR, "bsd-cache")):
-        if os.path.isdir(sub_dir):
-            try:
-                for fn in sorted(os.listdir(sub_dir)):
-                    if fn.endswith(".json"):
-                        content_paths.append(os.path.join(sub_dir, fn))
-            except OSError:
-                pass
-
     h = hashlib.sha256()
-    h.update(f"v{CACHE_VERSION}\n".encode("utf-8"))
+    h.update(f"v{CACHE_VERSION}|{kind}\n".encode("utf-8"))
     for p in sorted(set(stat_paths)):
         try:
             st = os.stat(p)
@@ -1030,19 +1065,27 @@ def _annotate_pin_ids(nodes):
 def main():
     args = sys.argv[1:]
     force = "--refresh" in args
+    ensure_only = "--ensure" in args
     pos_args = [a for a in args if not a.startswith("--")]
     kind = pos_args[0] if pos_args else "launcher"
     safe_kind = re.sub(r"[^a-zA-Z0-9_-]", "_", kind)
     cache_path = os.path.join(CACHE_DIR, f"menu-cache-{safe_kind}.json")
-    sig = compute_menu_signature()
+    sig = compute_menu_signature(kind)
 
-    if not force and os.path.isfile(cache_path):
+    existing_cached = None
+    if os.path.isfile(cache_path):
         try:
             with open(cache_path, "r", encoding="utf-8") as fh:
                 cached = json.load(fh)
-            if isinstance(cached, dict) and cached.get("sig") == sig and isinstance(cached.get("data"), dict):
-                print(json.dumps(cached["data"], ensure_ascii=False))
-                return
+            if isinstance(cached, dict) and isinstance(cached.get("data"), dict):
+                existing_cached = cached
+                existing_items = cached["data"].get("items") or []
+                if not force and cached.get("sig") == sig and (len(existing_items) > 0 or kind == "bsd-launcher"):
+                    if ensure_only:
+                        print("UNCHANGED")
+                    else:
+                        print(json.dumps(cached["data"], ensure_ascii=False))
+                    return
         except (OSError, ValueError):
             pass
 
@@ -1064,16 +1107,33 @@ def main():
         data = _build_launcher(tree)
     _annotate_pin_ids(data.get("items") or [])
 
+    # Guard against poisoning a good disk cache with an unexpected empty scan
+    if (
+        not force
+        and len(data.get("items") or []) == 0
+        and existing_cached is not None
+        and len((existing_cached.get("data") or {}).get("items") or []) > 0
+    ):
+        data = existing_cached["data"]
+        if ensure_only:
+            print("UNCHANGED")
+        else:
+            print(json.dumps(data, ensure_ascii=False))
+        return
+
     try:
         os.makedirs(CACHE_DIR, exist_ok=True)
-        tmp = cache_path + ".tmp"
+        tmp = f"{cache_path}.{os.getpid()}.tmp"
         with open(tmp, "w", encoding="utf-8") as fh:
             json.dump({"sig": sig, "data": data}, fh, ensure_ascii=False, separators=(",", ":"))
         os.replace(tmp, cache_path)
     except OSError:
         pass
 
-    print(json.dumps(data, ensure_ascii=False))
+    if ensure_only:
+        print("UPDATED")
+    else:
+        print(json.dumps(data, ensure_ascii=False))
 
 
 if __name__ == "__main__":

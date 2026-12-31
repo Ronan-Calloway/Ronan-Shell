@@ -782,33 +782,40 @@ def _live_bg_status() -> dict[str, Any]:
 
 
 def _plasmalogin_status(cfg: dict[str, Any]) -> dict[str, Any]:
-    active = str(cfg.get("appearance", {}).get("plasmalogin_ronan_profile", "beast")).strip().lower()
+    active = str(cfg.get("appearance", {}).get("plasmalogin_ronan_profile", "minimal")).strip().lower()
     if PLM_PRESET_PATH.is_file():
         try:
             val = PLM_PRESET_PATH.read_text(encoding="utf-8").strip().lower()
-            if val in ("beast", "ranger"):
+            if val in ("minimal", "beast", "ranger"):
                 active = val
         except OSError:
             pass
-    if active not in ("beast", "ranger"):
-        active = "beast"
+    if active not in ("minimal", "beast", "ranger"):
+        active = "minimal"
     return {
         "active": active,
         "path": str(PLM_PRESET_PATH),
         "writable": os.access(PLM_PRESET_PATH, os.W_OK),
         "presets": [
             {
+                "key": "minimal",
+                "title": "Minimal Dragon (Baru)",
+                "desc": "Kartu gelap modern non-RPG, jam besar + logo Arch polos, Now Playing (Lockscreen) & carousel sesi berlogo (PlasmaLogin)",
+                "badge": "Crimson / Slate",
+                "thumb": str(PLM_ASSETS_DIR / "character-rayin-minimal.png"),
+            },
+            {
                 "key": "beast",
-                "title": "Beast — Rayin (Emas)",
-                "desc": "Naga kuning bust-only, role Beast, medali roaring beast, kursor cakar emas-indigo",
-                "badge": "Gold / Indigo",
+                "title": "Beast — Rayin (RPG Emas)",
+                "desc": "Desain RPG lama: naga kuning bust-only, role Beast, medali roaring beast, kursor cakar emas-indigo",
+                "badge": "RPG · Gold",
                 "thumb": str(PLM_ASSETS_DIR / "character-rayin-beast.png"),
             },
             {
                 "key": "ranger",
-                "title": "Ranger — Ronan (Hijau)",
-                "desc": "Pemanah hijau-lime, role Ranger, medali busur, kursor kristal zamrud",
-                "badge": "Lime / Emerald",
+                "title": "Ranger — Ronan (RPG Hijau)",
+                "desc": "Desain RPG lama: pemanah hijau-lime, role Ranger, medali busur, kursor kristal zamrud",
+                "badge": "RPG · Emerald",
                 "thumb": str(PLM_ASSETS_DIR / "character-ronan.png"),
             },
         ],
@@ -1363,7 +1370,7 @@ def main(argv: list[str]) -> None:
             return
 
         if cmd == "plasmalogin-set":
-            if not args or args[0] not in ("beast", "ranger"):
+            if not args or args[0] not in ("minimal", "beast", "ranger"):
                 return _fail("Invalid preset")
             preset = args[0]
             try:
@@ -1383,6 +1390,18 @@ def main(argv: list[str]) -> None:
             cfg = shell_config.load_settings()
             cfg.setdefault("appearance", {})["plasmalogin_ronan_profile"] = preset
             shell_config.save_settings(cfg)
+            # Regenerate Lockscreen assets immediately so Lockscreen + PlasmaLogin stay synced
+            lock_script = SCRIPTS_DIR / "render-lock-hud.py"
+            if lock_script.is_file():
+                try:
+                    subprocess.run(
+                        ["/usr/bin/python3", str(lock_script), "--prepare", "--force"],
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                        timeout=12.0,
+                    )
+                except Exception:
+                    pass
             _out({"ok": True, "plasmalogin": _plasmalogin_status(cfg)})
             return
 

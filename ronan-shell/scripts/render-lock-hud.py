@@ -34,6 +34,7 @@ PLM_ASSETS = os.path.expanduser("~/Ronan-Shell-Workspace/plasmalogin/qml/assets"
 RPG_DIR = os.path.join(PLM_ASSETS, "rpg")
 
 CHAR_SRC_PATHS = {
+    "minimal": os.path.join(RPG_DIR, "character-rayin-minimal.png"),
     "beast": os.path.join(RPG_DIR, "character-rayin-beast.png"),
     "ranger": os.path.join(RPG_DIR, "character-ronan.png"),
 }
@@ -124,11 +125,11 @@ def get_active_preset():
         try:
             with open(PRESET_PATH, "r", encoding="utf-8") as fh:
                 val = fh.read().strip().lower()
-            if val == "ranger":
-                return "ranger"
+            if val in ("minimal", "beast", "ranger"):
+                return val
         except OSError:
             pass
-    return "beast"
+    return "minimal"
 
 
 def _hex_rgb(val, fallback=(0.36, 0.26, 0.07)):
@@ -765,10 +766,304 @@ def _draw_topbar_png(preset, media_state, media_label):
     _atomic_write_png(surf, os.path.join(CACHE_DIR, "lock-rpg-top-right.png"))
 
 
+def _read_media_full():
+    media_state = "Stopped"
+    media_label = "No media playing"
+    ratio = 0.0
+    pos_txt = "0:00"
+    if shutil.which("playerctl"):
+        try:
+            raw = subprocess.check_output(
+                ["playerctl", "metadata", "--format", "{{lc(status)}}\t{{title}}\t{{artist}}\t{{position}}\t{{mpris:length}}"],
+                text=True,
+                stderr=subprocess.DEVNULL,
+                timeout=0.35,
+            ).strip()
+            parts = raw.split("\t")
+            st_raw = parts[0].strip() if len(parts) > 0 else ""
+            if st_raw == "playing":
+                media_state = "PLAYING"
+            elif st_raw == "paused":
+                media_state = "PAUSED"
+            title = parts[1].strip() if len(parts) > 1 else ""
+            artist = parts[2].strip() if len(parts) > 2 else ""
+            if title and artist:
+                media_label = f"{title} · {artist}"
+            elif title:
+                media_label = title
+            pos_us = float(parts[3]) if len(parts) > 3 and parts[3].strip().isdigit() else 0.0
+            len_us = float(parts[4]) if len(parts) > 4 and parts[4].strip().isdigit() else 0.0
+            if pos_us > 0:
+                sec = int(pos_us // 1_000_000)
+                pos_txt = f"{sec // 60}:{sec % 60:02d}"
+            if len_us > 0:
+                ratio = max(0.0, min(1.0, pos_us / len_us))
+        except Exception:
+            pass
+    if len(media_label) > 34:
+        media_label = media_label[:33] + "…"
+    return media_state, media_label, ratio, pos_txt
+
+
+def _render_minimal_stage_bg():
+    """Render clean Minimal Dragon dark card stage (1920x1200 @1x)."""
+    import pwd
+    try:
+        pw = pwd.getpwuid(os.getuid())
+        full_name = (pw.pw_gecos.split(",")[0] or pw.pw_name).strip()
+        username = pw.pw_name
+    except Exception:
+        full_name = "Ronan Calloway"
+        username = "ronancalloway"
+    desktop = (os.environ.get("XDG_CURRENT_DESKTOP") or os.environ.get("XDG_SESSION_DESKTOP") or "Niri").strip()
+    session_label = desktop.split(":")[0].capitalize() or "Niri"
+    host_name = os.uname().nodename
+
+    surf, cr = _new_surface(W, H, scale=1.0)
+    # Subtle dark scrim over Hyprlock blurred wallpaper
+    cr.set_source_rgba(12 / 255.0, 16 / 255.0, 26 / 255.0, 0.40)
+    cr.rectangle(0, 0, W, H); cr.fill()
+
+    # Top-left status pill: Locked
+    _draw_rrect(cr, 36, 28, 118, 38, 19)
+    cr.set_source_rgba(16 / 255.0, 20 / 255.0, 30 / 255.0, 0.72); cr.fill_preserve()
+    cr.set_line_width(1.2); cr.set_source_rgba(1, 1, 1, 0.12); cr.stroke()
+    cr.new_path(); cr.arc(58, 47, 5, 0, 2 * math.pi)
+    cr.set_source_rgb(*_hex_rgb("#c4243d")); cr.fill()
+    _draw_text(cr, "Locked", 72, 47, f"{FONT_UI} SemiBold 11.5", (244/255, 241/255, 236/255, 1.0), "left", "center")
+
+    # Top-right hostname pill
+    hw = max(140, _text_width(cr, host_name, f"{FONT_UI} SemiBold 11.5") + 36)
+    hx = W - 36 - hw
+    _draw_rrect(cr, hx, 28, hw, 38, 19)
+    cr.set_source_rgba(16 / 255.0, 20 / 255.0, 30 / 255.0, 0.72); cr.fill_preserve()
+    cr.set_line_width(1.2); cr.set_source_rgba(1, 1, 1, 0.12); cr.stroke()
+    _draw_text(cr, host_name, hx + hw / 2.0, 47, f"{FONT_UI} SemiBold 11.5", (244/255, 241/255, 236/255, 1.0), "center", "center")
+
+    # Card shadow (true Gaussian blur via Pillow — zero stair-stepped rings)
+    cx, cy, cw, ch, rad = 360, 300, 1200, 600, 26
+    try:
+        from PIL import ImageDraw
+        sh_im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        sh_draw = ImageDraw.Draw(sh_im)
+        sh_draw.rounded_rectangle([cx, cy + 18, cx + cw, cy + ch + 18], radius=rad, fill=(0, 0, 0, 155))
+        sh_im = sh_im.filter(ImageFilter.GaussianBlur(radius=28))
+        tmp_sh = os.path.join(CACHE_DIR, ".tmp_min_shadow.png")
+        sh_im.save(tmp_sh, "PNG")
+        _draw_surface(cr, cairo.ImageSurface.create_from_png(tmp_sh), 0, 0, W, H)
+        try:
+            os.remove(tmp_sh)
+        except OSError:
+            pass
+    except Exception:
+        _draw_rrect(cr, cx - 10, cy - 6 + 16, cw + 20, ch + 12, rad + 6)
+        cr.set_source_rgba(0, 0, 0, 0.28); cr.fill()
+
+    # Clip card rounded shape
+    cr.save()
+    _draw_rrect(cr, cx, cy, cw, ch, rad)
+    cr.clip()
+
+    # Left hero column (47% = 564px wide, clean slate gradient, NO divider line!)
+    lw = 564
+    lg = cairo.LinearGradient(cx, cy, cx + lw, cy + ch)
+    lg.add_color_stop_rgb(0.0, *_hex_rgb("#36425b"))
+    lg.add_color_stop_rgb(1.0, *_hex_rgb("#2a3347"))
+    cr.set_source(lg); cr.rectangle(cx, cy, lw, ch); cr.fill()
+
+    # Character cutout (object-cover 50% 18% scale 1.06, strictly clipped to left column!)
+    char_src = CHAR_SRC_PATHS["minimal"]
+    if os.path.isfile(char_src):
+        cr.save()
+        cr.rectangle(cx, cy, lw, ch); cr.clip()
+        cs = cairo.ImageSurface.create_from_png(char_src)
+        iw, ih = cs.get_width(), cs.get_height()
+        sc = max(lw / float(iw), ch / float(ih)) * 1.06
+        dw, dh = iw * sc, ih * sc
+        dx = cx + (lw - dw) * 0.50
+        dy = cy + (ch - dh) * 0.18
+        _draw_surface(cr, cs, dx, dy, dw, dh)
+        cr.restore()
+
+    # Right dark matte panel (53% = 636px wide)
+    rx = cx + lw
+    rw = cw - lw
+    cr.set_source_rgb(*_hex_rgb("#141822"))
+    cr.rectangle(rx, cy, rw, ch); cr.fill()
+
+    cr.restore()
+
+    # Crisp subtle outer border around card
+    _draw_rrect(cr, cx, cy, cw, ch, rad)
+    cr.set_line_width(1.2); cr.set_source_rgba(1, 1, 1, 0.10); cr.stroke()
+
+    # Right column content anchors
+    px, pw = 968, 548
+
+    # Bare official Arch Linux logo beside live clock (NO box, NO border!)
+    arch_blue = _svg_surface(os.path.join(PLM_ASSETS, "archlinux-logo-blue.svg"), 128, 128, "arch_logo_blue")
+    _draw_surface(cr, arch_blue, 1452, 352, 64, 64)
+
+    # Identity (Name + username · Session: Niri — NO avatar/RC badge!)
+    _draw_text(cr, full_name, px, 496, f"{FONT_UI} Bold 19", (246/255, 243/255, 238/255, 1.0), "left", "center")
+    _draw_text(cr, f"{username}  ·", px, 531, f"{FONT_MONO} Medium 11", (124/255, 134/255, 153/255, 1.0), "left", "center")
+    u_w = _text_width(cr, f"{username}  ·", f"{FONT_MONO} Medium 11")
+    cr.new_path(); cr.arc(px + u_w + 18, 531, 4.2, 0, 2 * math.pi)
+    cr.set_source_rgb(*_hex_rgb("#c4243d")); cr.fill()
+    _draw_text(cr, f"Session: {session_label}", px + u_w + 30, 531, f"{FONT_UI} SemiBold 11", (174/255, 183/255, 200/255, 1.0), "left", "center")
+
+    # Hairline divider above bottom controls
+    cr.set_source_rgba(1, 1, 1, 0.09)
+    cr.rectangle(px, 766, pw, 1); cr.fill()
+
+    _atomic_write_png(surf, os.path.join(CACHE_DIR, "lock-min-stage-bg.png"))
+
+
+def _render_minimal_media():
+    media_state, media_label, ratio, pos_txt = _read_media_full()
+    surf, cr = _new_surface(548, 74)
+    _draw_rrect(cr, 0.75, 0.75, 546.5, 72.5, 14)
+    cr.set_source_rgb(*_hex_rgb("#1d2330")); cr.fill_preserve()
+    cr.set_line_width(1.2); cr.set_source_rgba(1, 1, 1, 0.09); cr.stroke()
+
+    ink = (246/255, 243/255, 238/255, 0.85)
+    # Prev icon centered at (34, 37)
+    cr.set_source_rgba(*ink)
+    cr.rectangle(24, 29, 3, 16); cr.fill()
+    cr.new_path()
+    cr.move_to(41, 29); cr.line_to(29, 37); cr.line_to(41, 45); cr.close_path(); cr.fill()
+
+    # Play/Pause crimson circle centered at (84, 37)
+    cr.new_path(); cr.arc(84, 37, 19, 0, 2 * math.pi)
+    cr.set_source_rgb(*_hex_rgb("#c4243d")); cr.fill()
+    cr.set_source_rgb(1, 1, 1)
+    if media_state == "PLAYING":
+        cr.rectangle(78.5, 29.5, 3.6, 15)
+        cr.rectangle(85.9, 29.5, 3.6, 15)
+        cr.fill()
+    else:
+        cr.new_path(); cr.move_to(79.5, 28.5); cr.line_to(91.5, 37); cr.line_to(79.5, 45.5); cr.close_path(); cr.fill()
+
+    # Next icon centered at (134, 37)
+    cr.set_source_rgba(*ink)
+    cr.new_path(); cr.move_to(126, 29); cr.line_to(138, 37); cr.line_to(126, 45); cr.close_path(); cr.fill()
+    cr.rectangle(140, 29, 3, 16); cr.fill()
+
+    # Title + elapsed time
+    _draw_text(cr, media_label, 172, 27, f"{FONT_UI} SemiBold 11.2", (246/255, 243/255, 238/255, 1.0), "left", "center")
+    _draw_text(cr, pos_txt, 526, 27, f"{FONT_MONO} Medium 10", (124/255, 134/255, 153/255, 1.0), "right", "center")
+
+    # Slim amber progress bar
+    bar_x, bar_y, bar_w, bar_h = 172, 47, 354, 5
+    _draw_rrect(cr, bar_x, bar_y, bar_w, bar_h, 2.5)
+    cr.set_source_rgba(1, 1, 1, 0.14); cr.fill()
+    fill_w = max(8.0, bar_w * ratio) if ratio > 0 else 0.0
+    if fill_w > 0:
+        _draw_rrect(cr, bar_x, bar_y, fill_w, bar_h, 2.5)
+        cr.set_source_rgb(*_hex_rgb("#f09a24")); cr.fill()
+
+    _atomic_write_png(surf, os.path.join(CACHE_DIR, "lock-min-media.png"))
+
+
+def _render_minimal_footer():
+    _, _, _, power_prof = _read_battery_media_power()
+    surf, cr = _new_surface(548, 52)
+
+    # Left: Eco / Bal / Perf segmented pill (216x46)
+    _draw_rrect(cr, 0.75, 3, 214.5, 46, 12)
+    cr.set_source_rgb(*_hex_rgb("#1d2330")); cr.fill_preserve()
+    cr.set_line_width(1.2); cr.set_source_rgba(1, 1, 1, 0.09); cr.stroke()
+    modes = [("power-saver", "Eco"), ("balanced", "Bal"), ("performance", "Perf")]
+    for i, (mkey, mlbl) in enumerate(modes):
+        mx = 4 + i * 69.5
+        if power_prof == mkey:
+            _draw_rrect(cr, mx, 7, 68, 38, 9)
+            cr.set_source_rgb(*_hex_rgb("#f6f3ee")); cr.fill()
+            tcol = (*_hex_rgb("#141822"), 1.0)
+        else:
+            tcol = (*_hex_rgb("#aeb7c8"), 1.0)
+        _draw_text(cr, mlbl, mx + 34, 26, f"{FONT_UI} SemiBold 10.5", tcol, "center", "center")
+
+    # Right: 4 generously spaced power icon buttons (46x46, gap=16 -> starts at x=316)
+    icons = [
+        ("min_off", "rpg-power-off.svg"),
+        ("min_reboot", "rpg-power-reboot.svg"),
+        ("min_sleep", "rpg-power-sleep.svg"),
+        ("min_hib", "rpg-power-hibernate.svg"),
+    ]
+    for i, (cname, fname) in enumerate(icons):
+        bx = 316 + i * 62
+        _draw_rrect(cr, bx, 3, 46, 46, 12)
+        cr.set_source_rgb(*_hex_rgb("#1d2330")); cr.fill_preserve()
+        cr.set_line_width(1.2); cr.set_source_rgba(1, 1, 1, 0.09); cr.stroke()
+        isurf = _svg_surface(os.path.join(RPG_DIR, fname), 42, 42, cname, recolor="#aeb7c8")
+        _draw_surface(cr, isurf, bx + 13, 16, 20, 20)
+
+    _atomic_write_png(surf, os.path.join(CACHE_DIR, "lock-min-footer.png"))
+
+
+def _render_minimal_preview(out_path):
+    wp_path = os.path.join(CACHE_DIR, "lock-wallpaper")
+    if os.path.isfile(wp_path):
+        wp = Image.open(wp_path).convert("RGB")
+        sc = max(W / wp.width, H / wp.height)
+        wp = wp.resize((int(wp.width * sc), int(wp.height * sc)), Image.Resampling.LANCZOS)
+        ox, oy = (wp.width - W) // 2, (wp.height - H) // 2
+        wp = wp.crop((ox, oy, ox + W, oy + H)).filter(ImageFilter.GaussianBlur(radius=7.5)).convert("RGBA")
+        tmp_wp = os.path.join(CACHE_DIR, ".tmp_preview_wp_min.png")
+        wp.save(tmp_wp, "PNG")
+    else:
+        tmp_wp = None
+
+    surf, cr = _new_surface(W, H, scale=1.0)
+    if tmp_wp and os.path.isfile(tmp_wp):
+        _draw_surface(cr, cairo.ImageSurface.create_from_png(tmp_wp), 0, 0, W, H)
+        try:
+            os.remove(tmp_wp)
+        except OSError:
+            pass
+    else:
+        cr.set_source_rgb(0.14, 0.17, 0.24); cr.rectangle(0, 0, W, H); cr.fill()
+
+    def draw_png(name, x, y, w, h):
+        p = os.path.join(CACHE_DIR, name)
+        if os.path.isfile(p):
+            _draw_surface(cr, cairo.ImageSurface.create_from_png(p), x, y, w, h)
+
+    draw_png("lock-min-stage-bg.png", 0, 0, W, H)
+    # Simulated live clock & date
+    _draw_text(cr, time.strftime("%H:%M"), 968, 378, f"{FONT_MONO} Bold 50", (246/255, 243/255, 238/255, 1.0), "left", "center")
+    _draw_text(cr, time.strftime("%A, %d %B"), 968, 434, f"{FONT_UI} Medium 13", (174/255, 183/255, 200/255, 1.0), "left", "center")
+    draw_png("lock-min-media.png", 968, 578, 548, 74)
+    # Simulated password field
+    _draw_rrect(cr, 968, 678, 548, 52, 12)
+    cr.set_source_rgb(*_hex_rgb("#0e1118")); cr.fill_preserve()
+    cr.set_line_width(1.5); cr.set_source_rgba(1, 1, 1, 0.14); cr.stroke()
+    _draw_text(cr, "Enter password…", 990, 704, f"{FONT_UI} Medium 12", (124/255, 134/255, 153/255, 0.9), "left", "center")
+    draw_png("lock-min-footer.png", 968, 792, 548, 52)
+    _atomic_write_png(surf, out_path)
+
+
 def render_topbar_only(preset=None):
-    """Ultra-light top-right bar updater: skips Cairo/PNG write completely when state unchanged."""
+    """Ultra-light top-right bar / media updater: skips Cairo/PNG write when state unchanged."""
     if preset is None:
         preset = get_active_preset()
+    if preset == "minimal":
+        media_state, media_label, ratio, pos_txt = _read_media_full()
+        sig = f"minimal|{media_state}|{media_label}|{pos_txt}"
+        sig_file = os.path.join(RUNTIME_DIR, "lock-topbar.sig")
+        out_png = os.path.join(CACHE_DIR, "lock-min-media.png")
+        if os.path.isfile(out_png) and os.path.isfile(sig_file):
+            try:
+                if open(sig_file, "r", encoding="utf-8").read() == sig:
+                    return
+            except OSError:
+                pass
+        _render_minimal_media()
+        os.makedirs(RUNTIME_DIR, exist_ok=True)
+        with open(sig_file, "w", encoding="utf-8") as fh:
+            fh.write(sig)
+        return
     media_state, media_label = _read_media_only()
     clock_str = time.strftime("%H:%M")
     sig = f"{preset}|{clock_str}|{media_state}|{media_label}"
@@ -811,6 +1106,10 @@ def _get_stance_thumb(preset):
 def render_dynamic_layers(preset=None):
     if preset is None:
         preset = get_active_preset()
+    if preset == "minimal":
+        _render_minimal_media()
+        _render_minimal_footer()
+        return
     pal = PRESET_PALETTES.get(preset, PRESET_PALETTES["beast"])
     ink_dark = _hex_rgb(pal["ink_dark"])
     ink_muted = _hex_rgb(pal["ink_muted"])
@@ -932,6 +1231,9 @@ def render_dynamic_layers(preset=None):
 def render_preview(out_path, preset=None):
     if preset is None:
         preset = get_active_preset()
+    if preset == "minimal":
+        _render_minimal_preview(out_path)
+        return
     pal = PRESET_PALETTES.get(preset, PRESET_PALETTES["beast"])
     ink_muted = _hex_rgb(pal["ink_muted"])
     exp_end = _hex_rgb(pal["exp_end"])
@@ -985,6 +1287,24 @@ def generate_static(theme, force=False, preset=None):
     os.makedirs(CACHE_DIR, exist_ok=True)
     if preset is None:
         preset = get_active_preset()
+    if preset == "minimal":
+        char_src = CHAR_SRC_PATHS["minimal"]
+        char_mtime = int(os.stat(char_src).st_mtime) if os.path.isfile(char_src) else 0
+        sig_str = f"min-dragon-v1:{char_mtime}"
+        sig = hashlib.sha256(sig_str.encode("utf-8")).hexdigest()[:16]
+        out_png = os.path.join(CACHE_DIR, "lock-min-stage-bg.png")
+        cur_sig = ""
+        if os.path.isfile(STATIC_SIG_FILE):
+            try:
+                cur_sig = open(STATIC_SIG_FILE, "r", encoding="utf-8").read().strip()
+            except OSError:
+                pass
+        if not force and os.path.isfile(out_png) and cur_sig == sig:
+            return
+        _render_minimal_stage_bg()
+        with open(STATIC_SIG_FILE, "w", encoding="utf-8") as fh:
+            fh.write(sig)
+        return
     char_src = CHAR_SRC_PATHS.get(preset, CHAR_SRC_PATHS["beast"])
     char_mtime = 0
     if os.path.isfile(char_src):
@@ -1063,8 +1383,9 @@ def prepare(force=False):
     if not need_conf:
         try:
             conf_txt = open(HYPRLOCK_CONF, "r", encoding="utf-8").read()
+            marker = "lock-min-stage-bg.png" if preset == "minimal" else "lock-rpg-stage-bg.png"
             need_conf = (
-                ("lock-rpg-stage-bg.png" not in conf_txt)
+                (marker not in conf_txt)
                 or (f"# preset={preset}" not in conf_txt)
                 or ("animation = inputFieldDots, 0" not in conf_txt)
             )

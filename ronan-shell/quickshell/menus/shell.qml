@@ -15,10 +15,18 @@ ShellRoot {
     id: root
 
     readonly property string homeDir: Quickshell.env("HOME") || ""
+    readonly property string cacheDir: homeDir + "/.cache/ronan-shell"
     readonly property string palettePath: homeDir + "/.cache/ronan-shell/wallswitch-palette.json"
     readonly property string avatarPath: homeDir + "/.cache/ronan-shell/avatar-circle.png"
     readonly property string lockscriptPath: homeDir + "/.config/ronan-shell/scripts/lockscreen.sh"
     readonly property string userName: "Ronan Calloway"
+    readonly property string menuScriptPath: Quickshell.shellPath("menu_data.py")
+
+    FileView { id: cfLauncher; path: root.cacheDir + "/menu-cache-launcher.json"; watchChanges: false; blockLoading: true; printErrors: false }
+    FileView { id: cfKali;     path: root.cacheDir + "/menu-cache-kali-launcher.json"; watchChanges: false; blockLoading: true; printErrors: false }
+    FileView { id: cfDb;       path: root.cacheDir + "/menu-cache-db-launcher.json"; watchChanges: false; blockLoading: true; printErrors: false }
+    FileView { id: cfNix;      path: root.cacheDir + "/menu-cache-nix-launcher.json"; watchChanges: false; blockLoading: true; printErrors: false }
+    FileView { id: cfBsd;      path: root.cacheDir + "/menu-cache-bsd-launcher.json"; watchChanges: false; blockLoading: true; printErrors: false }
 
     FileView {
         id: paletteFile
@@ -46,8 +54,9 @@ ShellRoot {
         printErrors: false
         onFileChanged: {
             reload()
-            root.menuCache = ({})
-            root.loadMenu(root.activeKind || "launcher", true)
+            root._lastEnsureMs = ({})
+            root.prewarmStep = 0
+            prewarmTimer.restart()
         }
     }
 
@@ -108,6 +117,7 @@ ShellRoot {
     property string menuIconPath: ""
     property bool loadingMenu: false
     property var menuCache: ({})
+    property var _lastEnsureMs: ({})
     property var rootItems: []
 
     property var sub1Items: []
@@ -204,30 +214,64 @@ ShellRoot {
         return hits.slice(0, 80)
     }
 
-    function applyMenuPayload(kind, obj) {
+    function cacheFileFor(kind) {
+        if (kind === "kali-launcher") return cfKali
+        if (kind === "db-launcher") return cfDb
+        if (kind === "nix-launcher") return cfNix
+        if (kind === "bsd-launcher") return cfBsd
+        return cfLauncher
+    }
+
+    function readDiskCache(kind, doReload) {
+        const fv = root.cacheFileFor(kind)
+        if (!fv) return null
+        if (doReload) fv.reload()
+        const raw = fv.text()
+        if (!raw || raw.length === 0) return null
+        try {
+            const parsed = JSON.parse(raw)
+            const obj = (parsed && parsed.data && typeof parsed.data === "object") ? parsed.data : parsed
+            if (!obj || typeof obj !== "object") return null
+            const items = Array.isArray(obj.items) ? obj.items : []
+            if (items.length === 0 && kind !== "bsd-launcher") return null
+            const nextCache = Object.assign({}, root.menuCache)
+            nextCache[kind] = obj
+            root.menuCache = nextCache
+            return obj
+        } catch (e) {
+            return null
+        }
+    }
+
+    function applyMenuPayload(kind, obj, preserveSub) {
         if (!obj) return
+        const items = Array.isArray(obj.items) ? obj.items : []
+        if (items.length === 0 && kind !== "bsd-launcher" && root.rootItems.length > 0 && root.activeKind === kind) {
+            root.loadingMenu = false
+            return
+        }
         if (root.activeKind === kind) {
             root.menuTitle = obj.title || root.defaultMetaFor(kind).title
             root.menuGlyph = obj.glyph || root.defaultMetaFor(kind).glyph
             root.menuIconPath = obj.icon_path || ""
-            root.rootItems = obj.items || []
+            root.rootItems = items
             root.loadingMenu = false
-            root.clearSub1()
+            if (!preserveSub) root.clearSub1()
         }
     }
 
-    function loadKind(kind, backgroundOnly) {
-        if (!backgroundOnly && root.menuCache[kind]) {
-            root.applyMenuPayload(kind, root.menuCache[kind])
-        }
+    function ensureKind(kind, backgroundOnly) {
+        const k = kind || "launcher"
+        root._lastEnsureMs[k] = Date.now()
         if (backgroundOnly) {
-            bgProc.targetKind = kind
-            bgProc.command = ["python3", Quickshell.shellPath("menu_data.py"), kind]
-            bgProc.running = false
+            if (bgProc.running) return
+            bgProc.targetKind = k
+            bgProc.command = ["python3", root.menuScriptPath, k, "--ensure"]
             bgProc.running = true
         } else {
-            dataProc.targetKind = kind
-            dataProc.command = ["python3", Quickshell.shellPath("menu_data.py"), kind]
+            if (dataProc.running && dataProc.targetKind === k) return
+            dataProc.targetKind = k
+            dataProc.command = ["python3", root.menuScriptPath, k, "--ensure"]
             dataProc.running = false
             dataProc.running = true
         }
@@ -242,8 +286,13 @@ ShellRoot {
         activeKind = k
         searchQuery = ""
         clearSub1()
-        if (menuCache[k]) {
-            applyMenuPayload(k, menuCache[k])
+
+        let cached = root.menuCache[k]
+        if (!cached || ((cached.items || []).length === 0 && k !== "bsd-launcher")) {
+            cached = root.readDiskCache(k, true)
+        }
+        if (cached) {
+            applyMenuPayload(k, cached, false)
         } else {
             const meta = defaultMetaFor(k)
             menuTitle = meta.title
@@ -253,7 +302,14 @@ ShellRoot {
             loadingMenu = true
         }
         opened = true
-        loadKind(k, false)
+
+        const nowMs = Date.now()
+        const lastCheck = root._lastEnsureMs[k] || 0
+        if (!cached) {
+            root.ensureKind(k, false)
+        } else if (k === "bsd-launcher" || (nowMs - lastCheck) >= 30000) {
+            root.ensureKind(k, true)
+        }
     }
 
     function closeMenu() {
@@ -321,10 +377,17 @@ ShellRoot {
         }
     }
 
-    // Pre-warm all 5 menu caches sequentially on separate bgProc so interactive clicks never collide
+    Component.onCompleted: {
+        const order = ["launcher", "kali-launcher", "db-launcher", "nix-launcher", "bsd-launcher"]
+        for (let i = 0; i < order.length; i++) {
+            root.readDiskCache(order[i], false)
+        }
+    }
+
     property int prewarmStep: 0
     Timer {
-        interval: 120
+        id: prewarmTimer
+        interval: 250
         running: true
         repeat: true
         onTriggered: {
@@ -334,7 +397,7 @@ ShellRoot {
                 return
             }
             if (!bgProc.running) {
-                root.loadKind(order[root.prewarmStep], true)
+                root.ensureKind(order[root.prewarmStep], true)
                 root.prewarmStep++
             }
         }
@@ -345,17 +408,17 @@ ShellRoot {
         property string targetKind: "launcher"
         stdout: StdioCollector {
             onStreamFinished: {
-                try {
-                    const obj = JSON.parse(text)
-                    const nextCache = Object.assign({}, root.menuCache)
-                    nextCache[dataProc.targetKind] = obj
-                    root.menuCache = nextCache
-                    root.applyMenuPayload(dataProc.targetKind, obj)
-                } catch (e) {
-                    if (dataProc.targetKind === root.activeKind && !root.menuCache[dataProc.targetKind]) {
-                        root.rootItems = []
-                        root.loadingMenu = false
+                const status = (text || "").trim()
+                const k = dataProc.targetKind
+                if (status === "UPDATED" || !root.menuCache[k]) {
+                    const obj = root.readDiskCache(k, true)
+                    if (obj) {
+                        root.applyMenuPayload(k, obj, false)
+                        return
                     }
+                }
+                if (k === root.activeKind) {
+                    root.loadingMenu = false
                 }
             }
         }
@@ -366,15 +429,14 @@ ShellRoot {
         property string targetKind: "launcher"
         stdout: StdioCollector {
             onStreamFinished: {
-                try {
-                    const obj = JSON.parse(text)
-                    const nextCache = Object.assign({}, root.menuCache)
-                    nextCache[bgProc.targetKind] = obj
-                    root.menuCache = nextCache
-                    if (root.opened && root.activeKind === bgProc.targetKind) {
-                        root.applyMenuPayload(bgProc.targetKind, obj)
+                const status = (text || "").trim()
+                const k = bgProc.targetKind
+                if (status === "UPDATED" || !root.menuCache[k]) {
+                    const obj = root.readDiskCache(k, true)
+                    if (obj && root.opened && root.activeKind === k) {
+                        root.applyMenuPayload(k, obj, true)
                     }
-                } catch (e) {}
+                }
             }
         }
     }

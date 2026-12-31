@@ -20,10 +20,46 @@ Scope {
     readonly property color cSecond: rootRef.cBronze
     readonly property color cCyan: rootRef.palColor("aqua", "#68c4d9")
 
+    // Per-theme Vector HUD layout & adaptive light/dark tone config (falls back to Alpine Mechanic defaults)
+    readonly property var hudCfg: (rootRef.activeThemeObj && typeof rootRef.activeThemeObj.vector_hud === "object" && rootRef.activeThemeObj.vector_hud) ? rootRef.activeThemeObj.vector_hud : ({})
+    readonly property var cfgDate: (hudCfg && hudCfg.date) ? hudCfg.date : ({ x: 236, y: 78, anchor: [614, 224], elbow: [536, 168], endX: 232, tone: "dark" })
+    readonly property var cfgCpu:  (hudCfg && hudCfg.cpu)  ? hudCfg.cpu  : ({ x: 262, y: 296, anchor: [566, 418], elbow: [496, 368], endX: 258, tone: "dark" })
+    readonly property var cfgRam:  (hudCfg && hudCfg.ram)  ? hudCfg.ram  : ({ x: 160, y: 580, anchor: [478, 608], elbow: [420, 650], endX: 156, tone: "dark" })
+    readonly property var cfgMedia: (hudCfg && hudCfg.media) ? hudCfg.media : ({ x: 1162, y: 382, w: 314, anchor: [1096, 424], elbow: [1162, 478], endX: 1476, tone: "dark" })
+
+    function inkFor(tone) {
+        return tone === "light" ? "#111520" : hud.cInk
+    }
+    function subInkFor(tone) {
+        return tone === "light" ? Qt.rgba(0.09, 0.11, 0.17, 0.84) : hud.cSubInk
+    }
+    function shadowFor(tone) {
+        return tone === "light" ? Qt.rgba(1.0, 1.0, 1.0, 0.78) : hud.cShadow
+    }
+    function trackFor(tone) {
+        return tone === "light" ? Qt.rgba(0.07, 0.08, 0.13, 0.18) : Qt.rgba(1, 0.98, 0.95, 0.34)
+    }
+    function accentFor(tone) {
+        if (tone === "light" && rootRef.activeThemeObj && typeof rootRef.activeThemeObj.accent_dark === "string" && rootRef.activeThemeObj.accent_dark.length > 0) {
+            return rootRef.activeThemeObj.accent_dark
+        }
+        return hud.cAccent
+    }
+    function secondFor(tone) {
+        return tone === "light" ? rootRef.mixColor(hud.cSecond, "#111520", 0.38) : hud.cSecond
+    }
+    function cyanFor(tone) {
+        return tone === "light" ? rootRef.mixColor(hud.cCyan, "#0b1a24", 0.38) : hud.cCyan
+    }
+    function rgbaCss(c, a) {
+        return `rgba(${Math.round(c.r * 255)}, ${Math.round(c.g * 255)}, ${Math.round(c.b * 255)}, ${a})`
+    }
+
     // Crisp shadowed text directly on transparent wallpaper (zero background box/scrim)
     component HudText: Item {
         property string text: ""
         property color color: hud.cInk
+        property color shadowColor: hud.cShadow
         property string fontFamily: hud.fHud
         property real fontSize: 12
         property int fontWeight: Font.Normal
@@ -40,7 +76,7 @@ Scope {
             y: 1.5
             width: parent.maxWidth > 0 ? parent.maxWidth : contentWidth
             text: parent.text
-            color: hud.cShadow
+            color: parent.shadowColor
             font.family: parent.fontFamily
             font.pixelSize: Math.round(parent.fontSize)
             font.weight: parent.fontWeight
@@ -65,6 +101,7 @@ Scope {
     // Glowing anchor node dot
     component AnchorNode: Item {
         property color nodeColor: hud.cAccent
+        property color shadowColor: hud.cShadow
         property real radius: 3.5
         property bool ring: true
         width: (radius + 6) * 2
@@ -87,7 +124,7 @@ Scope {
             width: parent.radius * 2
             height: width
             radius: width / 2
-            color: hud.cShadow
+            color: parent.shadowColor
         }
         Rectangle {
             anchors.centerIn: parent
@@ -102,6 +139,7 @@ Scope {
     component TickBar: Row {
         property real percent: 0
         property color activeColor: hud.cAccent
+        property color trackColor: Qt.rgba(1, 0.98, 0.95, 0.34)
         property int count: 10
         property int segW: 8
         property int segH: 3
@@ -114,7 +152,7 @@ Scope {
                 height: parent.segH
                 radius: 1
                 readonly property bool lit: (index + 1) <= Math.round(Math.max(0, Math.min(100, parent.percent)) / (100 / parent.count))
-                color: lit ? parent.activeColor : Qt.rgba(1, 0.98, 0.95, 0.34)
+                color: lit ? parent.activeColor : parent.trackColor
                 border.width: 0
             }
         }
@@ -149,6 +187,7 @@ Scope {
         id: mq
         property string text: ""
         property color color: hud.cInk
+        property color shadowColor: hud.cShadow
         property string fontFamily: hud.fHud
         property real fontSize: 17
         property int fontWeight: Font.Bold
@@ -202,7 +241,7 @@ Scope {
             Text {
                 x: 1; y: 1.5
                 text: mq.text
-                color: hud.cShadow
+                color: mq.shadowColor
                 font.family: mq.fontFamily
                 font.pixelSize: Math.round(mq.fontSize)
                 font.weight: mq.fontWeight
@@ -221,7 +260,7 @@ Scope {
                 visible: mq.overflow
                 x: mq.textW + mq.gap + 1; y: 1.5
                 text: mq.text
-                color: hud.cShadow
+                color: mq.shadowColor
                 font.family: mq.fontFamily
                 font.pixelSize: Math.round(mq.fontSize)
                 font.weight: mq.fontWeight
@@ -315,12 +354,11 @@ Scope {
             onPaint: {
                 const ctx = getContext("2d")
                 ctx.reset()
-                const strokePoly = (pts, col, w) => {
+                const strokePoly = (pts, col, w, shadowCss) => {
                     ctx.lineWidth = w
                     ctx.lineCap = "round"
                     ctx.lineJoin = "round"
-                    // tight line shadow only (zero black wash/scrim!)
-                    ctx.strokeStyle = "rgba(12, 13, 26, 0.62)"
+                    ctx.strokeStyle = shadowCss
                     ctx.beginPath()
                     for (let i = 0; i < pts.length; i++) {
                         if (i === 0) ctx.moveTo(pts[i][0] + 1, pts[i][1] + 1.5)
@@ -337,22 +375,25 @@ Scope {
                 }
                 const X = hudWin.nx
                 const Y = hudWin.ny
-                const ac = hud.cAccent
-                const accCss = `rgba(${Math.round(ac.r*255)}, ${Math.round(ac.g*255)}, ${Math.round(ac.b*255)}, 0.96)`
-                const wht = "rgba(255, 250, 245, 0.78)"
-                const soft = "rgba(255, 250, 245, 0.56)"
+                const sh = (tone) => tone === "light" ? "rgba(255, 255, 255, 0.70)" : "rgba(12, 13, 26, 0.62)"
+                const d = hud.cfgDate
+                const c = hud.cfgCpu
+                const r = hud.cfgRam
+                const m = hud.cfgMedia
 
-                // 1. DATE callout anchored to character's left ear/hair edge (614, 224)
-                strokePoly([[X(614), Y(224)], [X(536), Y(168)], [X(232), Y(168)]], accCss, 1.6)
+                // 1. DATE callout
+                strokePoly([[X(d.anchor[0]), Y(d.anchor[1])], [X(d.elbow[0]), Y(d.elbow[1])], [X(d.endX), Y(d.elbow[1])]], hud.rgbaCss(Qt.color(hud.accentFor(d.tone)), 0.96), 1.6, sh(d.tone))
 
-                // 2. CPU / TEMP callout anchored to left scarf/shoulder edge (566, 418)
-                strokePoly([[X(566), Y(418)], [X(496), Y(368)], [X(258), Y(368)]], wht, 1.4)
+                // 2. CPU / TEMP callout
+                const cpuStroke = c.tone === "light" ? "rgba(17, 21, 32, 0.76)" : "rgba(255, 250, 245, 0.78)"
+                strokePoly([[X(c.anchor[0]), Y(c.anchor[1])], [X(c.elbow[0]), Y(c.elbow[1])], [X(c.endX), Y(c.elbow[1])]], cpuStroke, 1.4, sh(c.tone))
 
-                // 3. RAM / DISK / ZRAM callout anchored to left sleeve fluff (478, 608)
-                strokePoly([[X(478), Y(608)], [X(420), Y(650)], [X(156), Y(650)]], soft, 1.4)
+                // 3. RAM / DISK / ZRAM callout
+                const ramStroke = r.tone === "light" ? "rgba(17, 21, 32, 0.56)" : "rgba(255, 250, 245, 0.56)"
+                strokePoly([[X(r.anchor[0]), Y(r.anchor[1])], [X(r.elbow[0]), Y(r.elbow[1])], [X(r.endX), Y(r.elbow[1])]], ramStroke, 1.4, sh(r.tone))
 
-                // 4. MEDIA PLAYER + CAVA callout anchored to right claw/wrench edge (1096, 424)
-                strokePoly([[X(1096), Y(424)], [X(1162), Y(478)], [X(1476), Y(478)]], accCss, 1.6)
+                // 4. MEDIA PLAYER + CAVA callout
+                strokePoly([[X(m.anchor[0]), Y(m.anchor[1])], [X(m.elbow[0]), Y(m.elbow[1])], [X(m.endX), Y(m.elbow[1])]], hud.rgbaCss(Qt.color(hud.accentFor(m.tone)), 0.96), 1.6, sh(m.tone))
             }
             onWidthChanged: requestPaint()
             onHeightChanged: requestPaint()
@@ -360,20 +401,24 @@ Scope {
                 target: hud
                 function onCAccentChanged() { vectorLines.requestPaint() }
             }
+            Connections {
+                target: rootRef
+                function onActiveThemeObjChanged() { vectorLines.requestPaint() }
+            }
         }
 
         // ==================== 1. LEFT-UPPER: DATE / DAY / WEATHER ====================
-        // Anchor dot right at left ear/hair silhouette
         AnchorNode {
-            x: hudWin.nx(614) - width / 2
-            y: hudWin.ny(224) - height / 2
-            nodeColor: hud.cAccent
+            x: hudWin.nx(hud.cfgDate.anchor[0]) - width / 2
+            y: hudWin.ny(hud.cfgDate.anchor[1]) - height / 2
+            nodeColor: hud.accentFor(hud.cfgDate.tone)
+            shadowColor: hud.shadowFor(hud.cfgDate.tone)
             radius: 3.8
             ring: true
         }
         Item {
-            x: hudWin.nx(236)
-            y: hudWin.ny(78)
+            x: hudWin.nx(hud.cfgDate.x)
+            y: hudWin.ny(hud.cfgDate.y)
             width: 292
             height: 86
 
@@ -382,21 +427,24 @@ Scope {
                 text: Qt.formatDateTime(rootRef.nowDate, "dd")
                 fontSize: 74
                 fontWeight: Font.ExtraLight
-                color: hud.cInk
+                color: hud.inkFor(hud.cfgDate.tone)
+                shadowColor: hud.shadowFor(hud.cfgDate.tone)
             }
             Column {
                 x: 112; y: 12
                 spacing: 3
                 HudText {
                     text: Qt.formatDateTime(rootRef.nowDate, "MMM yyyy").toUpperCase()
-                    color: hud.cAccent
+                    color: hud.accentFor(hud.cfgDate.tone)
+                    shadowColor: hud.shadowFor(hud.cfgDate.tone)
                     fontSize: 11
                     fontWeight: Font.Bold
                     letterSpacing: 2.2
                 }
                 HudText {
                     text: Qt.formatDateTime(rootRef.nowDate, "dddd").toUpperCase()
-                    color: hud.cInk
+                    color: hud.inkFor(hud.cfgDate.tone)
+                    shadowColor: hud.shadowFor(hud.cfgDate.tone)
                     fontSize: 19
                     fontWeight: Font.Light
                     letterSpacing: 2.0
@@ -405,7 +453,8 @@ Scope {
                     readonly property string wTemp: (rootRef.stats.weather && rootRef.stats.weather.temp_c !== "") ? (rootRef.stats.weather.temp_c + "°C") : "--°C"
                     readonly property string wLoc: (rootRef.stats.weather && rootRef.stats.weather.location) ? String(rootRef.stats.weather.location).split(",")[0].toUpperCase() : "LOCAL"
                     text: wTemp + " · " + wLoc
-                    color: hud.cSubInk
+                    color: hud.subInkFor(hud.cfgDate.tone)
+                    shadowColor: hud.shadowFor(hud.cfgDate.tone)
                     fontSize: 10
                     fontWeight: Font.Medium
                     letterSpacing: 1.5
@@ -414,17 +463,17 @@ Scope {
         }
 
         // ==================== 2. LEFT-MID: CPU & TEMP ====================
-        // Anchor dot right at left scarf/shoulder edge
         AnchorNode {
-            x: hudWin.nx(566) - width / 2
-            y: hudWin.ny(418) - height / 2
-            nodeColor: hud.cInk
+            x: hudWin.nx(hud.cfgCpu.anchor[0]) - width / 2
+            y: hudWin.ny(hud.cfgCpu.anchor[1]) - height / 2
+            nodeColor: hud.inkFor(hud.cfgCpu.tone)
+            shadowColor: hud.shadowFor(hud.cfgCpu.tone)
             radius: 3.4
             ring: true
         }
         Item {
-            x: hudWin.nx(262)
-            y: hudWin.ny(296)
+            x: hudWin.nx(hud.cfgCpu.x)
+            y: hudWin.ny(hud.cfgCpu.y)
             width: 230
             height: 70
 
@@ -434,20 +483,23 @@ Scope {
                     spacing: 2
                     HudText {
                         text: "CPU"
-                        color: hud.cAccent
+                        color: hud.accentFor(hud.cfgCpu.tone)
+                        shadowColor: hud.shadowFor(hud.cfgCpu.tone)
                         fontSize: 10
                         fontWeight: Font.Bold
                         letterSpacing: 2.0
                     }
                     HudText {
                         text: hud.pad2(rootRef.stats.cpu) + "%"
-                        color: hud.cInk
+                        color: hud.inkFor(hud.cfgCpu.tone)
+                        shadowColor: hud.shadowFor(hud.cfgCpu.tone)
                         fontSize: 34
                         fontWeight: Font.Light
                     }
                     TickBar {
                         percent: rootRef.stats.cpu || 0
-                        activeColor: hud.cAccent
+                        activeColor: hud.accentFor(hud.cfgCpu.tone)
+                        trackColor: hud.trackFor(hud.cfgCpu.tone)
                     }
                 }
                 Column {
@@ -455,14 +507,16 @@ Scope {
                     spacing: 4
                     HudText {
                         text: "TEMP  " + Math.round(rootRef.stats.temp || 0) + "°C"
-                        color: hud.cCyan
+                        color: hud.cyanFor(hud.cfgCpu.tone)
+                        shadowColor: hud.shadowFor(hud.cfgCpu.tone)
                         fontSize: 11
                         fontWeight: Font.DemiBold
                         letterSpacing: 1.4
                     }
                     HudText {
                         text: "BAT   " + Math.round(rootRef.stats.bat || 0) + "%"
-                        color: hud.cSubInk
+                        color: hud.subInkFor(hud.cfgCpu.tone)
+                        shadowColor: hud.shadowFor(hud.cfgCpu.tone)
                         fontSize: 10.5
                         fontWeight: Font.Medium
                         letterSpacing: 1.4
@@ -472,17 +526,17 @@ Scope {
         }
 
         // ==================== 3. LEFT-LOWER: RAM · DISK · ZRAM · SWAP ====================
-        // Anchor dot right at left fluffy sleeve edge
         AnchorNode {
-            x: hudWin.nx(478) - width / 2
-            y: hudWin.ny(608) - height / 2
-            nodeColor: hud.cSecond
+            x: hudWin.nx(hud.cfgRam.anchor[0]) - width / 2
+            y: hudWin.ny(hud.cfgRam.anchor[1]) - height / 2
+            nodeColor: hud.secondFor(hud.cfgRam.tone)
+            shadowColor: hud.shadowFor(hud.cfgRam.tone)
             radius: 3.4
             ring: true
         }
         Item {
-            x: hudWin.nx(160)
-            y: hudWin.ny(580)
+            x: hudWin.nx(hud.cfgRam.x)
+            y: hudWin.ny(hud.cfgRam.y)
             width: 270
             height: 118
 
@@ -490,20 +544,23 @@ Scope {
                 spacing: 3
                 HudText {
                     text: "RAM  ·  " + Number(rootRef.stats.ram_used || 0).toFixed(1) + " / " + Number(rootRef.stats.ram_total || 0).toFixed(0) + "G"
-                    color: hud.cSecond
+                    color: hud.secondFor(hud.cfgRam.tone)
+                    shadowColor: hud.shadowFor(hud.cfgRam.tone)
                     fontSize: 10
                     fontWeight: Font.Bold
                     letterSpacing: 1.7
                 }
                 HudText {
                     text: hud.pad2(rootRef.stats.ram) + "%"
-                    color: hud.cInk
+                    color: hud.inkFor(hud.cfgRam.tone)
+                    shadowColor: hud.shadowFor(hud.cfgRam.tone)
                     fontSize: 34
                     fontWeight: Font.Light
                 }
                 TickBar {
                     percent: rootRef.stats.ram || 0
-                    activeColor: hud.cSecond
+                    activeColor: hud.secondFor(hud.cfgRam.tone)
+                    trackColor: hud.trackFor(hud.cfgRam.tone)
                     segW: 11
                 }
             }
@@ -518,7 +575,8 @@ Scope {
                     if (rootRef.stats.has_swap) parts.push("SWAP " + Math.round(rootRef.stats.swap_pct || 0) + "%")
                     return parts.join("  ·  ")
                 }
-                color: hud.cSubInk
+                color: hud.subInkFor(hud.cfgRam.tone)
+                shadowColor: hud.shadowFor(hud.cfgRam.tone)
                 fontSize: 10
                 fontWeight: Font.Medium
                 letterSpacing: 1.3
@@ -526,20 +584,20 @@ Scope {
         }
 
         // ==================== 4. RIGHT-MID: MEDIA PLAYER + VISUALIZER ====================
-        // Anchor dot right beside claw / wrench hand!
         AnchorNode {
-            x: hudWin.nx(1096) - width / 2
-            y: hudWin.ny(424) - height / 2
-            nodeColor: hud.cAccent
+            x: hudWin.nx(hud.cfgMedia.anchor[0]) - width / 2
+            y: hudWin.ny(hud.cfgMedia.anchor[1]) - height / 2
+            nodeColor: hud.accentFor(hud.cfgMedia.tone)
+            shadowColor: hud.shadowFor(hud.cfgMedia.tone)
             radius: 3.8
             ring: true
         }
 
         Item {
             id: npBlock
-            x: hudWin.nx(1162)
-            y: hudWin.ny(382)
-            width: hudWin.nx(314)
+            x: hudWin.nx(hud.cfgMedia.x)
+            y: hudWin.ny(hud.cfgMedia.y)
+            width: hudWin.nx(hud.cfgMedia.w || 314)
             height: 160
 
             HoverHandler { id: npHover }
@@ -559,7 +617,7 @@ Scope {
                         Text {
                             visible: index > 0
                             text: "|"
-                            color: Qt.rgba(1, 0.98, 0.95, 0.34)
+                            color: hud.cfgMedia.tone === "light" ? Qt.rgba(0.07, 0.08, 0.13, 0.32) : Qt.rgba(1, 0.98, 0.95, 0.34)
                             font.family: hud.fHud
                             font.pixelSize: 9
                             anchors.verticalCenter: parent.verticalCenter
@@ -573,7 +631,8 @@ Scope {
                             HudText {
                                 id: tabLbl
                                 text: modelData.label
-                                color: parent.parent.active ? hud.cAccent : (tabMa.containsMouse ? hud.cInk : hud.cSubInk)
+                                color: parent.parent.active ? hud.accentFor(hud.cfgMedia.tone) : (tabMa.containsMouse ? hud.inkFor(hud.cfgMedia.tone) : hud.subInkFor(hud.cfgMedia.tone))
+                                shadowColor: hud.shadowFor(hud.cfgMedia.tone)
                                 fontSize: 9.5
                                 fontWeight: parent.parent.active ? Font.Bold : Font.Medium
                                 letterSpacing: 1.4
@@ -583,7 +642,7 @@ Scope {
                                 anchors.bottom: parent.bottom
                                 width: parent.width
                                 height: 1.5
-                                color: hud.cAccent
+                                color: hud.accentFor(hud.cfgMedia.tone)
                             }
                             MouseArea {
                                 id: tabMa
@@ -603,7 +662,8 @@ Scope {
                 y: 26
                 width: parent.width
                 text: rootRef.hasMedia ? rootRef.stats.media.title : "NO TRACK · IDLE"
-                color: hud.cInk
+                color: hud.inkFor(hud.cfgMedia.tone)
+                shadowColor: hud.shadowFor(hud.cfgMedia.tone)
                 fontSize: 17
                 fontWeight: Font.Bold
             }
@@ -629,7 +689,8 @@ Scope {
                             HudText {
                                 anchors.centerIn: parent
                                 text: modelData.ico
-                                color: ctlMa.containsMouse ? hud.cAccent : hud.cInk
+                                color: ctlMa.containsMouse ? hud.accentFor(hud.cfgMedia.tone) : hud.inkFor(hud.cfgMedia.tone)
+                                shadowColor: hud.shadowFor(hud.cfgMedia.tone)
                                 fontSize: 13
                             }
                             MouseArea {
@@ -657,16 +718,17 @@ Scope {
                         const head = art ? art : plbl
                         return (head ? head + " · " : "") + pos + " / " + len
                     }
-                    color: hud.cSubInk
+                    color: hud.subInkFor(hud.cfgMedia.tone)
+                    shadowColor: hud.shadowFor(hud.cfgMedia.tone)
                     fontSize: 11
                 }
             }
 
-            // Thin progress overlay sitting right ON the horizontal leader line (y = ny(478) - ny(388) = 90)
+            // Thin progress overlay sitting right ON the horizontal leader line
             Item {
                 id: progTrack
                 anchors.right: parent.right
-                y: hudWin.ny(478) - npBlock.y - height / 2
+                y: hudWin.ny(hud.cfgMedia.elbow[1]) - npBlock.y - height / 2
                 width: parent.width
                 height: 16
 
@@ -679,13 +741,14 @@ Scope {
                     anchors.verticalCenter: parent.verticalCenter
                     width: parent.width * parent.frac
                     height: 2.6
-                    color: hud.cAccent
+                    color: hud.accentFor(hud.cfgMedia.tone)
                 }
                 AnchorNode {
                     visible: rootRef.hasMedia
                     x: Math.max(0, Math.min(parent.width, parent.width * parent.frac)) - width / 2
                     anchors.verticalCenter: parent.verticalCenter
-                    nodeColor: hud.cInk
+                    nodeColor: hud.inkFor(hud.cfgMedia.tone)
+                    shadowColor: hud.shadowFor(hud.cfgMedia.tone)
                     radius: 3.4
                     ring: true
                 }
@@ -694,7 +757,7 @@ Scope {
             // Floating 24-bar vector cava waveform right beneath the leader line
             Row {
                 anchors.right: parent.right
-                y: (hudWin.ny(478) - npBlock.y) + 12
+                y: (hudWin.ny(hud.cfgMedia.elbow[1]) - npBlock.y) + 12
                 width: parent.width
                 height: 36
                 spacing: (width - 24 * 2.8) / 23
@@ -709,7 +772,11 @@ Scope {
                             width: parent.width
                             height: Math.max(3, 34 * (Math.min(100, modelData) / 100.0))
                             radius: 1.4
-                            color: (index < 6 && rootRef.isPlaying) ? hud.cAccent : Qt.rgba(1, 0.98, 0.95, rootRef.isPlaying ? 0.80 : 0.42)
+                            color: (index < 6 && rootRef.isPlaying)
+                                ? hud.accentFor(hud.cfgMedia.tone)
+                                : (hud.cfgMedia.tone === "light"
+                                    ? Qt.rgba(0.07, 0.08, 0.13, rootRef.isPlaying ? 0.72 : 0.36)
+                                    : Qt.rgba(1, 0.98, 0.95, rootRef.isPlaying ? 0.80 : 0.42))
                             Behavior on height { NumberAnimation { duration: 75; easing.type: Easing.OutQuad } }
                         }
                     }

@@ -61,6 +61,8 @@ VALID_COLOR_IDS = {c["id"] for c in PAPIRUS_COLORS}
 
 THEME_COLOR_MAP: dict[str, str] = {
     "alpine-mechanic": "deeporange",
+    "crimson-drake-hud": "carmine",
+    "azure-drake-hud": "blue",
     "rayin-rpg": "yellow",
     "sunset-duo": "orange",
     "skybound-clash": "cyan",
