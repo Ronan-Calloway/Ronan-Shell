@@ -331,13 +331,14 @@ def _icon_button(icon_text, text):
 _SCANLINE_PATTERN = None
 _CACHED_THEME = {}
 _CACHED_CYBER = False
+_CACHED_VECTOR = False
 _CACHED_RPG = False
 _CACHED_SKY_GLASS = False
 _CACHED_RGB = {}
 
 
 def _refresh_widget_theme_cache():
-    global _CACHED_THEME, _CACHED_CYBER, _CACHED_RPG, _CACHED_SKY_GLASS, _CACHED_RGB
+    global _CACHED_THEME, _CACHED_CYBER, _CACHED_VECTOR, _CACHED_RPG, _CACHED_SKY_GLASS, _CACHED_RGB
     ronan_theme.invalidate_cache()
     t = ronan_theme.get_theme_fast()
     _CACHED_THEME = t
@@ -347,7 +348,8 @@ def _refresh_widget_theme_cache():
         wstyle = "default"
     _CACHED_SKY_GLASS = wstyle == "cloud-glass"
     _CACHED_CYBER = t.get("ui_style") == "cyber-hud" and not _CACHED_SKY_GLASS
-    _CACHED_RPG = t.get("ui_style", "rpg") != "cyber-hud" and not _CACHED_SKY_GLASS
+    _CACHED_VECTOR = t.get("ui_style") == "vector-hud" and not _CACHED_SKY_GLASS
+    _CACHED_RPG = t.get("ui_style", "rpg") not in ("cyber-hud", "vector-hud") and not _CACHED_SKY_GLASS
     pal = dict(t)
     if t.get("id") == "skybound-duo" and isinstance(t.get("widget_palette"), dict):
         pal.update(t["widget_palette"])
@@ -368,6 +370,10 @@ _refresh_widget_theme_cache()
 
 def _is_cyber_hud():
     return _CACHED_CYBER
+
+
+def _is_vector_hud():
+    return _CACHED_VECTOR
 
 
 def _is_sky_glass():
@@ -393,6 +399,8 @@ def _get_scanline_pattern():
 
 
 def _draw_hud_card_overlay(widget, cr):
+    if _CACHED_VECTOR:
+        return _draw_vector_hud_card_overlay(widget, cr)
     if _CACHED_RPG:
         return _draw_rpg_card_overlay(widget, cr)
     if not _CACHED_CYBER:
@@ -487,6 +495,104 @@ def _draw_hud_card_overlay(widget, cr):
     cr.rectangle(1.0, 1.0, 3.0, 3.0)
     cr.rectangle(w - 4.0, h - 4.0, 3.0, 3.0)
     cr.fill()
+    cr.restore()
+    return False
+
+
+def _draw_vector_hud_card_overlay(widget, cr):
+    """Tactical Arknights-style Vector HUD Cairo overlay: chamfered inner rail, corner brackets, + ticks & /// telemetry."""
+    ctx = widget.get_style_context()
+    if ctx.has_class("w-cyber-actions-bare") or ctx.has_class("w-cyber-media"):
+        return False
+    alloc = widget.get_allocation()
+    w, h = float(alloc.width), float(alloc.height)
+    if w < 36.0 or h < 24.0:
+        return False
+
+    ar, ag, ab = _CACHED_RGB["accent"]
+    sr, sg, sb = _CACHED_RGB["secondary"]
+    qr, qg, qb = _CACHED_RGB["aqua"]
+    tr, tg, tb = _CACHED_RGB["text_bright"]
+
+    cr.save()
+    cr.set_line_cap(cairo.LINE_CAP_SQUARE)
+    cr.set_line_join(cairo.LINE_JOIN_MITER)
+
+    # Subtle chamfered technical inner hairline (45-deg cut on top-right & bottom-left)
+    ins = 3.5
+    cut = min(11.0, w * 0.08, h * 0.22)
+    cr.new_path()
+    cr.move_to(ins, ins)
+    cr.line_to(w - ins - cut, ins)
+    cr.line_to(w - ins, ins + cut)
+    cr.line_to(w - ins, h - ins)
+    cr.line_to(ins + cut, h - ins)
+    cr.line_to(ins, h - ins - cut)
+    cr.close_path()
+    cr.set_line_width(0.85)
+    cr.set_source_rgba(ar, ag, ab, 0.22)
+    cr.stroke()
+
+    # Diagonal vector micro-hatch accent inside top-right chamfer
+    cr.set_line_width(1.0)
+    cr.set_source_rgba(sr, sg, sb, 0.42)
+    for i in range(3):
+        ox = w - 20.0 - i * 4.5
+        if ox > 28.0:
+            cr.move_to(ox, 2.5)
+            cr.line_to(ox - 3.0, 6.5)
+    cr.stroke()
+
+    # Bold L-shaped tactical corner brackets (accent TL/BR, secondary gold TR/BL)
+    arm = min(15.0, w * 0.14, h * 0.28)
+    m = 1.5
+    cr.set_line_width(1.8)
+    cr.set_source_rgba(ar, ag, ab, 0.90)
+    cr.new_path()
+    cr.move_to(m, m + arm)
+    cr.line_to(m, m)
+    cr.line_to(m + arm, m)
+    cr.move_to(w - m - arm, h - m)
+    cr.line_to(w - m, h - m)
+    cr.line_to(w - m, h - m - arm)
+    cr.stroke()
+
+    cr.set_line_width(1.5)
+    cr.set_source_rgba(sr, sg, sb, 0.85)
+    cr.new_path()
+    cr.move_to(w - m - arm * 0.75, m)
+    cr.line_to(w - m - cut * 0.45, m)
+    cr.line_to(w - m, m + cut * 0.45)
+    cr.line_to(w - m, m + arm * 0.75)
+    cr.move_to(m, h - m - arm * 0.75)
+    cr.line_to(m, h - m - cut * 0.45)
+    cr.line_to(m + cut * 0.45, h - m)
+    cr.line_to(m + arm * 0.75, h - m)
+    cr.stroke()
+
+    # Signature miniature '+' registration crosshair ticks (matching the 8K wallpaper HUD graphics)
+    cr.set_line_width(1.0)
+    cr.set_source_rgba(tr, tg, tb, 0.58)
+    for cx, cy in ((8.0, 8.0), (w - 8.0, h - 8.0)):
+        cr.move_to(cx - 2.5, cy)
+        cr.line_to(cx + 2.5, cy)
+        cr.move_to(cx, cy - 2.5)
+        cr.line_to(cx, cy + 2.5)
+    cr.stroke()
+
+    # Subtle vertical vector telemetry tick marks along right/left mid-span
+    if h > 72.0:
+        cr.set_line_width(1.0)
+        cr.set_source_rgba(qr, qg, qb, 0.36)
+        mid = h * 0.5
+        for dy in (-10.0, -5.0, 0.0, 5.0, 10.0):
+            tick = 4.5 if dy == 0.0 else 2.5
+            cr.move_to(m, mid + dy)
+            cr.line_to(m + tick, mid + dy)
+            cr.move_to(w - m, mid + dy)
+            cr.line_to(w - m - tick, mid + dy)
+        cr.stroke()
+
     cr.restore()
     return False
 
@@ -1663,7 +1769,7 @@ class CircularGauge(Gtk.DrawingArea):
             tr, tg, tb = _CACHED_RGB["text"]
             sr, sg, sb = _CACHED_RGB["subtext_hi"]
 
-        if _CACHED_CYBER:
+        if _CACHED_CYBER or _CACHED_VECTOR:
             sr2, sg2, sb2 = _CACHED_RGB["secondary"]
             ar2, ag2, ab2 = _CACHED_RGB["aqua"]
             cr.set_line_width(1.0)
@@ -1978,7 +2084,7 @@ class AudioVisualizer(Gtk.DrawingArea):
             self._grad_key = gkey
         grad = self._grad
 
-        if _CACHED_CYBER:
+        if _CACHED_CYBER or _CACHED_VECTOR:
             sr, sg, sb = _CACHED_RGB["secondary"]
             seg_h = 3.0
             seg_gap = 1.5
@@ -2140,7 +2246,7 @@ class SparklineGraph(Gtk.DrawingArea):
             tr, tg, tb = _hex_to_rgb("#1b2233")
         else:
             tr, tg, tb = _CACHED_RGB["text"]
-        cyber = _CACHED_CYBER
+        cyber = _CACHED_CYBER or _CACHED_VECTOR
 
         # Subtle grid lines
         cr.set_line_width(1.0)
@@ -3249,7 +3355,7 @@ class LeftDesktopWidgets(Gtk.Window):
     def _sync_hud_headers(self):
         lt = time.localtime()
         mon = f"{calendar.month_name[lt.tm_mon].upper()} {lt.tm_year}"
-        if _is_cyber_hud():
+        if _is_cyber_hud() or _is_vector_hud():
             self.cal_hdr.set_text(f"CAL.00 // {mon}")
             self.net_hdr.set_text("NET.02 // UPLINK")
             self.ctr_hdr.set_text("CTR.03 // NODES")
@@ -3271,7 +3377,7 @@ class LeftDesktopWidgets(Gtk.Window):
             mon = f"{calendar.month_name[month]} {year}"
         else:
             mon = f"{calendar.month_name[month].upper()} {year}"
-        self.cal_hdr.set_text(f"CAL.00 // {mon}" if _is_cyber_hud() else mon)
+        self.cal_hdr.set_text(f"CAL.00 // {mon}" if (_is_cyber_hud() or _is_vector_hud()) else mon)
         for c in self.cal_grid.get_children():
             self.cal_grid.remove(c)
         for idx, d in enumerate(("Su", "Mo", "Tu", "We", "Th", "Fr", "Sa")):
@@ -3774,7 +3880,7 @@ class RightDesktopWidgets(Gtk.Window):
         self.resize(1, 1)
 
     def _sync_hud_headers(self):
-        if _is_cyber_hud():
+        if _is_cyber_hud() or _is_vector_hud():
             dot = "●" if self._pulse_on else "○"
             self.sys_hdr.set_text(f"SYS.01 // TELEMETRY {dot}")
             self.proc_hdr.set_text("PROC.04 // TASKS")

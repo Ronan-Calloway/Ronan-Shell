@@ -863,10 +863,12 @@ def apply_css_theme(css, theme=None):
     out = _CSS_TOKEN_RE.sub(_replace, text)
     if t.get("ui_style") == "cyber-hud":
         out = out + "\n" + _render_cyber_hud_gtk_css(t)
+    elif t.get("ui_style") == "vector-hud":
+        out = out + "\n" + _render_vector_hud_gtk_css(t)
     else:
         out = out + "\n" + _render_rpg_hud_gtk_css(t)
         out = out + "\n" + _render_rpg_launcher_search_css(t)
-    if t.get("bar_style") == "golden-glass" and t.get("ui_style") != "cyber-hud":
+    if t.get("bar_style") == "golden-glass" and t.get("ui_style") not in ("cyber-hud", "vector-hud"):
         out = out + "\n" + _render_golden_glass_popup_css(t)
     if t.get("id") == "skybound-duo" and t.get("widget_palette"):
         out = out + "\n" + _render_skybound_widget_palette_css(t)
@@ -3301,6 +3303,226 @@ progressbar.osd-bar progress {{
 """
 
 
+def _render_vector_hud_gtk_css(t):
+    """Tactical Vector HUD translucent glass theme synced with the top bar palette (scoped to ui_style=vector-hud)."""
+    deep = hex_to_rgb_css(t["bg_deep"])
+    surf = hex_to_rgb_css(t["bg_surface"])
+    card = hex_to_rgb_css(t["bg_card"])
+    acc = hex_to_rgb_css(t["accent"])
+    sec = hex_to_rgb_css(t["secondary"])
+    aqua = hex_to_rgb_css(t["aqua"])
+    txt = hex_to_rgb_css(t["text"])
+    wop = _widget_opacity()
+    card_a = max(0.32, min(0.64, wop + 0.08))
+    card_hi = max(0.38, min(0.72, card_a + 0.09))
+    clock_a = max(0.28, min(0.58, card_a - 0.05))
+    return f"""
+/* === RONAN SHELL TACTICAL VECTOR-HUD THEME (ui_style=vector-hud) === */
+.w-glass-card {{
+  background-color: rgba({deep}, {card_a:.2f});
+  background-image: linear-gradient(162deg, rgba({surf}, {card_hi:.2f}) 0%, rgba({deep}, {card_a:.2f}) 68%, rgba({acc}, 0.12) 100%);
+  border: 1px solid rgba({acc}, 0.36);
+  border-top: 1.5px solid rgba({acc}, 0.68);
+  border-radius: 3px;
+  padding: 12px 15px;
+  box-shadow:
+    inset 0 1px 0 rgba({txt}, 0.08),
+    inset 0 -1px 0 rgba({sec}, 0.18),
+    0 6px 20px rgba(0, 0, 0, 0.32);
+}}
+.w-clock-card {{
+  background-color: rgba({deep}, {clock_a:.2f});
+  background-image: linear-gradient(155deg, rgba({surf}, {min(0.70, clock_a + 0.10):.2f}) 0%, rgba({deep}, {clock_a:.2f}) 72%, rgba({sec}, 0.11) 100%);
+  border: 1px solid rgba({acc}, 0.42);
+  border-top: 2px solid rgba({sec}, 0.78);
+  border-radius: 3px;
+  padding: 13px 16px;
+  box-shadow:
+    inset 0 1px 0 rgba({sec}, 0.18),
+    0 6px 20px rgba(0, 0, 0, 0.30);
+}}
+.w-time {{
+  color: {t["text_bright"]};
+  font-family: "JetBrainsMono Nerd Font", "CaskaydiaCove Nerd Font", monospace;
+  font-weight: 800;
+  letter-spacing: 2.2px;
+  text-shadow: 0 0 14px rgba({acc}, 0.35), 0 1px 3px rgba(0, 0, 0, 0.70);
+}}
+.w-date {{
+  color: {t["secondary"]};
+  font-family: "JetBrainsMono Nerd Font", "CaskaydiaCove Nerd Font", monospace;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+}}
+.w-greet {{
+  color: {t["text"]};
+  font-family: "JetBrainsMono Nerd Font", "CaskaydiaCove Nerd Font", monospace;
+}}
+.w-arch-line {{
+  color: {t["aqua"]};
+  font-family: "JetBrainsMono Nerd Font", "CaskaydiaCove Nerd Font", monospace;
+  letter-spacing: 0.7px;
+}}
+.w-card-hdr {{
+  color: {t["secondary"]};
+  font-family: "JetBrainsMono Nerd Font", "CaskaydiaCove Nerd Font", monospace;
+  font-weight: 700;
+  letter-spacing: 1.6px;
+  border-bottom: 1px solid rgba({acc}, 0.28);
+  padding-bottom: 4px;
+}}
+.w-cal-today {{
+  background-color: {t["accent"]};
+  color: {t["text_bright"]};
+  border-radius: 2px;
+  font-weight: 800;
+}}
+.w-disk-bar trough,
+.w-media-bar trough {{
+  border-radius: 2px;
+  background-color: rgba({txt}, 0.10);
+}}
+.w-disk-bar progress,
+.w-media-bar progress {{
+  border-radius: 2px;
+  background-image: linear-gradient(90deg, {t["accent"]}, {t["secondary"]});
+}}
+.w-ctr-chip,
+.w-player-pill,
+.w-media-btn,
+.w-mini-btn,
+.w-action-btn {{
+  background-color: rgba({card}, {min(0.84, card_a + 0.18):.2f});
+  border: 1px solid rgba({acc}, 0.28);
+  border-radius: 2px;
+}}
+.w-ctr-chip:hover,
+.w-player-pill:hover,
+.w-media-btn:hover,
+.w-mini-btn:hover,
+.w-action-btn:hover {{
+  border-color: rgba({sec}, 0.78);
+  background-color: rgba({acc}, 0.26);
+  color: {t["text_bright"]};
+}}
+.w-player-pill.active {{
+  border-color: rgba({sec}, 0.80);
+  color: {t["secondary"]};
+  background-color: rgba({acc}, 0.24);
+}}
+
+/* Vector HUD Translucent Dock synced with Top Bar */
+.dock-container {{
+  background-color: rgba({deep}, 0.78);
+  background-image: linear-gradient(180deg, rgba({surf}, 0.84) 0%, rgba({deep}, 0.80) 100%);
+  border: 1px solid rgba({acc}, 0.44);
+  border-top: 2px solid rgba({acc}, 0.80);
+  border-bottom: 1.5px solid rgba({sec}, 0.55);
+  border-radius: 4px;
+  box-shadow:
+    inset 0 1px 0 rgba({txt}, 0.10),
+    0 6px 22px rgba(0, 0, 0, 0.46);
+  padding: 2px 7px;
+}}
+.dock-sep {{
+  background-color: rgba({acc}, 0.45);
+}}
+.dock-item {{
+  background-color: rgba({card}, 0.55);
+  border: 1px solid rgba({acc}, 0.22);
+  border-radius: 3px;
+}}
+.dock-item:hover {{
+  background-color: rgba({acc}, 0.28);
+  border-color: rgba({sec}, 0.88);
+  box-shadow: inset 0 0 8px rgba({acc}, 0.25);
+}}
+.dock-dot {{
+  min-width: 6px;
+  min-height: 3px;
+  border-radius: 1px;
+}}
+.dock-dot.running {{
+  background-color: {t["accent"]};
+}}
+.dock-dot.focused {{
+  min-width: 18px;
+  background-color: {t["secondary"]};
+}}
+.android-nav-btn {{
+  color: {t["text"]};
+  background-color: rgba({card}, 0.60);
+  background-image: none;
+  border: 1px solid rgba({acc}, 0.26);
+  border-radius: 3px;
+}}
+
+/* Vector HUD Popups, Quick Settings, Launchers & Prompts */
+.center-popup,
+.qs-popup,
+.wifi-popup,
+.bt-popup {{
+  background-color: rgba({deep}, 0.82);
+  border: 1px solid rgba({acc}, 0.40);
+  border-top: 2px solid rgba({sec}, 0.72);
+  border-radius: 4px;
+  box-shadow: inset 0 1px 0 rgba({txt}, 0.08), 0 8px 26px rgba(0, 0, 0, 0.45);
+}}
+window#ronan-launcher .launcher-top-card,
+window#ronan-launcher .launcher-col,
+window#ronan-launcher .launcher-search-card,
+window#kali-launcher .launcher-top-card,
+window#kali-launcher .launcher-col,
+window#kali-launcher .launcher-search-card,
+window#ronan-db-launcher .launcher-panel,
+window#ronan-bsd-launcher .launcher-panel,
+window#ronan-nix-launcher .nix-panel {{
+  background-color: rgba({deep}, 0.86);
+  border: 1px solid rgba({acc}, 0.42);
+  border-top: 2px solid rgba({sec}, 0.72);
+  border-radius: 4px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}}
+.center-card,
+.cal-card,
+.lyrics-card,
+.cal-notice,
+.cal-hol-row,
+.qs-profile-card,
+.qs-sliders-card,
+.media-mini-card,
+.mixer-card,
+.notif-card,
+.qs-tile,
+.mode-card,
+.pad-status {{
+  border-radius: 3px;
+  border-color: rgba({acc}, 0.24);
+}}
+.qs-tile:hover,
+.media-btn:hover,
+.nav-arrow:hover,
+.cal-nav-btn:hover,
+.cal-hol-row:hover {{
+  border-color: rgba({sec}, 0.75);
+}}
+.cal-day {{
+  border-radius: 2px;
+}}
+.cal-day.today {{
+  background-color: {t["accent"]};
+  color: {t["text_bright"]};
+  border-color: {t["secondary"]};
+}}
+.prompt-card {{
+  background-color: rgba({deep}, 0.90);
+  border: 1px solid rgba({acc}, 0.46);
+  border-top: 2px solid rgba({sec}, 0.75);
+  border-radius: 4px;
+}}
+"""
+
+
 def _render_sky_glass_widget_css(t):
     """Soft 'Skybound Glass' desktop-widget overrides (Cloud Glass, translucent) for skybound-duo."""
     wop = _widget_opacity()
@@ -3508,6 +3730,187 @@ def _render_sky_glass_widget_css(t):
 """
 
 
+def _render_waybar_split_tone_css(t):
+    """Adaptive black/white split-tone Waybar matching diagonal split wallpapers (scoped to waybar_split_tone=true)."""
+    acc = t.get("accent", "#3b82f6")
+    acc_dark = t.get("accent_dark", acc)
+    acc_rgb = hex_to_rgb_css(acc)
+    sec = t.get("secondary", acc)
+    dark_bg = "rgba(10, 12, 18, 0.94)"
+    dark_alt = "rgba(16, 20, 30, 0.94)"
+    light_bg = "rgba(244, 246, 250, 0.94)"
+    light_ink = "#111520"
+    dark_ink = "#f4f7fc"
+    return f"""
+/* === RONAN SHELL ADAPTIVE SPLIT-TONE WAYBAR (waybar_split_tone=true) === */
+/* Left dark zone */
+#custom-launcher {{
+  background: {acc};
+  color: {t.get("bg_deep", "#0b0e14")};
+}}
+#custom-sep-accent-out {{
+  background: linear-gradient(120deg, {acc} 49%, transparent 51%);
+}}
+#custom-sep-s1-in {{
+  background: linear-gradient(120deg, transparent 49%, {dark_bg} 51%);
+}}
+#custom-sep-s1-out {{
+  background: linear-gradient(120deg, {dark_bg} 49%, transparent 51%);
+}}
+#custom-db-apps,
+#custom-nix-apps,
+#custom-bsd-apps,
+#custom-kali-apps {{
+  background: {dark_bg};
+  color: {dark_ink};
+}}
+#custom-db-apps.stopped,
+#custom-nix-apps.stopped,
+#custom-bsd-apps.stopped,
+#custom-kali-apps.stopped {{
+  background: {dark_bg};
+  color: #9ba8bd;
+}}
+#custom-sep-s2-in {{
+  background: linear-gradient(120deg, transparent 49%, {dark_alt} 51%);
+}}
+#custom-sep-s2-out {{
+  background: linear-gradient(120deg, {dark_alt} 49%, transparent 51%);
+}}
+#workspaces {{
+  background: {dark_alt};
+}}
+#workspaces button {{
+  background: rgba({acc_rgb}, 0.14);
+  color: #d6e0f0;
+}}
+#workspaces button:hover {{
+  background: rgba({acc_rgb}, 0.30);
+  color: #ffffff;
+}}
+#workspaces button.active,
+#workspaces button.focused {{
+  background: {acc};
+  color: {t.get("bg_deep", "#0b0e14")};
+}}
+#custom-sep-s4-in {{
+  background: linear-gradient(120deg, transparent 49%, {dark_bg} 51%);
+}}
+#custom-media-prev,
+#custom-media-play,
+#custom-media-next {{
+  background: {dark_bg};
+  color: {dark_ink};
+}}
+#custom-media-play {{
+  color: {acc};
+}}
+#custom-media-play.idle {{
+  color: #7c899e;
+}}
+/* Diagonal split transition right inside Media segment (120deg black -> frost white) */
+#custom-media-repeat {{
+  background: linear-gradient(120deg, {dark_bg} 48%, {light_bg} 52%);
+  color: {acc};
+}}
+#custom-media-repeat.off,
+#custom-media-repeat.idle {{
+  color: #5b667a;
+}}
+/* Center bright white zone */
+#custom-media-bar {{
+  background: {light_bg};
+  color: {light_ink};
+}}
+#custom-media-bar.playing {{
+  color: {acc_dark};
+  font-weight: 700;
+}}
+#custom-media-bar.idle {{
+  color: #5f6b7f;
+}}
+#custom-sep-s4-out {{
+  background: linear-gradient(120deg, {light_bg} 49%, transparent 51%);
+}}
+#custom-sep-c-in {{
+  background: linear-gradient(120deg, transparent 49%, {light_bg} 51%);
+}}
+#clock {{
+  background: {light_bg};
+  color: {light_ink};
+  font-weight: 700;
+}}
+#clock:hover {{
+  color: {acc_dark};
+}}
+#custom-sep-c-out {{
+  background: linear-gradient(120deg, {light_bg} 49%, transparent 51%);
+}}
+#custom-sep-s3-in {{
+  background: linear-gradient(120deg, transparent 49%, {light_bg} 51%);
+}}
+#taskbar {{
+  background: {light_bg};
+}}
+#taskbar button:hover {{
+  background: rgba({acc_rgb}, 0.14);
+}}
+#taskbar button.active {{
+  background: rgba({acc_rgb}, 0.16);
+  border-bottom: 2px solid {acc};
+}}
+#custom-sep-s3-out {{
+  background: linear-gradient(120deg, {light_bg} 49%, transparent 51%);
+}}
+/* Right dark zone */
+#custom-sep-r1-in {{
+  background: linear-gradient(120deg, transparent 49%, {dark_bg} 51%);
+}}
+#custom-sysinfo,
+#pulseaudio,
+#bluetooth,
+#battery,
+#custom-network {{
+  background: {dark_bg};
+  color: {dark_ink};
+}}
+#custom-sysinfo {{
+  color: #dce5f2;
+}}
+#custom-sysinfo.warm {{
+  color: {sec};
+}}
+#pulseaudio {{
+  color: {acc};
+}}
+#pulseaudio.muted {{
+  color: #7c899e;
+}}
+#bluetooth {{
+  color: #d6e0f0;
+}}
+#bluetooth.connected {{
+  color: {sec};
+}}
+#custom-sep-r1-out {{
+  background: linear-gradient(120deg, {dark_bg} 49%, transparent 51%);
+}}
+#custom-sep-r2-in {{
+  background: linear-gradient(120deg, transparent 49%, {dark_alt} 51%);
+}}
+#custom-profile {{
+  background-color: {dark_alt};
+}}
+#custom-quick-settings {{
+  background: {dark_alt};
+  color: {acc};
+}}
+#custom-quick-settings:hover {{
+  color: {sec};
+}}
+"""
+
+
 def render_waybar_css(theme, bar_pos="top", bar_opacity=0.78, plugin_bar_modules=None):
     """Render complete Waybar style.css using the active theme palette."""
     t = theme or get_theme()
@@ -3568,7 +3971,10 @@ def render_waybar_css(theme, bar_pos="top", bar_opacity=0.78, plugin_bar_modules
                             if nums in rgba_map:
                                 return f"rgba({rgba_map[nums]},"
                             return tok
-                        return _CSS_TOKEN_RE.sub(_recolor_slanted, raw)
+                        rendered = _CSS_TOKEN_RE.sub(_recolor_slanted, raw)
+                        if t.get("waybar_split_tone"):
+                            rendered = rendered + "\n" + _render_waybar_split_tone_css(t)
+                        return rendered
             except OSError:
                 pass
     # Always preserve Modern Slanted Segmented Bar; fall back directly to generated CSS only for vertical bars or missing template.
@@ -4005,6 +4411,75 @@ def render_waybar_css(theme, bar_pos="top", bar_opacity=0.78, plugin_bar_modules
                 f"  background: rgba({deep_rgb}, 0.94);",
                 f"  border: 1px solid rgba({aqua_rgb}, 0.45);",
                 "  border-radius: 4px;",
+                "}",
+            ]
+        )
+    elif t.get("ui_style") == "vector-hud" and not vertical:
+        deep_rgb = hex_to_rgb_css(t["bg_deep"])
+        surf_rgb = hex_to_rgb_css(t["bg_surface"])
+        sec_rgb = hex_to_rgb_css(t["secondary"])
+        bar_a = max(0.58, min(0.86, float(alpha)))
+        center_a = max(0.52, min(0.82, bar_a - 0.05))
+        lines.extend(
+            [
+                "",
+                "/* === RONAN SHELL TACTICAL VECTOR-HUD SPLIT WAYBAR === */",
+                "window#waybar {",
+                "  background: transparent;",
+                "  border: none;",
+                "  box-shadow: none;",
+                "}",
+                ".modules-left,",
+                ".modules-right {",
+                f"  background: linear-gradient(180deg, rgba({surf_rgb}, {min(0.90, bar_a + 0.06):.2f}), rgba({deep_rgb}, {bar_a:.2f}));",
+                f"  border: 1px solid rgba({acc_rgb}, 0.38);",
+                f"  border-bottom: 2px solid rgba({acc_rgb}, 0.82);",
+                "  border-radius: 3px;",
+                "  margin: 3px 6px 0 6px;",
+                "  padding: 0 5px;",
+                "}",
+                ".modules-center {",
+                f"  background: linear-gradient(180deg, rgba({surf_rgb}, {min(0.88, center_a + 0.06):.2f}), rgba({deep_rgb}, {center_a:.2f}));",
+                f"  border: 1px solid rgba({sec_rgb}, 0.42);",
+                f"  border-bottom: 2px solid rgba({sec_rgb}, 0.85);",
+                "  border-radius: 3px;",
+                "  margin: 3px 6px 0 6px;",
+                "  padding: 0 8px;",
+                "}",
+                "#custom-launcher,",
+                "#custom-db-apps,",
+                "#custom-nix-apps,",
+                "#custom-bsd-apps,",
+                "#custom-kali-apps,",
+                "#workspaces,",
+                "#custom-sysmon,",
+                "#custom-hermes,",
+                "#clock,",
+                "#network,",
+                "#custom-network,",
+                "#bluetooth,",
+                "#pulseaudio,",
+                "#battery,",
+                "#custom-profile,",
+                "#custom-quick-settings {",
+                "  border-radius: 2px;",
+                "}",
+                "#clock {",
+                f"  color: {t['secondary']};",
+                "  font-weight: 700;",
+                "  letter-spacing: 0.9px;",
+                "}",
+                "#workspaces button {",
+                "  border-radius: 2px;",
+                "}",
+                "#workspaces button.focused {",
+                f"  background: {t['accent']};",
+                f"  color: {t['text_bright']};",
+                "}",
+                "tooltip {",
+                f"  background: rgba({deep_rgb}, 0.92);",
+                f"  border: 1px solid rgba({acc_rgb}, 0.50);",
+                "  border-radius: 3px;",
                 "}",
             ]
         )
@@ -5080,17 +5555,265 @@ def apply_hyprlock_theme(theme):
     scripts = os.path.expanduser("~/.config/ronan-shell/scripts")
     cache = os.path.expanduser("~/.cache/ronan-shell")
 
-    # Read active PlasmaLogin/lockscreen preset (beast / ranger)
-    preset = "beast"
+    # Read active PlasmaLogin/lockscreen preset (minimal / beast / ranger)
+    preset = "minimal"
     preset_path = "/usr/local/lib/plasmalogin-redesign/ronan-preset"
     if os.path.isfile(preset_path):
         try:
             with open(preset_path, "r", encoding="utf-8") as fh:
                 val = fh.read().strip().lower()
-            if val in ("beast", "ranger"):
+            if val in ("minimal", "beast", "ranger"):
                 preset = val
         except OSError:
             pass
+
+    if preset == "minimal":
+        conf = f"""# Ronan Shell Minimal Dragon Lockscreen — {t['name']}
+# preset=minimal
+general {{
+    hide_cursor = false
+    ignore_empty_input = true
+    fractional_scaling = 2
+    immediate_render = true
+}}
+
+animations {{
+    enabled = true
+    bezier = linear, 1, 1, 0, 0
+    animation = fadeIn, 1, 2, linear
+    animation = fadeOut, 1, 2, linear
+    animation = inputFieldDots, 0
+    animation = inputFieldColors, 0
+    animation = inputFieldWidth, 0
+    animation = inputFieldFade, 0
+}}
+
+background {{
+    monitor =
+    path = {cache}/lock-wallpaper
+    color = rgba(14, 18, 28, 1.0)
+    blur_passes = 2
+    blur_size = 7
+    noise = 0
+    contrast = 1.0
+    brightness = 0.78
+    vibrancy = 0.14
+}}
+
+# Full-screen Minimal Dragon Stage (1920x1200)
+image {{
+    monitor =
+    path = {cache}/lock-min-stage-bg.png
+    size = 1200
+    rounding = 0
+    border_size = 0
+    position = 0, 0
+    halign = center
+    valign = center
+    zindex = 1
+}}
+
+# Live Clock & Date (native Hyprlock labels — razor sharp, 0% overhead)
+label {{
+    monitor =
+    text = cmd[update:1000] date +"%H:%M"
+    color = rgb(246, 243, 238)
+    font_size = 64
+    font_family = JetBrains Mono Bold
+    position = 968, -334
+    halign = left
+    valign = top
+    zindex = 3
+}}
+
+label {{
+    monitor =
+    text = cmd[update:60000] date +"%A, %d %B"
+    color = rgb(174, 183, 200)
+    font_size = 17
+    font_family = Plus Jakarta Sans Medium
+    position = 968, -424
+    halign = left
+    valign = top
+    zindex = 3
+}}
+
+# Compact Now Playing strip
+image {{
+    monitor =
+    path = {cache}/lock-min-media.png
+    size = 74
+    rounding = 0
+    border_size = 0
+    position = 968, -578
+    halign = left
+    valign = top
+    zindex = 3
+    reload_time = 5
+    reload_cmd = /usr/bin/python3 {scripts}/render-lock-hud.py --topbar
+}}
+
+# Footer: Power Mode (Eco/Bal/Perf) + 4 generously spaced power buttons
+image {{
+    monitor =
+    path = {cache}/lock-min-footer.png
+    size = 52
+    rounding = 0
+    border_size = 0
+    position = 968, -792
+    halign = left
+    valign = top
+    zindex = 3
+}}
+
+# Clean Password Input
+input-field {{
+    monitor =
+    size = 548, 52
+    outline_thickness = 2
+    dots_size = 0.24
+    dots_spacing = 0.28
+    dots_center = false
+    dots_rounding = 2
+    outer_color = rgba(255, 255, 255, 0.12)
+    inner_color = rgba(14, 17, 24, 1.0)
+    font_color = rgb(246, 243, 238)
+    fade_on_empty = false
+    placeholder_text = <span foreground="##7c8699">Enter password...</span>
+    hide_input = false
+    rounding = 12
+    check_color = rgb(34, 197, 94)
+    fail_color = rgb(196, 36, 61)
+    fail_text = <b>Wrong password [$ATTEMPTS]</b>
+    capslock_color = rgb(240, 154, 36)
+    bothlock_color = rgb(240, 154, 36)
+    numlock_color = -1
+    position = 968, -678
+    halign = left
+    valign = top
+    zindex = 5
+}}
+
+# Media hitboxes: Prev / Play-Pause / Next
+shape {{
+    monitor =
+    size = 44, 44
+    color = rgba(0, 0, 0, 0.0)
+    border_size = 0
+    position = 980, -593
+    halign = left
+    valign = top
+    zindex = 6
+    onclick = playerctl previous; /usr/bin/python3 {scripts}/render-lock-hud.py --topbar
+}}
+shape {{
+    monitor =
+    size = 44, 44
+    color = rgba(0, 0, 0, 0.0)
+    border_size = 0
+    position = 1030, -593
+    halign = left
+    valign = top
+    zindex = 6
+    onclick = playerctl play-pause; /usr/bin/python3 {scripts}/render-lock-hud.py --topbar
+}}
+shape {{
+    monitor =
+    size = 44, 44
+    color = rgba(0, 0, 0, 0.0)
+    border_size = 0
+    position = 1080, -593
+    halign = left
+    valign = top
+    zindex = 6
+    onclick = playerctl next; /usr/bin/python3 {scripts}/render-lock-hud.py --topbar
+}}
+
+# Power Mode hitboxes: Eco / Bal / Perf
+shape {{
+    monitor =
+    size = 70, 46
+    color = rgba(0, 0, 0, 0.0)
+    border_size = 0
+    position = 970, -795
+    halign = left
+    valign = top
+    zindex = 6
+    onclick = powerprofilesctl set power-saver; /usr/bin/python3 {scripts}/render-lock-hud.py --dynamic
+}}
+shape {{
+    monitor =
+    size = 70, 46
+    color = rgba(0, 0, 0, 0.0)
+    border_size = 0
+    position = 1041, -795
+    halign = left
+    valign = top
+    zindex = 6
+    onclick = powerprofilesctl set balanced; /usr/bin/python3 {scripts}/render-lock-hud.py --dynamic
+}}
+shape {{
+    monitor =
+    size = 70, 46
+    color = rgba(0, 0, 0, 0.0)
+    border_size = 0
+    position = 1112, -795
+    halign = left
+    valign = top
+    zindex = 6
+    onclick = powerprofilesctl set performance; /usr/bin/python3 {scripts}/render-lock-hud.py --dynamic
+}}
+
+# 4 Power Action hitboxes: Power Off / Reboot / Suspend / Hibernate
+shape {{
+    monitor =
+    size = 46, 46
+    color = rgba(0, 0, 0, 0.0)
+    border_size = 0
+    position = 1284, -795
+    halign = left
+    valign = top
+    zindex = 6
+    onclick = systemctl poweroff
+}}
+shape {{
+    monitor =
+    size = 46, 46
+    color = rgba(0, 0, 0, 0.0)
+    border_size = 0
+    position = 1346, -795
+    halign = left
+    valign = top
+    zindex = 6
+    onclick = systemctl reboot
+}}
+shape {{
+    monitor =
+    size = 46, 46
+    color = rgba(0, 0, 0, 0.0)
+    border_size = 0
+    position = 1408, -795
+    halign = left
+    valign = top
+    zindex = 6
+    onclick = systemctl suspend
+}}
+shape {{
+    monitor =
+    size = 46, 46
+    color = rgba(0, 0, 0, 0.0)
+    border_size = 0
+    position = 1470, -795
+    halign = left
+    valign = top
+    zindex = 6
+    onclick = systemctl hibernate
+}}
+"""
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(conf)
+        return
 
     if preset == "ranger":
         outer_col = "168, 228, 57"

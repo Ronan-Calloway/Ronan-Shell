@@ -1292,17 +1292,19 @@ Item {
             spacing: 16
 
             SettingGroup {
-                title: "Ronan Account Login Preset"
+                title: "Login Screen & Lockscreen Style"
                 cardColor: root.withAlpha(root.cBgCard, 0.72)
                 borderColor: root.cBorder
                 titleColor: root.cSub
 
                 SettingRow {
-                    title: "Active Theme"
-                    description: "Applies automatically on the next PlasmaLogin screen (no sudo required)"
+                    title: "Active Style"
+                    description: "Applies immediately to Lockscreen and next PlasmaLogin screen — roll back to Classic RPG anytime (no sudo)"
                     textColor: root.cText; descColor: root.cSub; dividerColor: root.cDivider
                     StatusBadge {
-                        text: root.plasmalogin.active === "ranger" ? "Ranger — Ronan (Hijau)" : "Beast — Rayin (Emas)"
+                        text: root.plasmalogin.active === "minimal"
+                            ? "Minimal Dragon (Baru)"
+                            : (root.plasmalogin.active === "ranger" ? "Ranger — Ronan (RPG)" : "Beast — Rayin (RPG)")
                         variant: "ok"
                         okColor: root.cGreen
                     }

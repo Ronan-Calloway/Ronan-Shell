@@ -9,6 +9,7 @@ import "widgets" as WidgetsMod
 import "live2d-alpine" as Live2dMod
 import "eye-tracker" as EyeTrackerMod
 import "snow-fx" as SnowFxMod
+import "wp-transition" as WpTransitionMod
 import "dashboard" as DashboardMod
 import "bar-popups" as BarPopupsMod
 import "menus" as MenusMod
@@ -49,6 +50,8 @@ ShellRoot {
     SnowFxMod.Module {
         suppressed: live2dMod.isActive
     }
+
+    WpTransitionMod.Module {}
 
     LazyLoader {
         active: host.enableDock

@@ -37,16 +37,17 @@ ShellRoot {
         onFileChanged: reload()
     }
 
-    readonly property string activeThemeId: {
+    readonly property var activeThemeObj: {
         const raw = activeThemeFile.text()
-        if (!raw || raw.length === 0) return "rayin-rpg"
+        if (!raw || raw.length === 0) return ({})
         try {
             const obj = JSON.parse(raw)
-            return (obj && typeof obj.id === "string" && obj.id.length > 0) ? obj.id : "rayin-rpg"
+            return (obj && typeof obj === "object") ? obj : ({})
         } catch (e) {
-            return "rayin-rpg"
+            return ({})
         }
     }
+    readonly property string activeThemeId: (activeThemeObj && typeof activeThemeObj.id === "string" && activeThemeObj.id.length > 0) ? activeThemeObj.id : "rayin-rpg"
     readonly property bool isRayinTheme: activeThemeId === "rayin-rpg"
 
     readonly property var pal: {

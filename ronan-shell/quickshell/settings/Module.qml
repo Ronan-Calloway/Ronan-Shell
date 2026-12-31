@@ -112,7 +112,7 @@ Scope {
     property bool cursorsLoaded: false
     property var avatarData: ({ source_path: "", format: "portrait", anchor: "top", preview: "" })
     property int avatarCacheBust: 0
-    property var plasmalogin: ({ active: "beast", writable: true, presets: [] })
+    property var plasmalogin: ({ active: "minimal", writable: true, presets: [] })
     property var niriCfg: ({ gaps: 10, corner_radius: 14, focus_ring_width: 2, shadow_on: true, animations_on: true, anim_slowdown: 0.9, center_focused_column: "never", window_opacity: 0.92, layer_blurs: [] })
     property bool niriValidateOk: true
     property bool dndOn: false
@@ -199,7 +199,7 @@ Scope {
         { key: "cursor", title: "Cursor & Icons", nav: "Cursor & Icons", icon: "󰇀", cat: "Appearance", sub: "Preview installed XCursor themes, adjust pointer scale, and switch multi-color icon packs", kw: "cursor mouse pointer icon theme size pixel dragon papirus folder color warna" },
         { key: "avatar", title: "Avatar & PlasmaLogin", nav: "Avatar", icon: "󰀄", cat: "Appearance", sub: "Set Portrait (70:88) or Square (1:1) user avatar for Ronan Shell & PlasmaLogin", kw: "avatar face portrait plasmalogin profile" },
         { key: "live_bg", title: "Live Wallpaper", nav: "Live Wallpaper", icon: "󰐌", cat: "Appearance", sub: "Control GLES3 shader backdrop, eye-tracking, and Smart Auto-Pause telemetry", kw: "live wallpaper shader particles gpu auto-pause animation eye mata melirik gaze tracker snow salju winter live2d blink scarf ear telinga syal kedip" },
-        { key: "plasmalogin", title: "Login Screen", nav: "Login Screen", icon: "󰍂", cat: "Appearance", sub: "Switch Ronan's PlasmaLogin RPG profile between Beast and Ranger", kw: "plasmalogin login greeter beast rayin ranger" },
+        { key: "plasmalogin", title: "Login & Lock Screen", nav: "Login Screen", icon: "󰍂", cat: "Appearance", sub: "Switch between Minimal Dragon and Classic RPG (Beast / Ranger) for Lockscreen & PlasmaLogin", kw: "plasmalogin lockscreen hyprlock login greeter minimal dragon beast rayin ranger rollback" },
         { key: "appearance", title: "Appearance & Fonts", nav: "Appearance", icon: "󰏘", cat: "Appearance", sub: "Accent tokens, surface glass opacity, fonts, and color scheme", kw: "accent opacity transparency color alpha font mono dark light" },
         // Shell Layout
         { key: "bar", title: "Bar Layout", nav: "Bar Layout", icon: "󰘔", cat: "Shell Layout", sub: "Move the system bar edge and control active modules", kw: "bar waybar top bottom left right clock hermes" },
