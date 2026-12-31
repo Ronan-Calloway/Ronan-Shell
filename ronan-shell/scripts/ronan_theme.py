@@ -3731,179 +3731,211 @@ def _render_sky_glass_widget_css(t):
 
 
 def _render_waybar_split_tone_css(t):
-    """Adaptive black/white split-tone Waybar matching diagonal split wallpapers (scoped to waybar_split_tone=true)."""
+    """Option A: Full-Transparent Frameless Adaptive Waybar matching diagonal split wallpapers (scoped to waybar_split_tone=true)."""
     acc = t.get("accent", "#3b82f6")
     acc_dark = t.get("accent_dark", acc)
     acc_rgb = hex_to_rgb_css(acc)
     sec = t.get("secondary", acc)
-    dark_bg = "rgba(10, 12, 18, 0.94)"
-    dark_alt = "rgba(16, 20, 30, 0.94)"
-    light_bg = "rgba(244, 246, 250, 0.94)"
-    light_ink = "#111520"
-    dark_ink = "#f4f7fc"
+    bg_deep = t.get("bg_deep", "#0b0e14")
+    dark_shadow = "0 0 3px rgba(0, 0, 0, 0.98), 0 0 6px rgba(0, 0, 0, 0.90), 0 1px 2px rgba(0, 0, 0, 0.98)"
+    light_shadow = "0 0 4px rgba(255, 255, 255, 0.96), 0 0 8px rgba(255, 255, 255, 0.88)"
     return f"""
-/* === RONAN SHELL ADAPTIVE SPLIT-TONE WAYBAR (waybar_split_tone=true) === */
+/* === RONAN SHELL ADAPTIVE SPLIT-TONE WAYBAR — OPTION A FULL TRANSPARENT (waybar_split_tone=true) === */
+window#waybar,
+.modules-left,
+.modules-center,
+.modules-right {{
+  background: transparent;
+}}
+#custom-sep-accent-out,
+#custom-sep-s1-in,
+#custom-sep-s1-out,
+#custom-sep-s2-in,
+#custom-sep-s2-out,
+#custom-sep-s3-in,
+#custom-sep-s3-out,
+#custom-sep-s4-in,
+#custom-sep-s4-out,
+#custom-sep-c-in,
+#custom-sep-c-out,
+#custom-sep-r1-in,
+#custom-sep-r1-out,
+#custom-sep-r2-in {{
+  background: transparent;
+  min-width: 6px;
+  margin-right: 0;
+}}
 /* Left dark zone */
 #custom-launcher {{
-  background: {acc};
-  color: {t.get("bg_deep", "#0b0e14")};
+  background: transparent;
+  color: {acc};
+  font-weight: 800;
+  text-shadow: 0 0 4px rgba(0, 0, 0, 0.95);
 }}
-#custom-sep-accent-out {{
-  background: linear-gradient(120deg, {acc} 49%, transparent 51%);
-}}
-#custom-sep-s1-in {{
-  background: linear-gradient(120deg, transparent 49%, {dark_bg} 51%);
-}}
-#custom-sep-s1-out {{
-  background: linear-gradient(120deg, {dark_bg} 49%, transparent 51%);
+#custom-launcher:hover {{
+  background: transparent;
+  color: {sec};
+  border-bottom: 2px solid {acc};
 }}
 #custom-db-apps,
 #custom-nix-apps,
 #custom-bsd-apps,
 #custom-kali-apps {{
-  background: {dark_bg};
-  color: {dark_ink};
+  background: transparent;
+  color: #f4f7fc;
+  text-shadow: 0 0 3px rgba(0, 0, 0, 0.95), 0 1px 2px rgba(0, 0, 0, 0.95);
 }}
 #custom-db-apps.stopped,
 #custom-nix-apps.stopped,
 #custom-bsd-apps.stopped,
 #custom-kali-apps.stopped {{
-  background: {dark_bg};
-  color: #9ba8bd;
+  background: transparent;
+  color: #b8c4d9;
 }}
-#custom-sep-s2-in {{
-  background: linear-gradient(120deg, transparent 49%, {dark_alt} 51%);
+#custom-db-apps:hover,
+#custom-nix-apps:hover,
+#custom-bsd-apps:hover,
+#custom-kali-apps:hover {{
+  background: transparent;
+  color: {acc};
 }}
-#custom-sep-s2-out {{
-  background: linear-gradient(120deg, {dark_alt} 49%, transparent 51%);
-}}
+/* Diagonal boundary — Workspaces compact micro-chips */
 #workspaces {{
-  background: {dark_alt};
+  background: transparent;
 }}
 #workspaces button {{
-  background: rgba({acc_rgb}, 0.14);
-  color: #d6e0f0;
+  background: rgba(10, 12, 18, 0.48);
+  color: #eef3fb;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 3px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95);
 }}
 #workspaces button:hover {{
-  background: rgba({acc_rgb}, 0.30);
+  background: rgba({acc_rgb}, 0.35);
   color: #ffffff;
+  border-color: rgba({acc_rgb}, 0.72);
 }}
 #workspaces button.active,
 #workspaces button.focused {{
   background: {acc};
-  color: {t.get("bg_deep", "#0b0e14")};
+  color: {bg_deep};
+  border-color: {acc};
+  font-weight: 800;
+  text-shadow: none;
 }}
-#custom-sep-s4-in {{
-  background: linear-gradient(120deg, transparent 49%, {dark_bg} 51%);
-}}
+/* Media player — single seamless translucent dark micro-chip over zebra stripes */
 #custom-media-prev,
 #custom-media-play,
-#custom-media-next {{
-  background: {dark_bg};
-  color: {dark_ink};
+#custom-media-next,
+#custom-media-repeat,
+#custom-media-bar {{
+  background: rgba(10, 12, 18, 0.74);
+  border-top: 1px solid rgba(255, 255, 255, 0.15);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+  margin: 2px 0;
+  color: #f4f7fc;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.75);
+}}
+#custom-media-prev {{
+  border-left: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 4px 0 0 4px;
+  padding: 0 5px 0 8px;
 }}
 #custom-media-play {{
   color: {acc};
 }}
 #custom-media-play.idle {{
-  color: #7c899e;
+  color: #8c98ad;
 }}
-/* Diagonal split transition right inside Media segment (120deg black -> frost white) */
 #custom-media-repeat {{
-  background: linear-gradient(120deg, {dark_bg} 48%, {light_bg} 52%);
   color: {acc};
 }}
 #custom-media-repeat.off,
 #custom-media-repeat.idle {{
-  color: #5b667a;
+  color: #8c98ad;
 }}
-/* Center bright white zone */
 #custom-media-bar {{
-  background: {light_bg};
-  color: {light_ink};
+  border-right: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 0 4px 4px 0;
+  padding: 0 9px 0 5px;
+  color: #e6edf8;
+  font-weight: 700;
 }}
 #custom-media-bar.playing {{
-  color: {acc_dark};
+  color: {acc};
   font-weight: 700;
 }}
 #custom-media-bar.idle {{
-  color: #5f6b7f;
+  color: #8c98ad;
 }}
-#custom-sep-s4-out {{
-  background: linear-gradient(120deg, {light_bg} 49%, transparent 51%);
-}}
-#custom-sep-c-in {{
-  background: linear-gradient(120deg, transparent 49%, {light_bg} 51%);
-}}
+/* Center bright white zone */
 #clock {{
-  background: {light_bg};
-  color: {light_ink};
-  font-weight: 700;
+  background: transparent;
+  color: #111520;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  text-shadow: 0 0 4px rgba(255, 255, 255, 0.96), 0 1px 6px rgba(255, 255, 255, 0.90);
 }}
 #clock:hover {{
   color: {acc_dark};
 }}
-#custom-sep-c-out {{
-  background: linear-gradient(120deg, {light_bg} 49%, transparent 51%);
-}}
-#custom-sep-s3-in {{
-  background: linear-gradient(120deg, transparent 49%, {light_bg} 51%);
-}}
 #taskbar {{
-  background: {light_bg};
+  background: transparent;
 }}
 #taskbar button:hover {{
   background: rgba({acc_rgb}, 0.14);
+  border-radius: 3px;
 }}
 #taskbar button.active {{
   background: rgba({acc_rgb}, 0.16);
   border-bottom: 2px solid {acc};
+  border-radius: 3px;
 }}
-#custom-sep-s3-out {{
-  background: linear-gradient(120deg, {light_bg} 49%, transparent 51%);
-}}
-/* Right dark zone */
-#custom-sep-r1-in {{
-  background: linear-gradient(120deg, transparent 49%, {dark_bg} 51%);
-}}
-#custom-sysinfo,
+/* Right dark zone — floating text/icons, except sysinfo micro-chip */
 #pulseaudio,
 #bluetooth,
 #battery,
 #custom-network {{
-  background: {dark_bg};
-  color: {dark_ink};
+  background: transparent;
+  color: #f4f7fc;
+  text-shadow: {dark_shadow};
 }}
 #custom-sysinfo {{
-  color: #dce5f2;
+  background: rgba(10, 12, 18, 0.74);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 4px;
+  margin: 2px 5px 2px 0;
+  padding: 0 8px;
+  color: #f4f7fc;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.75);
 }}
 #custom-sysinfo.warm {{
   color: {sec};
+}}
+#custom-sysinfo.hot {{
+  color: {t.get("red", "#ef5b6c")};
 }}
 #pulseaudio {{
   color: {acc};
 }}
 #pulseaudio.muted {{
-  color: #7c899e;
+  color: #9aa7bd;
 }}
 #bluetooth {{
-  color: #d6e0f0;
+  color: #e6edf8;
 }}
 #bluetooth.connected {{
   color: {sec};
 }}
-#custom-sep-r1-out {{
-  background: linear-gradient(120deg, {dark_bg} 49%, transparent 51%);
-}}
-#custom-sep-r2-in {{
-  background: linear-gradient(120deg, transparent 49%, {dark_alt} 51%);
-}}
+/* Far right corner — floating avatar & arrow only */
 #custom-profile {{
-  background-color: {dark_alt};
+  background-color: transparent;
+  border-radius: 999px;
 }}
 #custom-quick-settings {{
-  background: {dark_alt};
+  background: transparent;
   color: {acc};
+  text-shadow: 0 0 4px rgba(0, 0, 0, 0.95);
 }}
 #custom-quick-settings:hover {{
   color: {sec};
