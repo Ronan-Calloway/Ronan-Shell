@@ -3,6 +3,7 @@
   "name": "Crimson Drake HUD",
   "ui_style": "vector-hud",
   "bar_style": "vector-hud",
+  "widget_layout": "drake-editorial",
   "waybar_split_tone": true,
   "vector_hud": {
     "date":  { "x": 56, "y": 422, "anchor": [312, 480], "elbow": [272, 510], "endX": 54, "tone": "light" },

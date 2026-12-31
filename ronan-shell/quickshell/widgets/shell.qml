@@ -49,6 +49,8 @@ ShellRoot {
     }
     readonly property string activeThemeId: (activeThemeObj && typeof activeThemeObj.id === "string" && activeThemeObj.id.length > 0) ? activeThemeObj.id : "rayin-rpg"
     readonly property bool isRayinTheme: activeThemeId === "rayin-rpg"
+    readonly property string widgetLayout: (activeThemeObj && typeof activeThemeObj.widget_layout === "string" && activeThemeObj.widget_layout.length > 0) ? activeThemeObj.widget_layout : ""
+    readonly property bool isDrakeEditorial: widgetLayout === "drake-editorial"
 
     readonly property var pal: {
         const raw = paletteFile.text()
@@ -397,9 +399,16 @@ ShellRoot {
         }
     }
 
-    // ==================== NON-RAYIN VECTOR HUD (FRAMELESS) ====================
+    // ==================== NON-RAYIN DESKTOP HUDS ====================
     LazyLoader {
-        active: !root.isRayinTheme
+        active: !root.isRayinTheme && root.isDrakeEditorial
+        component: DrakeEditorialHud {
+            rootRef: root
+        }
+    }
+
+    LazyLoader {
+        active: !root.isRayinTheme && !root.isDrakeEditorial
         component: VectorHud {
             rootRef: root
         }
