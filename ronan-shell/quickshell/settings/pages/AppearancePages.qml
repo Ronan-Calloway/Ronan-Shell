@@ -1112,12 +1112,12 @@ Item {
                     description: "Layered animated wallpaper (blinking, ear twitch, wind scarf cloth & 3D snow); turning Off falls back to the plain 8K theme wallpaper (12-alpine-mechanic-8K.png) with no extra character overlay"
                     textColor: root.cText; descColor: root.cSub; dividerColor: root.cDivider
                     StatusBadge {
-                        text: Boolean(root.cfgAppearance("live2d_alpine", true)) ? "Active" : "Off"
-                        variant: Boolean(root.cfgAppearance("live2d_alpine", true)) ? "ok" : "neutral"
+                        text: Boolean(root.cfgAppearance("live2d_alpine", false)) ? "Active" : "Off"
+                        variant: Boolean(root.cfgAppearance("live2d_alpine", false)) ? "ok" : "neutral"
                         okColor: root.cGreen
                     }
                     ToggleSwitch {
-                        checked: Boolean(root.cfgAppearance("live2d_alpine", true))
+                        checked: Boolean(root.cfgAppearance("live2d_alpine", false))
                         accentColor: root.cAccent; checkedKnobColor: root.cOnAccent
                         onToggled: (v) => root.setSetting("appearance", "live2d_alpine", v)
                     }
@@ -1128,12 +1128,12 @@ Item {
                     description: "Character eyes smoothly follow the desktop cursor on Alpine Mechanic wallpaper (auto-hides on other wallpapers)"
                     textColor: root.cText; descColor: root.cSub; dividerColor: root.cDivider
                     StatusBadge {
-                        text: Boolean(root.cfgAppearance("eye_tracker", true)) ? "Active" : "Off"
-                        variant: Boolean(root.cfgAppearance("eye_tracker", true)) ? "ok" : "neutral"
+                        text: Boolean(root.cfgAppearance("eye_tracker", false)) ? "Active" : "Off"
+                        variant: Boolean(root.cfgAppearance("eye_tracker", false)) ? "ok" : "neutral"
                         okColor: root.cGreen
                     }
                     ToggleSwitch {
-                        checked: Boolean(root.cfgAppearance("eye_tracker", true))
+                        checked: Boolean(root.cfgAppearance("eye_tracker", false))
                         accentColor: root.cAccent; checkedKnobColor: root.cOnAccent
                         onToggled: (v) => root.setSetting("appearance", "eye_tracker", v)
                     }
@@ -1144,12 +1144,12 @@ Item {
                     description: "Gentle alpine snow particles framing the edges of your desktop wallpaper"
                     textColor: root.cText; descColor: root.cSub; dividerColor: root.cDivider
                     StatusBadge {
-                        text: Boolean(root.cfgAppearance("snow_fx", true)) ? "Active" : "Off"
-                        variant: Boolean(root.cfgAppearance("snow_fx", true)) ? "ok" : "neutral"
+                        text: Boolean(root.cfgAppearance("snow_fx", false)) ? "Active" : "Off"
+                        variant: Boolean(root.cfgAppearance("snow_fx", false)) ? "ok" : "neutral"
                         okColor: root.cGreen
                     }
                     ToggleSwitch {
-                        checked: Boolean(root.cfgAppearance("snow_fx", true))
+                        checked: Boolean(root.cfgAppearance("snow_fx", false))
                         accentColor: root.cAccent; checkedKnobColor: root.cOnAccent
                         onToggled: (v) => root.setSetting("appearance", "snow_fx", v)
                     }

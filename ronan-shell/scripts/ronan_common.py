@@ -16,30 +16,89 @@ import tempfile
 import time
 from xml.sax.saxutils import escape
 
-import cairo
-import gi
+_GLIB_READY = False
+_PIXBUF_READY = False
+_CAIRO_READY = False
+_GTK_READY = False
+_MARQUEE_CLS = None
 
-gi.require_version("Gtk", "3.0")
-gi.require_version("Gdk", "3.0")
-gi.require_version("GdkPixbuf", "2.0")
-gi.require_version("GtkLayerShell", "0.1")
-gi.require_version("Pango", "1.0")
-gi.require_version("PangoCairo", "1.0")
-from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, GtkLayerShell, Pango, PangoCairo
 
-try:
-    gi.require_version("GioUnix", "2.0")
-    from gi.repository import GioUnix
-    DesktopAppInfo = GioUnix.DesktopAppInfo
-except (ValueError, ImportError):
-    DesktopAppInfo = Gio.DesktopAppInfo
+def _ensure_glib_gio():
+    global _GLIB_READY, gi, Gio, GLib, DesktopAppInfo, _unix_signal_add
+    if _GLIB_READY:
+        return
+    import gi as _gi
+    from gi.repository import Gio as _Gio, GLib as _GLib
 
-try:
-    gi.require_version("GLibUnix", "2.0")
-    from gi.repository import GLibUnix
-    _unix_signal_add = GLibUnix.signal_add
-except (ValueError, ImportError, AttributeError):
-    _unix_signal_add = GLib.unix_signal_add
+    try:
+        _gi.require_version("GioUnix", "2.0")
+        from gi.repository import GioUnix as _GioUnix
+        _desktop_app_info = _GioUnix.DesktopAppInfo
+    except (ValueError, ImportError):
+        _desktop_app_info = _Gio.DesktopAppInfo
+
+    try:
+        _gi.require_version("GLibUnix", "2.0")
+        from gi.repository import GLibUnix as _GLibUnix
+        _sig_add = _GLibUnix.signal_add
+    except (ValueError, ImportError, AttributeError):
+        _sig_add = _GLib.unix_signal_add
+
+    gi = _gi
+    Gio = _Gio
+    GLib = _GLib
+    DesktopAppInfo = _desktop_app_info
+    _unix_signal_add = _sig_add
+    _GLIB_READY = True
+
+
+def _ensure_pixbuf():
+    global _PIXBUF_READY, GdkPixbuf
+    if _PIXBUF_READY:
+        return
+    _ensure_glib_gio()
+    gi.require_version("GdkPixbuf", "2.0")
+    from gi.repository import GdkPixbuf as _GdkPixbuf
+
+    GdkPixbuf = _GdkPixbuf
+    _PIXBUF_READY = True
+
+
+def _ensure_cairo():
+    global _CAIRO_READY, cairo
+    if _CAIRO_READY:
+        return
+    import cairo as _cairo
+
+    cairo = _cairo
+    _CAIRO_READY = True
+
+
+def _ensure_gtk():
+    global _GTK_READY, Gdk, Gtk, GtkLayerShell, Pango, PangoCairo
+    if _GTK_READY:
+        return
+    _ensure_pixbuf()
+    _ensure_cairo()
+    gi.require_version("Gtk", "3.0")
+    gi.require_version("Gdk", "3.0")
+    gi.require_version("GtkLayerShell", "0.1")
+    gi.require_version("Pango", "1.0")
+    gi.require_version("PangoCairo", "1.0")
+    from gi.repository import (
+        Gdk as _Gdk,
+        Gtk as _Gtk,
+        GtkLayerShell as _GtkLayerShell,
+        Pango as _Pango,
+        PangoCairo as _PangoCairo,
+    )
+
+    Gdk = _Gdk
+    Gtk = _Gtk
+    GtkLayerShell = _GtkLayerShell
+    Pango = _Pango
+    PangoCairo = _PangoCairo
+    _GTK_READY = True
 
 RUNTIME_DIR = os.path.join(
     os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"),
@@ -156,6 +215,7 @@ def circular_pixbuf(path, size, fit="cover"):
     fit="cover" fills the circle (may clip edges); fit="full" fits the whole image inside
     the circle without cropping, filling the backdrop with the image corner color.
     """
+    _ensure_gtk()
     if not path or not os.path.isfile(path):
         return None
     try:
@@ -227,6 +287,7 @@ def circular_pixbuf(path, size, fit="cover"):
 
 def circular_surface(path, size, device_scale=2):
     """Render a crisp HiDPI circular Cairo surface backed by (size*device_scale) pixels."""
+    _ensure_gtk()
     phys_size = max(1, int(round(size * device_scale)))
     pix = circular_pixbuf(path, phys_size)
     if pix is None:
@@ -242,6 +303,7 @@ def circular_surface(path, size, device_scale=2):
 
 def rounded_pixbuf(path, width, height, radius=12):
     """Load an image file, aspect-fill crop to width x height, and clip to rounded corners."""
+    _ensure_gtk()
     if not path or not os.path.isfile(path):
         return None
     try:
@@ -294,6 +356,17 @@ def sync_avatar_cache():
     circle_dest = os.path.join(CACHE_DIR, "avatar-circle.png")
     if not avatar:
         return ""
+    try:
+        src_mtime = os.stat(avatar).st_mtime_ns
+        if (
+            os.path.isfile(circle_dest)
+            and os.path.isfile(raw_dest)
+            and os.stat(circle_dest).st_mtime_ns >= src_mtime
+        ):
+            return circle_dest
+    except OSError:
+        pass
+    _ensure_pixbuf()
     try:
         shutil.copyfile(avatar, raw_dest)
     except OSError:
@@ -444,6 +517,7 @@ def launch_desktop_app(app_info):
     argv = _desktop_exec_argv(app_info)
     if argv:
         return launch_detached(argv)
+    _ensure_gtk()
     try:
         context = Gdk.Display.get_default().get_app_launch_context()
         return bool(app_info.launch([], context))
@@ -503,6 +577,7 @@ def acquire_popup_lock(name):
 
 
 def unix_signal_add(sig, callback):
+    _ensure_glib_gio()
     return _unix_signal_add(GLib.PRIORITY_DEFAULT, sig, callback)
 
 
@@ -510,8 +585,10 @@ def install_sigterm_quit(on_quit=None):
     def _handler():
         if on_quit is not None:
             on_quit()
-        elif Gtk.main_level() > 0:
-            Gtk.main_quit()
+        else:
+            _ensure_gtk()
+            if Gtk.main_level() > 0:
+                Gtk.main_quit()
         return False
 
     unix_signal_add(signal.SIGTERM, _handler)
@@ -529,6 +606,7 @@ def setup_rgba_window(win):
 
 
 def clear_cairo_background(_widget, cr):
+    _ensure_cairo()
     cr.save()
     cr.set_operator(cairo.OPERATOR_CLEAR)
     cr.paint()
@@ -538,6 +616,7 @@ def clear_cairo_background(_widget, cr):
 
 def make_dismiss_backdrop(on_dismiss):
     """Fullscreen invisible layer-shell backdrop to dismiss popups on outside click."""
+    _ensure_gtk()
     backdrop = Gtk.Window(type=Gtk.WindowType.TOPLEVEL)
     setup_rgba_window(backdrop)
     backdrop.set_skip_taskbar_hint(True)
@@ -566,6 +645,7 @@ def ensure_anim_css():
     global _ANIM_CSS_LOADED
     if _ANIM_CSS_LOADED:
         return
+    _ensure_gtk()
     screen = Gdk.Screen.get_default()
     if screen is None:
         return
@@ -739,6 +819,7 @@ def scope_css(css_bytes, window_id):
 
 def load_themed_css(css_bytes, provider=None):
     """Apply active shell theme tokens to GTK CSS and load/reload on default screen."""
+    _ensure_gtk()
     scripts_dir = os.path.dirname(os.path.abspath(__file__))
     if scripts_dir not in sys.path:
         sys.path.insert(0, scripts_dir)
@@ -768,6 +849,7 @@ def setup_popup_anim(widget):
 
 def animate_popup_open(win, anim_widget=None, _duration_ms=130, show_all=True):
     """Show a layer-shell popup and trigger smooth CSS open transition after Frame 0."""
+    _ensure_glib_gio()
     if anim_widget is not None:
         try:
             anim_widget.get_style_context().remove_class("ronan-open")
@@ -815,6 +897,7 @@ def animate_popup_open(win, anim_widget=None, _duration_ms=130, show_all=True):
 
 def animate_popup_close(_win, anim_widget=None, on_done=None, duration_ms=110):
     """Trigger smooth CSS close transition before destroying popup."""
+    _ensure_glib_gio()
     if anim_widget is not None:
         try:
             anim_widget.get_style_context().remove_class("ronan-open")
@@ -835,6 +918,7 @@ def load_pins():
         except (OSError, json.JSONDecodeError):
             pass
 
+    _ensure_glib_gio()
     pins = []
     for desktop_id in DEFAULT_PINS:
         try:
@@ -1179,6 +1263,7 @@ def apply_wallpaper(path, accent=None, animate=True):
         and os.path.isfile(old_path)
         and os.path.realpath(old_path) != os.path.realpath(path)
         and os.path.isfile(transition_script)
+        and (_ensure_gtk() or True)
         and GtkLayerShell.is_supported()
     ):
         try:
@@ -1238,6 +1323,7 @@ def apply_wallpaper(path, accent=None, animate=True):
 
 def load_menu():
     """Read-only merge of Plasma + XDG menus preserving Pentoo/Blue Team/BlackArch trees."""
+    _ensure_glib_gio()
     gi.require_version("GMenu", "3.0")
     from gi.repository import GMenu
 
@@ -1294,6 +1380,7 @@ def load_menu():
 
 
 def iter_children(directory):
+    _ensure_glib_gio()
     gi.require_version("GMenu", "3.0")
     from gi.repository import GMenu
 
@@ -1443,6 +1530,7 @@ class AppCatalog:
         return keys
 
     def reload(self):
+        _ensure_glib_gio()
         self.by_id.clear()
         self.by_key.clear()
         apps = sorted(
@@ -1458,6 +1546,7 @@ class AppCatalog:
                 self.by_key.setdefault(k, app)
 
     def resolve_desktop_id(self, desktop_id):
+        _ensure_glib_gio()
         if desktop_id in self.by_id:
             return self.by_id[desktop_id]
         try:
@@ -1502,6 +1591,7 @@ def clear_icon_cache():
 
 def _ensure_icon_theme_hook():
     global _ICON_THEME_HOOKED
+    _ensure_gtk()
     theme = Gtk.IconTheme.get_default()
     if theme is not None and not _ICON_THEME_HOOKED:
         theme.connect("changed", lambda *_: clear_icon_cache())
@@ -1511,6 +1601,7 @@ def _ensure_icon_theme_hook():
 
 def get_cached_gicon_pixbuf(gicon, size=16):
     """Resolve and cache rasterized GdkPixbuf for a Gio.Icon at `size`."""
+    _ensure_gtk()
     if gicon is None:
         gicon = Gio.ThemedIcon.new("application-x-executable")
     try:
@@ -1567,6 +1658,7 @@ def get_cached_gicon_pixbuf(gicon, size=16):
 
 def make_cached_gicon_image(gicon, size=16):
     """Build a Gtk.Image backed by cached GdkPixbuf when available, else Gtk.Image.new_from_gicon."""
+    _ensure_gtk()
     pix = get_cached_gicon_pixbuf(gicon, size=size)
     if pix is not None:
         return Gtk.Image.new_from_pixbuf(pix)
@@ -1580,6 +1672,7 @@ def make_cached_gicon_image(gicon, size=16):
 
 def make_app_icon(app_info=None, fallback_name=None, size=30):
     """Build a scalable GIcon/IconName Gtk.Image for DesktopAppInfo or app_id (supports dock zoom)."""
+    _ensure_gtk()
     theme = Gtk.IconTheme.get_default()
     if app_info is not None:
         gicon = app_info.get_icon()
@@ -1602,232 +1695,261 @@ def make_app_icon(app_info=None, fallback_name=None, size=30):
     return img
 
 
-class MarqueeLabel(Gtk.DrawingArea):
-    """Single-line themed label that scrolls horizontally when text exceeds available width."""
+def _build_marquee_label():
+    global _MARQUEE_CLS
+    if _MARQUEE_CLS is not None:
+        return _MARQUEE_CLS
+    _ensure_gtk()
 
-    def __init__(
-        self,
-        text="",
-        style_class=None,
-        xalign=0.0,
-        speed_px_s=34.0,
-        gap_px=44,
-        pause_ms=1400,
-        fade_px=12,
-    ):
-        super().__init__()
-        self._text = text or ""
-        self._xalign = float(xalign)
-        self._speed_px_s = float(speed_px_s)
-        self._gap_px = float(gap_px)
-        self._pause_us = int(pause_ms) * 1000
-        self._fade_px = float(fade_px)
-        self._offset = 0.0
-        self._last_tick_us = 0
-        self._pause_until_us = GLib.get_monotonic_time() + self._pause_us
-        self._timer_id = 0
-        self._paused = False
-        self._text_w = 0
-        self._text_h = 0
-        self._dirty_measure = True
-        self._cached_layout = None
+    class MarqueeLabel(Gtk.DrawingArea):
+        """Single-line themed label that scrolls horizontally when text exceeds available width."""
 
-        self.set_hexpand(True)
-        self.set_valign(Gtk.Align.CENTER)
-        if self._text:
-            self.set_tooltip_text(self._text)
-        if style_class:
-            classes = style_class if isinstance(style_class, (list, tuple)) else (style_class,)
-            ctx = self.get_style_context()
-            for cls in classes:
-                ctx.add_class(cls)
-
-        self.connect("draw", self._on_draw)
-        self.connect("size-allocate", self._on_size_alloc)
-        self.connect("style-updated", self._on_style_updated)
-        self.connect("map", lambda *_: self._sync_timer())
-        self.connect("unmap", lambda *_: self._stop_timer())
-        self.connect("destroy", lambda *_: self._stop_timer())
-
-    def do_get_preferred_width(self):
-        # Never force parent containers wider than their fixed layout width.
-        return 0, 1
-
-    def do_get_preferred_height(self):
-        layout = self._get_layout(sample=self._text or "Ag")
-        _w, h = layout.get_pixel_size()
-        line_h = max(14, h + 2)
-        return line_h, line_h
-
-    def _get_layout(self, sample=None):
-        if sample is not None:
-            layout = self.create_pango_layout(sample)
-        else:
-            if self._cached_layout is not None:
-                return self._cached_layout
-            layout = self.create_pango_layout(self._text)
-            self._cached_layout = layout
-        ctx = self.get_style_context()
-        font_desc = ctx.get_property("font", ctx.get_state())
-        if font_desc is not None:
-            layout.set_font_description(font_desc)
-        layout.set_single_paragraph_mode(True)
-        return layout
-
-    def _ensure_measured(self):
-        if not self._dirty_measure:
-            return
-        if not self._text:
+        def __init__(
+            self,
+            text="",
+            style_class=None,
+            xalign=0.0,
+            speed_px_s=34.0,
+            gap_px=44,
+            pause_ms=1400,
+            fade_px=12,
+        ):
+            super().__init__()
+            self._text = text or ""
+            self._xalign = float(xalign)
+            self._speed_px_s = float(speed_px_s)
+            self._gap_px = float(gap_px)
+            self._pause_us = int(pause_ms) * 1000
+            self._fade_px = float(fade_px)
+            self._offset = 0.0
+            self._last_tick_us = 0
+            self._pause_until_us = GLib.get_monotonic_time() + self._pause_us
+            self._timer_id = 0
+            self._paused = False
             self._text_w = 0
             self._text_h = 0
-        else:
-            layout = self._get_layout()
-            self._text_w, self._text_h = layout.get_pixel_size()
-        self._dirty_measure = False
+            self._dirty_measure = True
+            self._cached_layout = None
 
-    def get_text(self):
-        return self._text
+            self.set_hexpand(True)
+            self.set_valign(Gtk.Align.CENTER)
+            if self._text:
+                self.set_tooltip_text(self._text)
+            if style_class:
+                classes = style_class if isinstance(style_class, (list, tuple)) else (style_class,)
+                ctx = self.get_style_context()
+                for cls in classes:
+                    ctx.add_class(cls)
 
-    def set_text(self, text):
-        new_text = text or ""
-        if new_text == self._text:
-            return
-        self._text = new_text
-        self._offset = 0.0
-        self._last_tick_us = 0
-        self._pause_until_us = GLib.get_monotonic_time() + self._pause_us
-        self._dirty_measure = True
-        self._cached_layout = None
-        self.set_tooltip_text(new_text or None)
-        self.queue_resize()
-        self._sync_timer()
-        self.queue_draw()
+            self.connect("draw", self._on_draw)
+            self.connect("size-allocate", self._on_size_alloc)
+            self.connect("style-updated", self._on_style_updated)
+            self.connect("map", lambda *_: self._sync_timer())
+            self.connect("unmap", lambda *_: self._stop_timer())
+            self.connect("destroy", lambda *_: self._stop_timer())
 
-    def set_paused(self, paused):
-        p = bool(paused)
-        if p == self._paused:
-            return
-        self._paused = p
-        if p:
-            self._stop_timer()
-        else:
-            self._last_tick_us = 0
-            self._sync_timer()
+        def do_get_preferred_width(self):
+            # Never force parent containers wider than their fixed layout width.
+            return 0, 1
 
-    def _on_style_updated(self, *_args):
-        self._dirty_measure = True
-        self._cached_layout = None
-        self.queue_resize()
+        def do_get_preferred_height(self):
+            layout = self._get_layout(sample=self._text or "Ag")
+            _w, h = layout.get_pixel_size()
+            line_h = max(14, h + 2)
+            return line_h, line_h
 
-    def _on_size_alloc(self, *_args):
-        self._sync_timer()
-
-    def _stop_timer(self):
-        if self._timer_id:
-            GLib.source_remove(self._timer_id)
-            self._timer_id = 0
-
-    def _sync_timer(self):
-        alloc_w = self.get_allocated_width()
-        self._ensure_measured()
-        should_run = bool(
-            not self._paused and self.get_mapped() and self._text and alloc_w > 4 and self._text_w > alloc_w
-        )
-        if should_run and not self._timer_id:
-            self._last_tick_us = 0
-            if self._offset == 0.0:
-                self._pause_until_us = GLib.get_monotonic_time() + self._pause_us
-            self._timer_id = GLib.timeout_add(33, self._on_tick)
-        elif not should_run:
-            if not self._paused:
-                self._offset = 0.0
-            self._stop_timer()
-
-    def _on_tick(self):
-        if self._paused or not self.get_mapped():
-            self._timer_id = 0
-            return False
-        alloc_w = self.get_allocated_width()
-        self._ensure_measured()
-        if alloc_w <= 4 or not self._text or self._text_w <= alloc_w:
-            self._offset = 0.0
-            self._timer_id = 0
-            self.queue_draw()
-            return False
-
-        now_us = GLib.get_monotonic_time()
-        if now_us < self._pause_until_us:
-            self._last_tick_us = now_us
-            return True
-        if self._last_tick_us == 0:
-            self._last_tick_us = now_us
-            return True
-
-        dt = min(0.1, max(0.0, (now_us - self._last_tick_us) / 1_000_000.0))
-        self._last_tick_us = now_us
-        period = self._text_w + self._gap_px
-        self._offset += self._speed_px_s * dt
-        if self._offset >= period:
-            self._offset = 0.0
-            self._pause_until_us = now_us + self._pause_us
-        self.queue_draw()
-        return True
-
-    def _on_draw(self, _widget, cr):
-        alloc_w = self.get_allocated_width()
-        alloc_h = self.get_allocated_height()
-        if alloc_w <= 0 or alloc_h <= 0 or not self._text:
-            return False
-
-        ctx = self.get_style_context()
-        color = ctx.get_color(ctx.get_state())
-        layout = self._get_layout()
-        PangoCairo.update_layout(cr, layout)
-        if self._dirty_measure:
-            self._text_w, self._text_h = layout.get_pixel_size()
-            self._dirty_measure = False
-        tw, th = self._text_w, self._text_h
-
-        y = max(0.0, (alloc_h - th) / 2.0)
-        if tw <= alloc_w:
-            self._stop_timer()
-            self._offset = 0.0
-            x = max(0.0, (alloc_w - tw) * self._xalign)
-            cr.set_source_rgba(color.red, color.green, color.blue, color.alpha)
-            cr.move_to(x, y)
-            PangoCairo.show_layout(cr, layout)
-            return False
-
-        if not self._paused and self.get_mapped() and not self._timer_id:
-            self._sync_timer()
-
-        period = tw + self._gap_px
-        x1 = -self._offset
-        x2 = x1 + period
-
-        cr.push_group()
-        cr.set_source_rgba(color.red, color.green, color.blue, color.alpha)
-        cr.move_to(x1, y)
-        PangoCairo.show_layout(cr, layout)
-        if x2 < alloc_w:
-            cr.move_to(x2, y)
-            PangoCairo.show_layout(cr, layout)
-
-        fade = min(self._fade_px, alloc_w * 0.14)
-        if fade >= 2.0:
-            pat = cairo.LinearGradient(0.0, 0.0, float(alloc_w), 0.0)
-            if self._offset > 1.0:
-                pat.add_color_stop_rgba(0.0, 0.0, 0.0, 0.0, 0.0)
-                pat.add_color_stop_rgba(fade / alloc_w, 0.0, 0.0, 0.0, 1.0)
+        def _get_layout(self, sample=None):
+            if sample is not None:
+                layout = self.create_pango_layout(sample)
             else:
-                pat.add_color_stop_rgba(0.0, 0.0, 0.0, 0.0, 1.0)
-            pat.add_color_stop_rgba(1.0 - (fade / alloc_w), 0.0, 0.0, 0.0, 1.0)
-            pat.add_color_stop_rgba(1.0, 0.0, 0.0, 0.0, 0.0)
-            cr.set_operator(cairo.OPERATOR_DEST_IN)
-            cr.set_source(pat)
-            cr.paint()
+                if self._cached_layout is not None:
+                    return self._cached_layout
+                layout = self.create_pango_layout(self._text)
+                self._cached_layout = layout
+            ctx = self.get_style_context()
+            font_desc = ctx.get_property("font", ctx.get_state())
+            if font_desc is not None:
+                layout.set_font_description(font_desc)
+            layout.set_single_paragraph_mode(True)
+            return layout
 
-        cr.pop_group_to_source()
-        cr.set_operator(cairo.OPERATOR_OVER)
-        cr.paint()
-        return False
+        def _ensure_measured(self):
+            if not self._dirty_measure:
+                return
+            if not self._text:
+                self._text_w = 0
+                self._text_h = 0
+            else:
+                layout = self._get_layout()
+                self._text_w, self._text_h = layout.get_pixel_size()
+            self._dirty_measure = False
+
+        def get_text(self):
+            return self._text
+
+        def set_text(self, text):
+            new_text = text or ""
+            if new_text == self._text:
+                return
+            self._text = new_text
+            self._offset = 0.0
+            self._last_tick_us = 0
+            self._pause_until_us = GLib.get_monotonic_time() + self._pause_us
+            self._dirty_measure = True
+            self._cached_layout = None
+            self.set_tooltip_text(new_text or None)
+            self.queue_resize()
+            self._sync_timer()
+            self.queue_draw()
+
+        def set_paused(self, paused):
+            p = bool(paused)
+            if p == self._paused:
+                return
+            self._paused = p
+            if p:
+                self._stop_timer()
+            else:
+                self._last_tick_us = 0
+                self._sync_timer()
+
+        def _on_style_updated(self, *_args):
+            self._dirty_measure = True
+            self._cached_layout = None
+            self.queue_resize()
+
+        def _on_size_alloc(self, *_args):
+            self._sync_timer()
+
+        def _stop_timer(self):
+            if self._timer_id:
+                GLib.source_remove(self._timer_id)
+                self._timer_id = 0
+
+        def _sync_timer(self):
+            alloc_w = self.get_allocated_width()
+            self._ensure_measured()
+            should_run = bool(
+                not self._paused and self.get_mapped() and self._text and alloc_w > 4 and self._text_w > alloc_w
+            )
+            if should_run and not self._timer_id:
+                self._last_tick_us = 0
+                if self._offset == 0.0:
+                    self._pause_until_us = GLib.get_monotonic_time() + self._pause_us
+                self._timer_id = GLib.timeout_add(33, self._on_tick)
+            elif not should_run:
+                if not self._paused:
+                    self._offset = 0.0
+                self._stop_timer()
+
+        def _on_tick(self):
+            if self._paused or not self.get_mapped():
+                self._timer_id = 0
+                return False
+            alloc_w = self.get_allocated_width()
+            self._ensure_measured()
+            if alloc_w <= 4 or not self._text or self._text_w <= alloc_w:
+                self._offset = 0.0
+                self._timer_id = 0
+                self.queue_draw()
+                return False
+
+            now_us = GLib.get_monotonic_time()
+            if now_us < self._pause_until_us:
+                self._last_tick_us = now_us
+                return True
+            if self._last_tick_us == 0:
+                self._last_tick_us = now_us
+                return True
+
+            dt = min(0.1, max(0.0, (now_us - self._last_tick_us) / 1_000_000.0))
+            self._last_tick_us = now_us
+            period = self._text_w + self._gap_px
+            self._offset += self._speed_px_s * dt
+            if self._offset >= period:
+                self._offset = 0.0
+                self._pause_until_us = now_us + self._pause_us
+            self.queue_draw()
+            return True
+
+        def _on_draw(self, _widget, cr):
+            alloc_w = self.get_allocated_width()
+            alloc_h = self.get_allocated_height()
+            if alloc_w <= 0 or alloc_h <= 0 or not self._text:
+                return False
+
+            ctx = self.get_style_context()
+            color = ctx.get_color(ctx.get_state())
+            layout = self._get_layout()
+            PangoCairo.update_layout(cr, layout)
+            if self._dirty_measure:
+                self._text_w, self._text_h = layout.get_pixel_size()
+                self._dirty_measure = False
+            tw, th = self._text_w, self._text_h
+
+            y = max(0.0, (alloc_h - th) / 2.0)
+            if tw <= alloc_w:
+                self._stop_timer()
+                self._offset = 0.0
+                x = max(0.0, (alloc_w - tw) * self._xalign)
+                cr.set_source_rgba(color.red, color.green, color.blue, color.alpha)
+                cr.move_to(x, y)
+                PangoCairo.show_layout(cr, layout)
+                return False
+
+            if not self._paused and self.get_mapped() and not self._timer_id:
+                self._sync_timer()
+
+            period = tw + self._gap_px
+            x1 = -self._offset
+            x2 = x1 + period
+
+            cr.push_group()
+            cr.set_source_rgba(color.red, color.green, color.blue, color.alpha)
+            cr.move_to(x1, y)
+            PangoCairo.show_layout(cr, layout)
+            if x2 < alloc_w:
+                cr.move_to(x2, y)
+                PangoCairo.show_layout(cr, layout)
+
+            fade = min(self._fade_px, alloc_w * 0.14)
+            if fade >= 2.0:
+                pat = cairo.LinearGradient(0.0, 0.0, float(alloc_w), 0.0)
+                if self._offset > 1.0:
+                    pat.add_color_stop_rgba(0.0, 0.0, 0.0, 0.0, 0.0)
+                    pat.add_color_stop_rgba(fade / alloc_w, 0.0, 0.0, 0.0, 1.0)
+                else:
+                    pat.add_color_stop_rgba(0.0, 0.0, 0.0, 0.0, 1.0)
+                pat.add_color_stop_rgba(1.0 - (fade / alloc_w), 0.0, 0.0, 0.0, 1.0)
+                pat.add_color_stop_rgba(1.0, 0.0, 0.0, 0.0, 0.0)
+                cr.set_operator(cairo.OPERATOR_DEST_IN)
+                cr.set_source(pat)
+                cr.paint()
+
+            cr.pop_group_to_source()
+            cr.set_operator(cairo.OPERATOR_OVER)
+            cr.paint()
+            return False
+
+    _MARQUEE_CLS = MarqueeLabel
+    return _MARQUEE_CLS
+
+
+def __getattr__(name):
+    if name in ("gi", "Gio", "GLib", "DesktopAppInfo", "_unix_signal_add"):
+        _ensure_glib_gio()
+        return globals()[name]
+    if name == "GdkPixbuf":
+        _ensure_pixbuf()
+        return globals()[name]
+    if name == "cairo":
+        _ensure_cairo()
+        return globals()[name]
+    if name in ("Gdk", "Gtk", "GtkLayerShell", "Pango", "PangoCairo"):
+        _ensure_gtk()
+        return globals()[name]
+    if name == "MarqueeLabel":
+        cls = _build_marquee_label()
+        globals()["MarqueeLabel"] = cls
+        return cls
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

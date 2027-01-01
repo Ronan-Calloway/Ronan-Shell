@@ -52,14 +52,14 @@ Scope {
 
     readonly property bool settingEnabled: {
         const raw = settingsFile.text()
-        if (!raw || raw.length === 0) return true
+        if (!raw || raw.length === 0) return false
         try {
             const obj = JSON.parse(raw)
             if (obj && obj.appearance && obj.appearance.live2d_alpine !== undefined) {
                 return Boolean(obj.appearance.live2d_alpine)
             }
         } catch (e) {}
-        return true
+        return false
     }
 
     readonly property bool isActive: root.featureEnabled && root.settingEnabled && root.wallpaperMatches

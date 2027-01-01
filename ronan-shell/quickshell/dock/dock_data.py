@@ -22,11 +22,28 @@ FALLBACK_APP_DIRS = [
 ]
 KNOWN_CONTAINERS = ("opensuse", "ubuntu", "alma")
 
-_GTK_READY = False
+_GIO_READY = False
 _Gio = None
-_Gtk = None
-_CANDY_THEME = None
+_DesktopAppInfo = None
 _UNPINNED_ICON_CACHE = {}
+_ICON_INDEX_SIG = ""
+_CANDY_INDEX = {}
+_THEME_INDEX = {}
+
+_ICON_EXT_PRIORITY = {".svg": 0, ".png": 1, ".xpm": 2}
+_ICON_SEARCH_ROOTS = (
+    os.path.join(HOME, ".local", "share", "icons"),
+    os.path.join(HOME, ".icons"),
+    os.path.join(HOME, ".local", "share", "flatpak", "exports", "share", "icons"),
+    "/var/lib/flatpak/exports/share/icons",
+    "/usr/local/share/icons",
+    "/usr/share/icons",
+)
+_SIZE_PRIORITY = (
+    "scalable", "64x64", "48x48", "128x128", "96x96", "256x256", "512x512",
+    "64", "48", "128", "96", "256", "32x32", "32", "24x24", "22x22", "16x16", "16",
+)
+_CAT_PRIORITY = ("apps", "places", "categories", "devices", "preferences", "mimetypes", "status", "actions")
 
 _CANDY_ALIASES = {
     "vscode": ("code", "visual-studio-code", "vscode"),
@@ -38,23 +55,129 @@ _CANDY_ALIASES = {
 }
 
 
-def _ensure_gtk():
-    global _GTK_READY, _Gio, _Gtk, _CANDY_THEME
-    if _GTK_READY:
+def _ensure_gio():
+    global _GIO_READY, _Gio, _DesktopAppInfo
+    if _GIO_READY:
         return
     import gi
     gi.require_version("Gio", "2.0")
-    gi.require_version("Gtk", "3.0")
-    from gi.repository import Gio, Gtk
+    from gi.repository import Gio
     _Gio = Gio
-    _Gtk = Gtk
     try:
-        ct = Gtk.IconTheme()
-        ct.set_custom_theme("candy-icons")
-        _CANDY_THEME = ct
-    except Exception:
-        _CANDY_THEME = None
-    _GTK_READY = True
+        gi.require_version("GioUnix", "2.0")
+        from gi.repository import GioUnix
+        _DesktopAppInfo = GioUnix.DesktopAppInfo
+    except (ValueError, ImportError):
+        _DesktopAppInfo = Gio.DesktopAppInfo
+    _GIO_READY = True
+
+
+def _active_gtk_icon_theme():
+    gtk3 = os.path.join(HOME, ".config", "gtk-3.0", "settings.ini")
+    try:
+        with open(gtk3, "r", encoding="utf-8", errors="replace") as fh:
+            m = re.search(r"^gtk-icon-theme-name=(.+)$", fh.read(), re.MULTILINE)
+            if m:
+                return m.group(1).strip()
+    except OSError:
+        pass
+    return "Papirus-Dark"
+
+
+def _theme_inherits(theme_name):
+    for root in _ICON_SEARCH_ROOTS:
+        idx = os.path.join(root, theme_name, "index.theme")
+        if os.path.isfile(idx):
+            try:
+                txt = open(idx, "r", encoding="utf-8", errors="replace").read(4096)
+                m = re.search(r"^Inherits=(.+)$", txt, re.MULTILINE)
+                if m:
+                    return [x.strip() for x in m.group(1).split(",") if x.strip()]
+            except OSError:
+                pass
+    return []
+
+
+def _theme_chain(start_theme):
+    chain = []
+    seen = set()
+    queue = [start_theme] if start_theme else []
+    while queue:
+        t = queue.pop(0)
+        if not t or t in seen:
+            continue
+        seen.add(t)
+        chain.append(t)
+        for parent in _theme_inherits(t):
+            if parent not in seen:
+                queue.append(parent)
+    if "hicolor" not in seen:
+        chain.append("hicolor")
+    return chain
+
+
+def _scan_dir_into(index, dpath):
+    if not os.path.isdir(dpath):
+        return
+    try:
+        with os.scandir(dpath) as it:
+            entries = sorted(
+                (e for e in it if e.is_file(follow_symlinks=True)),
+                key=lambda e: _ICON_EXT_PRIORITY.get(os.path.splitext(e.name)[1].lower(), 99),
+            )
+            for e in entries:
+                stem, ext = os.path.splitext(e.name)
+                if ext.lower() not in _ICON_EXT_PRIORITY:
+                    continue
+                if stem not in index:
+                    index[stem] = e.path
+                low = stem.lower()
+                if low not in index:
+                    index[low] = e.path
+    except OSError:
+        pass
+
+
+def _index_single_theme(index, theme_name):
+    for root in _ICON_SEARCH_ROOTS:
+        tdir = os.path.join(root, theme_name)
+        if not os.path.isdir(tdir):
+            continue
+        # Handle both `<size>/<cat>` (Papirus/hicolor) and `<cat>/<size>` (candy-icons)
+        for cat in _CAT_PRIORITY:
+            for sz in _SIZE_PRIORITY:
+                _scan_dir_into(index, os.path.join(tdir, sz, cat))
+                _scan_dir_into(index, os.path.join(tdir, cat, sz))
+
+
+def _ensure_icon_indexes():
+    global _ICON_INDEX_SIG, _CANDY_INDEX, _THEME_INDEX
+    sig = _icon_theme_sig()
+    if sig == _ICON_INDEX_SIG and (_CANDY_INDEX or _THEME_INDEX):
+        return
+    _ICON_INDEX_SIG = sig
+    candy = {}
+    _index_single_theme(candy, "candy-icons")
+    _CANDY_INDEX = candy
+
+    theme_idx = {}
+    for tname in _theme_chain(_active_gtk_icon_theme()):
+        _index_single_theme(theme_idx, tname)
+    for flat_dir in (
+        os.path.join(HOME, ".local", "share", "icons"),
+        "/usr/share/pixmaps",
+    ):
+        _scan_dir_into(theme_idx, flat_dir)
+    _THEME_INDEX = theme_idx
+
+
+def _lookup_index(index, name):
+    if not name or not index:
+        return ""
+    hit = index.get(name) or index.get(name.lower())
+    if hit and os.path.isfile(hit):
+        return "file://" + hit
+    return ""
 
 
 def _load_pins():
@@ -109,20 +232,6 @@ def _ensure_custom_desktop(pin_id, name, exec_cmd, icon_path, terminal=False):
     os.replace(tmp, dest)
 
 
-def _lookup_theme_icon(theme, name, require_sub=""):
-    if theme is None or not name:
-        return ""
-    try:
-        info = theme.lookup_icon(name, 64, _Gtk.IconLookupFlags.FORCE_SVG)
-        if info is not None:
-            fn = info.get_filename()
-            if fn and os.path.isfile(fn) and (not require_sub or require_sub in fn):
-                return "file://" + fn
-    except Exception:
-        pass
-    return ""
-
-
 def _expand_icon_names(names):
     out = []
     seen = set()
@@ -146,8 +255,7 @@ def _expand_icon_names(names):
 
 
 def _resolve_icon(gicon, fallback_name=""):
-    _ensure_gtk()
-    theme = _Gtk.IconTheme.get_default()
+    _ensure_gio()
     if gicon is not None and isinstance(gicon, _Gio.FileIcon):
         try:
             fp = gicon.get_file().get_path()
@@ -159,30 +267,27 @@ def _resolve_icon(gicon, fallback_name=""):
     gicon_names = []
     if gicon is not None and isinstance(gicon, _Gio.ThemedIcon):
         gicon_names.extend(gicon.get_names() or [])
+    for n in gicon_names:
+        if n and os.path.isabs(n) and os.path.isfile(n):
+            return "file://" + n
+
+    _ensure_icon_indexes()
     gicon_cands = _expand_icon_names(gicon_names)
 
     # 1. Prefer candy-icons for the app's explicit gicon names
-    if _CANDY_THEME is not None:
+    for name in gicon_cands:
+        hit = _lookup_index(_CANDY_INDEX, name)
+        if hit:
+            return hit
+
+    # 2. Check active GTK icon theme / hicolor / pixmaps for explicit gicon names
+    if gicon_names:
         for name in gicon_cands:
-            hit = _lookup_theme_icon(_CANDY_THEME, name, require_sub="/candy-icons/")
+            hit = _lookup_index(_THEME_INDEX, name)
             if hit:
                 return hit
 
-    # 2. Check active GTK icon theme / hicolor for explicit gicon names so custom icons
-    #    (e.g. RonanDrake overriding firefox.desktop) are never shadowed by fallback_name
-    if theme is not None and gicon_names:
-        for name in gicon_cands:
-            hit = _lookup_theme_icon(theme, name)
-            if hit:
-                return hit
-        if gicon is not None:
-            info = theme.lookup_by_gicon(gicon, 64, _Gtk.IconLookupFlags.FORCE_SVG)
-            if info is not None:
-                fn = info.get_filename()
-                if fn and os.path.isfile(fn):
-                    return "file://" + fn
-
-    # 3. Only if gicon resolved nothing, try fallback_name (candy-icons first, then default theme)
+    # 3. Fallback to app_id / desktop_id name (candy-icons first, then active theme)
     fb_names = []
     if fallback_name:
         if os.path.isabs(fallback_name) and os.path.isfile(fallback_name):
@@ -190,24 +295,22 @@ def _resolve_icon(gicon, fallback_name=""):
         fb_names.extend([fallback_name, fallback_name.lower(), fallback_name.rsplit(".", 1)[-1].lower()])
     fb_cands = _expand_icon_names(fb_names)
 
-    if _CANDY_THEME is not None:
-        for name in fb_cands:
-            hit = _lookup_theme_icon(_CANDY_THEME, name, require_sub="/candy-icons/")
-            if hit:
-                return hit
+    for name in fb_cands:
+        hit = _lookup_index(_CANDY_INDEX, name)
+        if hit:
+            return hit
 
-    if theme is not None:
-        for name in fb_cands:
-            hit = _lookup_theme_icon(theme, name)
-            if hit:
-                return hit
+    for name in fb_cands:
+        hit = _lookup_index(_THEME_INDEX, name)
+        if hit:
+            return hit
     return ""
 
 
 def _load_desktop(desktop_id):
-    _ensure_gtk()
+    _ensure_gio()
     try:
-        app = _Gio.DesktopAppInfo.new(desktop_id)
+        app = _DesktopAppInfo.new(desktop_id)
         if app is not None:
             return app
     except Exception:
@@ -216,7 +319,7 @@ def _load_desktop(desktop_id):
         p = os.path.join(d, desktop_id)
         if os.path.isfile(p):
             try:
-                app = _Gio.DesktopAppInfo.new_from_filename(p)
+                app = _DesktopAppInfo.new_from_filename(p)
                 if app is not None:
                     return app
             except Exception:

@@ -368,8 +368,14 @@ class LiveWallpaperWindow:
     def refresh_theme(self):
         theme = ronan_theme.get_theme()
         cfg = shell_config.load_settings()
-        live_pref = bool(cfg.get("appearance", {}).get("live_wallpaper", True))
-        self._theme_enabled = live_pref
+        live_pref = bool(cfg.get("appearance", {}).get("live_wallpaper", False))
+        # Guard: ronan-live-bg renders the Moonlit Pack cyber radar/particle overlay;
+        # only allow it on moonlit-pack or cyber-hud themes so it never leaks onto other themes.
+        is_cyber_theme = (
+            theme.get("id") == "moonlit-pack"
+            or theme.get("ui_style") == "cyber-hud"
+        )
+        self._theme_enabled = live_pref and is_cyber_theme
         self._evaluate_pause_state()
 
     def status_dict(self):

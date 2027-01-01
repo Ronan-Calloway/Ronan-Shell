@@ -1,10 +1,17 @@
 {
   "appearance": {
-    "theme": "rayin-rpg",
+    "theme": "alpine-mechanic",
     "theme_sync_wallpaper": true,
     "live_wallpaper": false,
-    "accent": "#f5bf56",
-    "accent_name": "Amber Gold",
+    "live2d_alpine": false,
+    "eye_tracker": false,
+    "snow_fx": false,
+    "snow_intensity": "balanced",
+    "snow_avoid_center": true,
+    "icon_sync_theme": true,
+    "papirus_folder_color": "deeporange",
+    "accent": "#f07c56",
+    "accent_name": "Goggle Coral",
     "bar_opacity": 0.77,
     "dock_opacity": 0.76,
     "widget_opacity": 0.44,
@@ -60,7 +67,7 @@
     "todos": []
   },
   "tdp": {
-    "enabled": true,
+    "enabled": false,
     "interval": 10
   },
   "power": {
@@ -74,7 +81,7 @@
     "lock_before_sleep": true
   },
   "avatar": {
-    "source_path": "/home/ronancalloway/Documents/rayin-beast-avatar.png",
+    "source_path": "/home/ronancalloway/Pictures/chuxue-avatar.png",
     "format": "square",
     "anchor": "center"
   }
