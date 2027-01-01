@@ -11,6 +11,8 @@ import Quickshell.Widgets
 Scope {
     id: root
 
+    property var desktopAppService: null
+
     readonly property string homeDir: Quickshell.env("HOME") || ""
     readonly property string palettePath: homeDir + "/.cache/ronan-shell/wallswitch-palette.json"
     readonly property string wallpaperPtrPath: homeDir + "/.config/ronan-shell/current-wallpaper"
@@ -88,8 +90,9 @@ Scope {
     property real animProgress: 0.0
     property string searchQuery: ""
     property int selectedIndex: 0
-    property var allApps: []
-    property bool loaded: false
+    property var _fallbackApps: []
+    readonly property var allApps: desktopAppService ? desktopAppService.allApps : _fallbackApps
+    property bool loaded: Boolean(desktopAppService)
 
     Behavior on animProgress {
         NumberAnimation {
@@ -142,6 +145,11 @@ Scope {
     }
 
     function loadApps() {
+        if (root.desktopAppService) {
+            root.desktopAppService.ensureAllApps()
+            root.loaded = true
+            return
+        }
         if (appsProc.running) return
         appsProc.command = ["python3", Qt.resolvedUrl("apps_list.py").toString().replace(/^file:\/\//, "")]
         appsProc.running = true
@@ -198,7 +206,7 @@ Scope {
             try {
                 const parsed = JSON.parse(appsProc.buf)
                 if (Array.isArray(parsed)) {
-                    root.allApps = parsed
+                    root._fallbackApps = parsed
                     root.loaded = true
                 }
             } catch (e) {}

@@ -526,7 +526,7 @@ def _is_desktop_occluded():
     return any(win.get("workspace_id") in active_ids for win in windows)
 
 
-def _collect(source):
+def _collect(source, *, read_occlusion=True, read_media=True):
     ram_pct, ram_used, ram_total = _read_mem()
     bat, bat_status = _read_bat()
     disk_used, disk_total, disk_pct = _read_disk()
@@ -535,7 +535,7 @@ def _collect(source):
     kernel = os.uname().release.split("-")[0]
     os_name, hostname, wm = _read_os_info()
 
-    players_info = _list_players()
+    players_info = _list_players() if read_media else []
 
     return {
         "cpu": _read_cpu(),
@@ -566,26 +566,28 @@ def _collect(source):
         "weather": _read_weather(),
         "holiday": _read_holiday(),
         "players": players_info,
-        "media": _read_media(source, players_info),
-        "desktop_occluded": _is_desktop_occluded(),
+        "media": _read_media(source, players_info) if read_media else None,
+        "desktop_occluded": read_occlusion and _is_desktop_occluded(),
     }
 
 
 def main():
     source = "auto"
     watch = "--watch" in sys.argv
+    read_occlusion = "--skip-occlusion" not in sys.argv
+    read_media = "--skip-media" not in sys.argv
     for a in sys.argv[1:]:
         if not a.startswith("-"):
             source = a
             break
 
     if not watch:
-        print(json.dumps(_collect(source), separators=(",", ":")))
+        print(json.dumps(_collect(source, read_occlusion=read_occlusion, read_media=read_media), separators=(",", ":")))
         return
 
     try:
         while True:
-            print(json.dumps(_collect(source), separators=(",", ":")), flush=True)
+            print(json.dumps(_collect(source, read_occlusion=read_occlusion, read_media=read_media), separators=(",", ":")), flush=True)
             time.sleep(2.0)
     except (KeyboardInterrupt, BrokenPipeError):
         pass

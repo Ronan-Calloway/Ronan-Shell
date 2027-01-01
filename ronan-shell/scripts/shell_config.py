@@ -66,10 +66,7 @@ DEFAULT_SETTINGS = {
         "enabled": True,
         "position": "top",
         "size": 30,
-        "show_db_apps": True,
-        "show_nix_apps": True,
         "show_bsd_apps": True,
-        "show_kali_apps": True,
         "show_workspaces": True,
         "show_sysmon": True,
         "show_hermes": True,
@@ -170,6 +167,22 @@ def _signal_pid(pid_path, sig=signal.SIGUSR1):
         return False
 
 
+def _bar_uses_quickshell():
+    p = os.path.join(ronan_common.CONFIG_DIR, "bar-backend")
+    if os.path.isfile(p):
+        try:
+            return open(p, "r", encoding="utf-8").read().strip().lower() == "quickshell"
+        except OSError:
+            pass
+    return True
+
+
+def _notify_quickshell_theme():
+    qs_host = os.path.join(ronan_common.CONFIG_DIR, "quickshell")
+    if os.path.exists("/usr/bin/qs") and os.path.isfile(os.path.join(qs_host, "shell.qml")):
+        ronan_common.run_output("/usr/bin/qs", "-p", qs_host, "ipc", "call", "theme", "reload")
+
+
 def _wait_for_waybar_layer(timeout=1.5):
     """Poll Niri layer-shell surfaces until Waybar maps so dock strut registers afterward."""
     if not ronan_common.niri_socket():
@@ -248,6 +261,10 @@ def apply_bar_settings(cfg=None, plugin_bar_modules=None):
             os.replace(tmp_css, real_css)
         except OSError:
             pass
+        if _bar_uses_quickshell():
+            ronan_common.run_output("pkill", "-u", str(os.getuid()), "-x", "waybar")
+            _notify_quickshell_theme()
+            return True
         if not bar.get("enabled", True):
             ronan_common.run_output("pkill", "-u", str(os.getuid()), "-x", "waybar")
         elif _is_proc_exact("waybar"):
@@ -286,14 +303,8 @@ def apply_bar_settings(cfg=None, plugin_bar_modules=None):
         wb["height"] = bar_size
 
     mod_left = ["custom/launcher"]
-    if bar.get("show_db_apps", True):
-        mod_left.append("custom/db-apps")
-    if bar.get("show_nix_apps", True):
-        mod_left.append("custom/nix-apps")
     if bar.get("show_bsd_apps", True):
         mod_left.append("custom/bsd-apps")
-    if bar.get("show_kali_apps", True):
-        mod_left.append("custom/kali-apps")
     if bar.get("show_workspaces", True):
         mod_left.append("niri/workspaces")
 
@@ -441,10 +452,7 @@ def apply_bar_settings(cfg=None, plugin_bar_modules=None):
 
     align_targets = (
         "custom/launcher",
-        "custom/db-apps",
-        "custom/nix-apps",
         "custom/bsd-apps",
-        "custom/kali-apps",
         "custom/sysmon",
         "custom/hermes",
         "clock",
@@ -492,6 +500,11 @@ def apply_bar_settings(cfg=None, plugin_bar_modules=None):
         os.replace(tmp_css, real_css)
     except OSError:
         pass
+
+    if _bar_uses_quickshell():
+        ronan_common.run_output("pkill", "-u", str(os.getuid()), "-x", "waybar")
+        _notify_quickshell_theme()
+        return True
 
     if not bar.get("enabled", True):
         ronan_common.run_output("pkill", "-u", str(os.getuid()), "-x", "waybar")

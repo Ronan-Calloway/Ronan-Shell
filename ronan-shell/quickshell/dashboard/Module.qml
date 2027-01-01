@@ -143,20 +143,21 @@ Scope {
     property string weatherAqi: ""
     property var weatherForecast: []
 
-    property bool hasMedia: false
-    property string mediaPlayer: ""
-    property string mediaTitle: ""
-    property string mediaArtist: ""
-    property string mediaAlbum: ""
-    property string mediaArt: ""
-    property string mediaStatus: ""
-    property real mediaPos: 0
-    property real mediaLen: 0
-    property real mediaPosAnchor: 0
-    property double mediaPosAnchorMs: 0
+    required property var mediaService
+    property var systemService: null
+    readonly property var media: mediaService.snapshot(mediaService.globalPlayer)
+    readonly property bool hasMedia: media.title.length > 0 || media.artist.length > 0
+    readonly property string mediaTitle: media.title
+    readonly property string mediaArtist: media.artist
+    readonly property string mediaAlbum: media.album
+    readonly property string mediaArt: media.art
+    readonly property string mediaStatus: media.status
+    readonly property real mediaPos: media.position
+    readonly property real mediaLen: media.length
 
-    // Real-time synced lyrics state (LRCLIB)
-    property string lyricsKey: ""
+    readonly property string lyricsKey: mediaArtist + "\0" + mediaTitle
+    onLyricsKeyChanged: fetchLyrics(false)
+    onMediaPosChanged: updateActiveLyric()
     property string lyricsMode: "idle"   // idle | loading | synced | plain | empty | error
     property bool lyricsCached: false
     property var lyricsLines: []
@@ -347,11 +348,11 @@ Scope {
     readonly property real mediaRatio: {
         if (mediaLen <= 0)
             return 0
-        return Math.max(0, Math.min(1, (mediaPos % mediaLen) / mediaLen))
+        return Math.max(0, Math.min(1, mediaPos / mediaLen))
     }
     readonly property string mediaTimeText: {
         if (mediaLen <= 0)
-            return "0:00 / 0:00"
+            return fmtTime(mediaPos) + " / 0:00"
         return fmtTime(mediaPos) + " / " + fmtTime(mediaLen)
     }
 
@@ -532,36 +533,6 @@ Scope {
             weatherForecast = []
         }
 
-        mediaPlayer = (data.media_player || "").trim()
-        mediaTitle = (data.media_title || "").trim()
-        mediaArtist = (data.media_artist || "").trim()
-        mediaAlbum = (data.media_album || "").trim()
-        mediaArt = (data.media_art || "").trim()
-        mediaStatus = (data.media_status || "").trim()
-        const pos = parseFloat(data.media_pos || "0")
-        const lenRaw = parseFloat(data.media_len || "0")
-        mediaPos = isNaN(pos) ? 0 : pos
-        mediaPosAnchor = mediaPos
-        mediaPosAnchorMs = Date.now()
-        mediaLen = isNaN(lenRaw) ? 0 : lenRaw / 1000000
-        hasMedia = mediaTitle.length > 0 || mediaArtist.length > 0 || mediaStatus.length > 0
-        if (!hasMedia) {
-            mediaPlayer = ""
-            mediaTitle = ""
-            mediaArtist = ""
-            mediaAlbum = ""
-            mediaArt = ""
-            mediaStatus = ""
-            mediaPos = 0
-            mediaPosAnchor = 0
-            mediaLen = 0
-        }
-        const nextKey = mediaArtist + "\0" + mediaTitle
-        if (nextKey !== lyricsKey) {
-            lyricsKey = nextKey
-            fetchLyrics(false)
-        }
-        updateActiveLyric()
     }
 
     function fetchLyrics(force) {
@@ -576,12 +547,31 @@ Scope {
         lyricsCached = false
         lyricsLines = []
         activeLyricIdx = -1
+        if (root.systemService) {
+            const wantKey = lyricsKey
+            root.systemService.fetchLyrics(mediaArtist, mediaTitle, Boolean(force), function(obj) {
+                if (wantKey !== root.lyricsKey) return
+                if (obj && obj.ok) {
+                    root.lyricsMode = obj.mode || "empty"
+                    root.lyricsCached = Boolean(obj.cached)
+                    root.lyricsLines = obj.lines || []
+                    root.activeLyricIdx = -1
+                    root.updateActiveLyric()
+                } else {
+                    root.lyricsMode = "error"
+                    root.lyricsCached = false
+                    root.lyricsLines = []
+                    root.activeLyricIdx = -1
+                }
+            })
+            return
+        }
         const cmd = ["python3", Qt.resolvedUrl("lyrics.py").toString().replace(/^file:\/\//, ""), mediaArtist, mediaTitle]
         if (force)
             cmd.push("--force")
-        lyricsProc.targetKey = mediaArtist + "\0" + mediaTitle
+        if (lyricsProc.running) return
+        lyricsProc.targetKey = lyricsKey
         lyricsProc.command = cmd
-        lyricsProc.running = false
         lyricsProc.running = true
     }
 
@@ -604,35 +594,11 @@ Scope {
     }
 
     function mediaCmd(cmd) {
-        mediaCtl.command = mediaPlayer.length > 0 ? ["playerctl", "-p", mediaPlayer, cmd] : ["playerctl", cmd]
-        mediaCtl.running = true
-        mediaPoll.restart()
+        mediaService.action(mediaService.globalPlayer, cmd)
     }
 
     function mediaSeek(sec) {
-        const clamped = mediaLen > 0 ? Math.max(0, Math.min(mediaLen, sec)) : Math.max(0, sec)
-        mediaPos = clamped
-        mediaPosAnchor = clamped
-        mediaPosAnchorMs = Date.now()
-        updateActiveLyric()
-        mediaCtl.command = mediaPlayer.length > 0 ? ["playerctl", "-p", mediaPlayer, "position", clamped.toFixed(2)] : ["playerctl", "position", clamped.toFixed(2)]
-        mediaCtl.running = true
-        mediaPoll.restart()
-    }
-
-    Timer {
-        interval: 100
-        running: root.opened && root.hasMedia && root.mediaStatus === "Playing"
-        repeat: true
-        onTriggered: {
-            if (root.mediaPosAnchorMs > 0) {
-                let p = root.mediaPosAnchor + Math.max(0, (Date.now() - root.mediaPosAnchorMs) / 1000.0)
-                if (root.mediaLen > 0)
-                    p = Math.min(p, root.mediaLen)
-                root.mediaPos = p
-                root.updateActiveLyric()
-            }
-        }
+        mediaService.seek(mediaService.globalPlayer, sec)
     }
 
     Timer {
@@ -641,13 +607,6 @@ Scope {
         repeat: true
         triggeredOnStart: true
         onTriggered: root.now = new Date()
-    }
-
-    Timer {
-        id: mediaPoll
-        interval: 350
-        repeat: false
-        onTriggered: root.refresh()
     }
 
     Timer {
@@ -725,7 +684,7 @@ Scope {
 
     Process {
         id: statusProc
-        command: ["/bin/sh", Qt.resolvedUrl("status.sh").toString().replace(/^file:\/\//, "")]
+        command: ["/bin/sh", Qt.resolvedUrl("status.sh").toString().replace(/^file:\/\//, ""), "--skip-media"]
         stdout: StdioCollector {
             onStreamFinished: {
                 const data = {}
@@ -741,12 +700,8 @@ Scope {
     }
 
     Process {
-        id: mediaCtl
-        command: ["playerctl", "status"]
-    }
-
-    Process {
         id: lyricsProc
+        onExited: if (targetKey !== root.lyricsKey) root.fetchLyrics(false)
         property string targetKey: ""
         stdout: StdioCollector {
             onStreamFinished: {

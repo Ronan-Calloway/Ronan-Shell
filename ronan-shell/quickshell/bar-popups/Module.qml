@@ -200,6 +200,13 @@ Scope {
         }
     }
 
+    IpcHandler {
+        target: "bar-popups"
+        function toggle(which: string): void { root.handleCommand((which || "volume") + "|" + Date.now()) }
+        function close(): void { root.closeMode("all") }
+        function isOpen(): string { return root.mode.length > 0 ? root.mode : "0" }
+    }
+
     function runVol(args) {
         volProc.command = ["python3", root.helperPath].concat(args)
         volProc.running = false

@@ -101,32 +101,11 @@
     "on-click": "~/.config/ronan-shell/scripts/quickshell-menu-toggle.sh launcher",
     "tooltip-format": "Applications menu"
   },
-  "custom/db-apps": {
-    "exec": "/usr/bin/python3 ~/.config/ronan-shell/scripts/db-waybar.py",
-    "exec-if": "command -v distrobox >/dev/null 2>&1",
-    "return-type": "json",
-    "interval": 15,
-    "on-click": "~/.config/ronan-shell/scripts/quickshell-menu-toggle.sh db-launcher"
-  },
-  "custom/nix-apps": {
-    "exec": "/usr/bin/python3 ~/.config/ronan-shell/scripts/nix-waybar.py",
-    "exec-if": "command -v nix >/dev/null 2>&1 || [ -d /nix ] || machinectl image-status nixos >/dev/null 2>&1",
-    "return-type": "json",
-    "interval": 15,
-    "on-click": "~/.config/ronan-shell/scripts/quickshell-menu-toggle.sh nix-launcher"
-  },
   "custom/bsd-apps": {
     "exec": "/usr/bin/python3 ~/.config/ronan-shell/scripts/bsd-waybar.py --watch",
     "exec-if": "command -v bsdctl >/dev/null 2>&1 || [ -x \"$HOME/.local/bin/bsdctl\" ]",
     "return-type": "json",
     "on-click": "~/.config/ronan-shell/scripts/quickshell-menu-toggle.sh bsd-launcher"
-  },
-  "custom/kali-apps": {
-    "exec": "/usr/bin/python3 ~/.config/ronan-shell/scripts/kali-waybar.py",
-    "exec-if": "ls \"$HOME/.local/share/applications\"/kali-db-*.desktop >/dev/null 2>&1",
-    "return-type": "json",
-    "interval": 15,
-    "on-click": "~/.config/ronan-shell/scripts/quickshell-menu-toggle.sh kali-launcher"
   },
   "niri/workspaces": {
     "format": "{index}",

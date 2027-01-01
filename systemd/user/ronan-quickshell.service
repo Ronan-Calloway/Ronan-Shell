@@ -1,0 +1,17 @@
+[Unit]
+Description=Ronan Shell Quickshell host
+BindsTo=niri.service
+PartOf=ronan-shell.service graphical-session.target
+After=niri.service ronan-shell.service
+Conflicts=niri-shutdown.target
+ConditionPathExists=%h/.config/ronan-shell/quickshell/shell.qml
+StartLimitIntervalSec=30
+StartLimitBurst=5
+
+[Service]
+Type=exec
+ExecStart=/bin/sh %h/.config/ronan-shell/scripts/quickshell-host-run.sh
+Restart=always
+RestartSec=1
+TimeoutStopSec=5
+OOMScoreAdjust=-500

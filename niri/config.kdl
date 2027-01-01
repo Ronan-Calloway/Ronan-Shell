@@ -13,7 +13,7 @@ gestures {
 }
 
 cursor {
-    xcursor-theme "Rayin-Dragon-Pixel"
+    xcursor-theme "Alpine-Mechanic-Pixel"
     xcursor-size 64
 }
 
@@ -120,32 +120,24 @@ layout {
     // `draw-border-with-background`.
     focus-ring {
         width 2
-        active-gradient from="#4ca6ff" to="#f2a649" angle=45
-        inactive-color "#38456199"
+        active-gradient from="#f07c56" to="#898fd9" angle=45
+        inactive-color "#3c4163aa"
     }
     border {
-        on
-        width 2
-        active-gradient from="#4ca6ff" to="#f2a649" angle=135
-        inactive-color "#4ca6ff50"
-        urgent-color "#f05a65"
+        off
+        width 4
+        active-color   "#707070"
+        inactive-color "#d0d0d0"
+        urgent-color   "#cc4444"
     }
     shadow {
         on
-        softness 14
-        spread 3
-        offset x=0 y=0
-        color "#4ca6ff78"
-        inactive-color "#1f273844"
+        softness 36
+        spread 2
+        offset x=0 y=8
+        color "#00000066"
     }
-    tab-indicator {
-        width 5
-        gap 4
-        length total-proportion=0.72
-        active-color "#00f0ff"
-        inactive-color "#00e5ff44"
-        corner-radius 1
-    }
+
     struts {
     }
 }
@@ -163,7 +155,7 @@ environment {
   XDG_CURRENT_DESKTOP "niri"
   TERMINAL "kitty"
   GTK_THEME "adw-gtk3-dark"
-  XCURSOR_THEME "Rayin-Dragon-Pixel"
+  XCURSOR_THEME "Alpine-Mechanic-Pixel"
   XCURSOR_SIZE "64"
 }
 hotkey-overlay {
@@ -173,64 +165,26 @@ hotkey-overlay {
 prefer-no-csd
 screenshot-path "~/Pictures/tangkapan layar/Screenshot from %Y-%m-%d %H-%M-%S.png"
 animations {
-    slowdown 0.75
+    slowdown 0.9
     workspace-switch {
-        spring damping-ratio=1.0 stiffness=850 epsilon=0.0001
+        spring damping-ratio=0.82 stiffness=680 epsilon=0.0001
     }
     window-open {
-        duration-ms 150
+        duration-ms 160
         curve "ease-out-expo"
-        custom-shader r"
-            vec4 open_color(vec3 coords_geo, vec3 size_geo) {
-                if (coords_geo.x < 0.0 || coords_geo.x > 1.0 || coords_geo.y < 0.0 || coords_geo.y > 1.0) {
-                    return vec4(0.0);
-                }
-                float p = niri_clamped_progress;
-                float sweep = p * 1.12;
-                if (coords_geo.y > sweep) {
-                    return vec4(0.0);
-                }
-                vec3 coords_tex = niri_geo_to_tex * coords_geo;
-                vec4 color = texture2D(niri_tex, coords_tex.st);
-                float edge = smoothstep(sweep - 0.12, sweep, coords_geo.y);
-                vec3 holo = mix(vec3(0.0, 0.941, 1.0), vec3(0.961, 0.902, 0.847), edge);
-                color.rgb = mix(color.rgb, holo, edge * (1.0 - p) * 0.65);
-                color *= smoothstep(0.0, 0.25, p);
-                return color;
-            }
-        "
     }
     window-close {
-        duration-ms 130
+        duration-ms 140
         curve "ease-out-quad"
-        custom-shader r"
-            vec4 close_color(vec3 coords_geo, vec3 size_geo) {
-                if (coords_geo.x < 0.0 || coords_geo.x > 1.0 || coords_geo.y < 0.0 || coords_geo.y > 1.0) {
-                    return vec4(0.0);
-                }
-                float p = niri_clamped_progress;
-                float cut = 1.0 - p * 1.08;
-                if (coords_geo.y > cut) {
-                    return vec4(0.0);
-                }
-                vec3 coords_tex = niri_geo_to_tex * coords_geo;
-                vec4 color = texture2D(niri_tex, coords_tex.st);
-                float edge = smoothstep(cut - 0.12, cut, coords_geo.y);
-                vec3 holo = vec3(0.0, 0.941, 1.0);
-                color.rgb = mix(color.rgb, holo, edge * 0.60);
-                color *= (1.0 - p * 0.85);
-                return color;
-            }
-        "
     }
     horizontal-view-movement {
-        spring damping-ratio=1.0 stiffness=820 epsilon=0.0001
+        spring damping-ratio=0.84 stiffness=620 epsilon=0.0001
     }
     window-movement {
-        spring damping-ratio=1.0 stiffness=820 epsilon=0.0001
+        spring damping-ratio=0.82 stiffness=620 epsilon=0.0001
     }
     window-resize {
-        spring damping-ratio=1.0 stiffness=820 epsilon=0.0001
+        spring damping-ratio=0.84 stiffness=620 epsilon=0.0001
     }
     config-notification-open-close {
         spring damping-ratio=0.72 stiffness=900 epsilon=0.001
@@ -248,7 +202,7 @@ animations {
 // https://github.com/YaLTeR/niri/wiki/Configuration:-Window-Rules
 // Global macOS rounded corners & subtle transparency (no blur) for all windows.
 window-rule {
-    geometry-corner-radius 6
+    geometry-corner-radius 14
     clip-to-geometry true
     draw-border-with-background false
     opacity 0.92
@@ -367,12 +321,12 @@ binds {
     Mod+Space hotkey-overlay-title="Minimal App Launcher" { spawn "/home/ronancalloway/.config/ronan-shell/scripts/quickshell-mini-launcher-toggle.sh"; }
     Mod+D hotkey-overlay-title="Ronan App Menu" { spawn "/home/ronancalloway/.config/ronan-shell/scripts/quickshell-menu-toggle.sh" "launcher"; }
     Mod+A hotkey-overlay-title="App Grid (Bento)" { spawn "/home/ronancalloway/.config/ronan-shell/scripts/quickshell-app-grid-toggle.sh" "home"; }
-    Mod+N hotkey-overlay-title="Notification & Calendar Center" { spawn "/home/ronancalloway/.config/ronan-shell/scripts/ronan-ctl" "toggle" "center"; }
-    Mod+S hotkey-overlay-title="Quick Settings Panel" { spawn "/home/ronancalloway/.config/ronan-shell/scripts/ronan-ctl" "toggle" "quick-settings"; }
-    Mod+Shift+S hotkey-overlay-title="Ronan Shell Settings (or Mod+,)" { spawn "/home/ronancalloway/.config/ronan-shell/scripts/ronan-ctl" "toggle" "ronan-settings"; }
-    Mod+Comma hotkey-overlay-title=null { spawn "/home/ronancalloway/.config/ronan-shell/scripts/ronan-ctl" "toggle" "ronan-settings"; }
+    Mod+N hotkey-overlay-title="Notification & Calendar Center" { spawn "/home/ronancalloway/.config/ronan-shell/scripts/quickshell-dashboard-toggle.sh"; }
+    Mod+S hotkey-overlay-title="Quick Settings Panel" { spawn "/home/ronancalloway/.config/ronan-shell/scripts/quickshell-quick-settings-toggle.sh"; }
+    Mod+Shift+S hotkey-overlay-title="Ronan Shell Settings (or Mod+,)" { spawn "/home/ronancalloway/.config/ronan-shell/scripts/quickshell-settings-toggle.sh"; }
+    Mod+Comma hotkey-overlay-title=null { spawn "/home/ronancalloway/.config/ronan-shell/scripts/quickshell-settings-toggle.sh"; }
     Mod+Shift+T hotkey-overlay-title="Theme & Wallpaper Carousel (Wallswitch)" { spawn "/home/ronancalloway/.local/bin/wallswitch" "carousel"; }
-    Mod+Alt+T hotkey-overlay-title="Open Shell Themes Gallery" { spawn "/home/ronancalloway/.config/ronan-shell/scripts/ronan-ctl" "toggle" "ronan-settings" "themes"; }
+    Mod+Alt+T hotkey-overlay-title="Open Shell Themes Gallery" { spawn "/home/ronancalloway/.config/ronan-shell/scripts/quickshell-settings-toggle.sh" "themes"; }
     Mod+T hotkey-overlay-title="Open Terminal (Kitty / Mod+Enter)" { spawn "kitty"; }
     Mod+Return hotkey-overlay-title=null { spawn "kitty"; }
     Mod+E hotkey-overlay-title="File Manager (Dolphin)" { spawn "dolphin"; }
@@ -461,6 +415,10 @@ binds {
 
 // Ronan Shell native backdrop blur (niri 26.04+).
 layer-rule {
+    match namespace="^ronan-topbar$"
+    opacity 0.98
+}
+layer-rule {
     match namespace="^waybar$"
     opacity 0.95
     background-effect {
@@ -475,23 +433,23 @@ layer-rule {
     opacity 0.96
     background-effect {
         blur true
-        noise 0.0
+        noise 0.02
         saturation 1.08
     }
 }
 layer-rule {
     match namespace="^ronan-notifications$"
-    geometry-corner-radius 5
+    geometry-corner-radius 18
     opacity 0.98
     background-effect {
         blur true
-        noise 0.0
+        noise 0.02
         saturation 1.08
     }
 }
 layer-rule {
     match namespace="^ronan-dock$"
-    geometry-corner-radius 6
+    geometry-corner-radius 20
     opacity 0.98
 }
 layer-rule {
@@ -513,7 +471,7 @@ layer-rule {
 
 layer-rule {
     match namespace="^ronan-widget-"
-    geometry-corner-radius 4
+    geometry-corner-radius 20
     opacity 0.96
 }
 
@@ -523,7 +481,7 @@ layer-rule {
     opacity 0.96
     background-effect {
         blur true
-        noise 0.0
+        noise 0.02
         saturation 1.08
     }
 }
@@ -532,57 +490,127 @@ layer-rule {
     opacity 0.96
     background-effect {
         blur true
-        noise 0.0
+        noise 0.02
         saturation 1.08
     }
 }
 layer-rule {
-    match namespace="^ronan-center$"
-    geometry-corner-radius 6
-    opacity 0.96
+    match namespace="^ronan-qs-app-grid$"
+    opacity 1.0
     background-effect {
         blur true
-        noise 0.0
+        xray false
+        noise 0.02
+        saturation 1.12
+    }
+}
+layer-rule {
+    match namespace="^ronan-qs-menus$"
+    opacity 1.0
+    background-effect {
+        blur true
+        xray false
+        noise 0.02
+        saturation 1.12
+    }
+}
+layer-rule {
+    match namespace="^ronan-qs-mini-launcher$"
+    opacity 1.0
+    background-effect {
+        blur true
+        xray false
+        noise 0.02
+        saturation 1.12
+    }
+}
+layer-rule {
+    match namespace="^ronan-dashboard$"
+    opacity 1.0
+    background-effect {
+        blur true
+        xray false
+        noise 0.02
+        saturation 1.12
+    }
+}
+layer-rule {
+    match namespace="^ronan-rpg-quick-settings$"
+    opacity 1.0
+    background-effect {
+        blur true
+        xray false
+        noise 0.02
+        saturation 1.12
+    }
+}
+layer-rule {
+    match namespace="^ronan-qs-wifi-popup$"
+    opacity 1.0
+    background-effect {
+        blur true
+        xray false
+        noise 0.02
+        saturation 1.12
+    }
+}
+layer-rule {
+    match namespace="^ronan-qs-volume-popup$"
+    opacity 1.0
+    background-effect {
+        blur true
+        xray false
+        noise 0.02
+        saturation 1.12
+    }
+}
+layer-rule {
+    match namespace="^ronan-center$"
+    geometry-corner-radius 24
+    opacity 1.0
+    background-effect {
+        blur true
+        noise 0.02
         saturation 1.08
     }
 }
 layer-rule {
     match namespace="^ronan-quick-settings$"
-    geometry-corner-radius 6
+    geometry-corner-radius 26
     opacity 0.98
     background-effect {
         blur true
-        noise 0.0
+        noise 0.02
         saturation 1.08
     }
 }
 layer-rule {
     match namespace="^ronan-wifi-popup$"
-    geometry-corner-radius 6
+    geometry-corner-radius 24
     opacity 0.98
     background-effect {
         blur true
-        noise 0.0
+        noise 0.02
         saturation 1.08
     }
 }
 layer-rule {
     match namespace="^ronan-bluetooth-popup$"
-    geometry-corner-radius 6
+    geometry-corner-radius 24
     opacity 0.98
     background-effect {
         blur true
-        noise 0.0
+        noise 0.02
         saturation 1.08
     }
 }
 layer-rule {
     match namespace="^ronan-osd$"
-    geometry-corner-radius 5
+    geometry-corner-radius 99
     opacity 0.98
     background-effect {
         blur true
-        noise 0.0
+        noise 0.02
         saturation 1.08
     }
 }
@@ -592,7 +620,7 @@ layer-rule {
     opacity 0.98
     background-effect {
         blur true
-        noise 0.0
+        noise 0.02
         saturation 1.08
     }
 }
@@ -612,7 +640,7 @@ layer-rule {
     opacity 0.98
     background-effect {
         blur true
-        noise 0.0
+        noise 0.015
         saturation 1.08
     }
 }
@@ -626,17 +654,17 @@ layer-rule {
     opacity 0.98
     background-effect {
         blur true
-        noise 0.0
+        noise 0.02
         saturation 1.08
     }
 }
 layer-rule {
     match namespace="^ronan-cyber-launcher$"
-    geometry-corner-radius 6
+    geometry-corner-radius 16
     opacity 0.98
     background-effect {
         blur true
-        noise 0.0
+        noise 0.02
         saturation 1.08
     }
 }
@@ -646,7 +674,7 @@ layer-rule {
     opacity 0.96
     background-effect {
         blur true
-        noise 0.0
+        noise 0.02
         saturation 1.08
     }
 }

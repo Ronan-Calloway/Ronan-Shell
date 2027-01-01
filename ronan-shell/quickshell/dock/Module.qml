@@ -10,6 +10,10 @@ import Quickshell.Wayland
 Scope {
     id: root
 
+    property var niriService: null
+    property var desktopAppService: null
+    readonly property bool nativeMode: Boolean(niriService && desktopAppService)
+
     readonly property string palettePath: Quickshell.env("HOME") + "/.cache/ronan-shell/wallswitch-palette.json"
     readonly property string dockDir: Quickshell.env("HOME") + "/.config/ronan-shell/quickshell/dock"
     readonly property string scriptsDir: Quickshell.env("HOME") + "/.config/ronan-shell/scripts"
@@ -116,7 +120,49 @@ Scope {
         execProc.running = true
     }
 
+    function syncNativeDock() {
+        if (!root.nativeMode || root.dragIdx !== -1) return
+        const items = root.desktopAppService.buildDockItems(root.niriService.windows)
+        root.dockItems = items
+        if (root.launchingId.length > 0) {
+            for (let i = 0; i < items.length; i++) {
+                if ((items[i].id === root.launchingId || items[i].exec === root.launchingId) && items[i].running) {
+                    root.launchingId = ""
+                    launchTimer.stop()
+                    break
+                }
+            }
+        }
+    }
+
+    Connections {
+        target: root.niriService
+        enabled: root.nativeMode
+        function onWindowsChanged() { root.syncNativeDock() }
+    }
+
+    Connections {
+        target: root.desktopAppService
+        enabled: root.nativeMode
+        function onPinIdsChanged() { root.syncNativeDock() }
+        function onCatalogRevChanged() { root.syncNativeDock() }
+    }
+
+    Component.onCompleted: {
+        if (root.nativeMode) root.syncNativeDock()
+    }
+
     function refreshDock(args) {
+        if (root.nativeMode) {
+            const a = args || []
+            if (a.length >= 3 && a[0] === "--move-id") {
+                root.desktopAppService.movePin(a[1], a[2])
+            } else if (a.length >= 2 && (a[0] === "--pin" || a[0] === "--unpin")) {
+                root.desktopAppService.togglePin(a[1])
+            }
+            root.syncNativeDock()
+            return
+        }
         dockMutateProc.command = ["python3", root.dockDir + "/dock_data.py"].concat(args || [])
         dockMutateProc.running = false
         dockMutateProc.running = true
@@ -138,11 +184,11 @@ Scope {
         id: execProc
     }
 
-    // Event-driven long-lived watcher (zero polling CPU)
+    // Event-driven long-lived watcher (fallback only when standalone without native services)
     Process {
         id: dockWatchProc
         command: ["python3", root.dockDir + "/dock_data.py", "--watch"]
-        running: true
+        running: !root.nativeMode
         stdout: SplitParser {
             onRead: data => {
                 if (root.dragIdx !== -1 || !data || data.trim().length === 0) return

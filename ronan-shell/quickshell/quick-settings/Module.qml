@@ -145,13 +145,19 @@ Scope {
     property bool hasTorch: false
 
     // ---- Media mini card ----
-    property bool hasMedia: false
-    property string mediaStatus: ""
-    property string mediaArtist: ""
-    property string mediaTitle: ""
-    property string mediaArt: ""
-    property real mediaPos: 0
-    property real mediaLen: 0
+    required property var mediaService
+    property var notificationService: null
+    property var systemService: null
+    property var onOpenSettings: null
+    property var onOpenWifiPopup: null
+    readonly property var media: mediaService.snapshot(mediaService.globalPlayer)
+    readonly property bool hasMedia: media.title.length > 0 || media.artist.length > 0
+    readonly property string mediaStatus: media.status
+    readonly property string mediaArtist: media.artist
+    readonly property string mediaTitle: media.title
+    readonly property string mediaArt: media.art
+    readonly property real mediaPos: media.position
+    readonly property real mediaLen: media.length
     readonly property real mediaProgress: mediaLen > 0 ? Math.max(0, Math.min(1, mediaPos / mediaLen)) : 0
 
     // ---- Notifications & mixer ----
@@ -482,7 +488,6 @@ Scope {
     function refreshAll() {
         root.refreshFast()
         root.refreshSlow()
-        root.refreshMedia()
         root.refreshNotifs()
         if (root.mixerOpen)
             root.refreshMixer()
@@ -496,15 +501,79 @@ Scope {
         if (!slowProc.running)
             slowProc.running = true
     }
-    function refreshMedia() {
-        if (!mediaProc.running)
-            mediaProc.running = true
+    function syncNativeNotifs() {
+        if (!root.notificationService) return
+        root.dndOn = root.notificationService.dnd
+        const hist = root.notificationService.history || []
+        notifModel.clear()
+        for (let i = 0; i < hist.length; i++) {
+            const it = hist[i]
+            if (!it) continue
+            const acts = (it.actions || []).map(a => ({ key: a.id, label: a.label }))
+            notifModel.append({
+                notifId: Number(it.id),
+                app: String(it.app || "Notification"),
+                summary: String(it.summary || ""),
+                body: String(it.body || ""),
+                iconPath: String(it.appIcon || ""),
+                imagePath: String(it.image || ""),
+                hasReply: Boolean(it.hasInlineReply),
+                actionsJson: JSON.stringify(acts)
+            })
+        }
     }
+
+    function syncNativeMixer() {
+        if (!root.systemService) return
+        root.mixerLoading = false
+        root.mixerOutPct = root.systemService.volumePct
+        root.mixerOutMuted = root.systemService.volumeMuted
+        root.mixerMicPct = root.systemService.micPct
+        root.mixerMicMuted = root.systemService.micMuted
+        mixerApps.clear()
+        const streams = root.systemService.audioStreams || []
+        for (let i = 0; i < streams.length; i++) {
+            const s = streams[i]
+            mixerApps.append({
+                sid: Number(s.id),
+                app: String(s.name || ("Stream #" + s.id)),
+                media: String(s.media || ""),
+                pct: Math.max(0, Math.min(200, Math.round(Number(s.volume) || 0))),
+                muted: Boolean(s.muted)
+            })
+        }
+    }
+
+    Connections {
+        target: root.notificationService
+        enabled: Boolean(root.notificationService)
+        function onHistoryChanged() { root.syncNativeNotifs() }
+        function onDndChanged() { root.dndOn = root.notificationService.dnd }
+    }
+
+    Connections {
+        target: root.systemService
+        enabled: Boolean(root.systemService)
+        function onAudioStreamsChanged() { if (root.mixerOpen) root.syncNativeMixer() }
+        function onVolumePctChanged() { if (root.mixerOpen) root.mixerOutPct = root.systemService.volumePct }
+        function onVolumeMutedChanged() { if (root.mixerOpen) root.mixerOutMuted = root.systemService.volumeMuted }
+        function onMicPctChanged() { if (root.mixerOpen) root.mixerMicPct = root.systemService.micPct }
+        function onMicMutedChanged() { if (root.mixerOpen) root.mixerMicMuted = root.systemService.micMuted }
+    }
+
     function refreshNotifs() {
+        if (root.notificationService) {
+            root.syncNativeNotifs()
+            return
+        }
         if (!notifListProc.running)
             notifListProc.running = true
     }
     function refreshMixer() {
+        if (root.systemService) {
+            root.syncNativeMixer()
+            return
+        }
         root.mixerLoading = true
         if (!mixerProc.running)
             mixerProc.running = true
@@ -648,27 +717,6 @@ Scope {
         root.hasTorch = d.has_torch === "1"
     }
 
-    function applyMedia(raw) {
-        const line = (raw || "").split("\n")[0] || ""
-        if (line.trim().length === 0) {
-            root.hasMedia = false
-            root.mediaStatus = ""
-            root.mediaArtist = ""
-            root.mediaTitle = ""
-            root.mediaArt = ""
-            root.mediaPos = 0
-            root.mediaLen = 0
-            return
-        }
-        const p = line.split("\t")
-        root.mediaStatus = (p[0] || "").trim()
-        root.mediaArtist = (p[1] || "").trim()
-        root.mediaTitle = (p[2] || "").trim()
-        root.mediaArt = (p[3] || "").trim()
-        root.mediaPos = parseFloat(p[4] || "0") || 0
-        root.mediaLen = parseFloat(p[5] || "0") || 0
-        root.hasMedia = root.mediaTitle.length > 0 || root.mediaArtist.length > 0
-    }
 
     function applyNotifs(raw) {
         let items = []
@@ -858,12 +906,20 @@ Scope {
 
     function openSettings() {
         root.close()
-        Quickshell.execDetached([root.ctlPath, "toggle", "ronan-settings"])
+        if (root.onOpenSettings) {
+            root.onOpenSettings("")
+            return
+        }
+        Quickshell.execDetached(["/bin/sh", root.homeDir + "/.config/ronan-shell/scripts/quickshell-settings-toggle.sh"])
     }
 
     function openThemes() {
         root.close()
-        Quickshell.execDetached([root.ctlPath, "toggle", "ronan-settings", "themes"])
+        if (root.onOpenSettings) {
+            root.onOpenSettings("themes")
+            return
+        }
+        Quickshell.execDetached(["/bin/sh", root.homeDir + "/.config/ronan-shell/scripts/quickshell-settings-toggle.sh", "themes"])
     }
 
     // ---- Connectivity tiles ----
@@ -904,7 +960,11 @@ Scope {
             return
         lastWifiPopupMs = t
         root.close()
-        Quickshell.execDetached([root.ctlPath, "toggle", "wifi-popup"])
+        if (root.onOpenWifiPopup) {
+            root.onOpenWifiPopup()
+            return
+        }
+        Quickshell.execDetached(["/bin/sh", root.homeDir + "/.config/ronan-shell/scripts/quickshell-bar-popup.sh", "wifi"])
     }
 
     function onBtClicked() {
@@ -948,6 +1008,10 @@ Scope {
 
     function toggleDnd() {
         root.dndOn = !root.dndOn
+        if (root.notificationService) {
+            root.notificationService.setDnd(root.dndOn)
+            return
+        }
         Quickshell.execDetached([
             "/usr/bin/python3", Qt.resolvedUrl("notif-action.py").toString().replace(/^file:\/\//, ""),
             "dnd", root.dndOn ? "1" : "0"
@@ -1073,16 +1137,17 @@ Scope {
 
     // ---- Media ----
     function mediaAction(action) {
-        Quickshell.execDetached(["/bin/sh", "-c", "playerctl -p spotify \"$1\" 2>/dev/null || playerctl \"$1\"", "_", action])
-        if (action === "play-pause")
-            root.mediaStatus = root.mediaStatus === "Playing" ? "Paused" : "Playing"
-        mediaDelay.restart()
+        mediaService.action(mediaService.globalPlayer, action)
     }
 
     // ---- Notifications ----
     function dismissNotif(id) {
         if (id < 0)
             return
+        if (root.notificationService) {
+            root.notificationService.dismissHistory(id)
+            return
+        }
         for (let i = 0; i < notifModel.count; i++) {
             if (notifModel.get(i).notifId === id) {
                 notifModel.remove(i)
@@ -1097,6 +1162,10 @@ Scope {
     }
 
     function clearNotifs() {
+        if (root.notificationService) {
+            root.notificationService.clearAll()
+            return
+        }
         notifModel.clear()
         Quickshell.execDetached([
             "/usr/bin/python3", Qt.resolvedUrl("notif-action.py").toString().replace(/^file:\/\//, ""), "clear"
@@ -1110,6 +1179,11 @@ Scope {
         const trimmed = String(text || "").trim()
         if (trimmed.length === 0)
             return
+        if (root.notificationService) {
+            root.notificationService.sendReply(id, trimmed)
+            root.notificationService.dismissHistory(id)
+            return
+        }
         Quickshell.execDetached([
             "/usr/bin/python3", Qt.resolvedUrl("notif-action.py").toString().replace(/^file:\/\//, ""),
             "reply", String(id), trimmed
@@ -1120,6 +1194,11 @@ Scope {
     function notifAction(id, key) {
         if (id < 0 || !key)
             return
+        if (root.notificationService) {
+            root.notificationService.invokeAction(id, String(key))
+            root.notificationService.dismissHistory(id)
+            return
+        }
         Quickshell.execDetached([
             "/usr/bin/python3", Qt.resolvedUrl("notif-action.py").toString().replace(/^file:\/\//, ""),
             "action", String(id), String(key)
@@ -1203,13 +1282,6 @@ Scope {
         onTriggered: root.refreshSlow()
     }
     Timer {
-        id: mediaPoll
-        interval: 3000
-        running: root.opened
-        repeat: true
-        onTriggered: root.refreshMedia()
-    }
-    Timer {
         id: notifPoll
         interval: 4500
         running: root.opened
@@ -1219,7 +1291,6 @@ Scope {
 
     Timer { id: fastDelay; interval: 180; repeat: false; onTriggered: root.refreshFast() }
     Timer { id: slowDelay; interval: 700; repeat: false; onTriggered: root.refreshSlow() }
-    Timer { id: mediaDelay; interval: 340; repeat: false; onTriggered: root.refreshMedia() }
     Timer { id: notifDelay; interval: 220; repeat: false; onTriggered: root.refreshNotifs() }
     Timer { id: wifiClickTimer; interval: 240; repeat: false; onTriggered: root.commitWifiToggle() }
     Timer { id: btClickTimer; interval: 240; repeat: false; onTriggered: root.commitBtToggle() }
@@ -1241,14 +1312,6 @@ Scope {
         command: ["/bin/sh", Qt.resolvedUrl("state-slow.sh").toString().replace(/^file:\/\//, "")]
         stdout: StdioCollector {
             onStreamFinished: root.applySlow(text)
-        }
-    }
-
-    Process {
-        id: mediaProc
-        command: ["/bin/sh", Qt.resolvedUrl("media.sh").toString().replace(/^file:\/\//, "")]
-        stdout: StdioCollector {
-            onStreamFinished: root.applyMedia(text)
         }
     }
 
@@ -1774,7 +1837,7 @@ Scope {
                                                     Image {
                                                         id: mediaArtImg
                                                         anchors.fill: parent
-                                                        source: root.mediaArt.length > 0 ? "file://" + root.mediaArt : ""
+                                                        source: root.mediaArt
                                                         fillMode: Image.PreserveAspectCrop
                                                         asynchronous: true
                                                         smooth: true
