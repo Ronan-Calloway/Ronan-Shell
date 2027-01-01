@@ -165,14 +165,22 @@ Scope {
 
     function selectMediaSource(src) {
         if (!src || src === rootRef.mediaSource) return
-        rootRef.mediaSource = src
-        rootRef.restartTelemetry()
+        if (rootRef.selectMediaSource) rootRef.selectMediaSource(src)
+        else if (rootRef.mediaService && rootRef.mediaService.selectSource) rootRef.mediaService.selectSource(src)
     }
+
+    readonly property var media: rootRef.media || ({
+        title: rootRef.stats.media?.title || "",
+        artist: rootRef.stats.media?.artist || "",
+        label: rootRef.stats.media?.player_label || "",
+        position: rootRef.smoothMediaPos || rootRef.stats.media?.pos || 0,
+        length: rootRef.stats.media?.len || 0
+    })
 
     // Build dynamic 1-click player source list: AUTO + every detected MPRIS player
     readonly property var sourceTabs: {
         const list = [{ id: "auto", label: "AUTO" }]
-        const detected = (rootRef.stats && Array.isArray(rootRef.stats.players)) ? rootRef.stats.players : []
+        const detected = rootRef.mediaSources || rootRef.stats.players || []
         for (let i = 0; i < detected.length; i++) {
             const p = detected[i]
             if (p && p.id && p.label) {
@@ -663,7 +671,7 @@ Scope {
                 anchors.right: parent.right
                 y: 26
                 width: parent.width
-                text: rootRef.hasMedia ? rootRef.stats.media.title : "NO TRACK · IDLE"
+                text: rootRef.hasMedia ? hud.media.title : "NO TRACK · IDLE"
                 color: hud.inkFor(hud.cfgMedia.tone)
                 shadowColor: hud.shadowFor(hud.cfgMedia.tone)
                 fontSize: 17
@@ -713,10 +721,10 @@ Scope {
                     hAlign: Text.AlignRight
                     text: {
                         if (!rootRef.hasMedia) return "IDLE"
-                        const plbl = (rootRef.stats.media && rootRef.stats.media.player_label) ? String(rootRef.stats.media.player_label) : ""
-                        const art = (rootRef.stats.media && rootRef.stats.media.artist) ? rootRef.stats.media.artist : ""
-                        const pos = rootRef.fmtTime(rootRef.smoothMediaPos || (rootRef.stats.media ? rootRef.stats.media.pos : 0))
-                        const len = rootRef.fmtTime(rootRef.stats.media ? rootRef.stats.media.len : 0)
+                        const plbl = hud.media.label
+                        const art = hud.media.artist
+                        const pos = rootRef.fmtTime(hud.media.position)
+                        const len = rootRef.fmtTime(hud.media.length)
                         const head = art ? art : plbl
                         return (head ? head + " · " : "") + pos + " / " + len
                     }
@@ -734,9 +742,9 @@ Scope {
                 width: parent.width
                 height: 16
 
-                readonly property real len: (rootRef.stats.media && rootRef.stats.media.len > 0) ? rootRef.stats.media.len : 1
-                readonly property real pos: rootRef.smoothMediaPos || ((rootRef.stats.media && rootRef.stats.media.pos) ? rootRef.stats.media.pos : 0)
-                readonly property real frac: rootRef.hasMedia ? Math.max(0, Math.min(1, pos / len)) : 0
+                readonly property real len: hud.media.length
+                readonly property real pos: hud.media.position
+                readonly property real frac: rootRef.hasMedia && len > 0 ? Math.max(0, Math.min(1, pos / len)) : 0
 
                 Rectangle {
                     visible: rootRef.hasMedia

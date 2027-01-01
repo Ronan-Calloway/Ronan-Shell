@@ -6265,12 +6265,15 @@ def _signal_pid_file(filename, sig):
 
 
 def reload_shell_daemons(cfg=None):
-    """Live-reload Waybar and all persistent GTK/Cairo daemons."""
+    """Live-reload native Quickshell host and any optional legacy GTK/Waybar daemons."""
     import shell_config
 
     invalidate_cache()
     cfg = cfg or shell_config.load_settings()
     shell_config.apply_bar_settings(cfg)
+    qs_host = os.path.join(ronan_common.CONFIG_DIR, "quickshell")
+    if os.path.exists("/usr/bin/qs") and os.path.isfile(os.path.join(qs_host, "shell.qml")):
+        ronan_common.run_output("/usr/bin/qs", "-p", qs_host, "ipc", "call", "theme", "reload")
     ronan_common.send_popup_cmd("reload-theme")
     if not ronan_common.send_daemon_cmd("reload-theme"):
         _signal_pid_file("widgets.pid", signal.SIGUSR1)

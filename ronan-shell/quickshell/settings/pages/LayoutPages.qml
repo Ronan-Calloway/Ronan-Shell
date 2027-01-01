@@ -103,17 +103,14 @@ Item {
                         { k: "show_clock", t: "Clock", d: "Center date & time readout" },
                         { k: "show_sysmon", t: "System Telemetry", d: "CPU, GPU, RAM and thermal readout" },
                         { k: "show_hermes", t: "Hermes Status", d: "Companion daemon status pill" },
-                        { k: "show_db_apps", t: "DB Apps", d: "Distrobox container switcher" },
-                        { k: "show_nix_apps", t: "NixApps", d: "NixOS systemd-nspawn launcher" },
-                        { k: "show_bsd_apps", t: "BSD Apps", d: "FreeBSD WSL2 VM hierarchical X11 app menu" },
-                        { k: "show_kali_apps", t: "Kali Apps", d: "Standalone Kali Linux pentest app menu pill" }
+                        { k: "show_bsd_apps", t: "BSD Apps", d: "FreeBSD VM hierarchical X11 app menu" }
                     ]
                     delegate: SettingRow {
                         required property var modelData
                         required property int index
                         title: modelData.t
                         description: modelData.d
-                        isLast: index === 7
+                        isLast: index === 4
                         textColor: root.cText; descColor: root.cSub; dividerColor: root.cDivider
                         ToggleSwitch {
                             checked: Boolean(root.cfgBar(modelData.k, true))
@@ -579,15 +576,12 @@ Item {
 
                 Repeater {
                     model: [
-                        { k: "show_db_apps", t: "Distrobox Bar Pill", d: "Show multi-distro icon badges on top bar" },
-                        { k: "show_nix_apps", t: "Nix Bar Pill", d: "Show Nix applications launcher on top bar" },
-                        { k: "show_bsd_apps", t: "FreeBSD Bar Pill", d: "Show bsdctl FreeBSD VM launcher on top bar" },
-                        { k: "show_kali_apps", t: "Kali Linux Bar Pill", d: "Show standalone Kali Linux pentest tools pill on top bar" }
+                        { k: "show_bsd_apps", t: "FreeBSD Bar Pill", d: "Show bsdctl FreeBSD VM launcher on top bar" }
                     ]
                     delegate: SettingRow {
                         required property var modelData
                         required property int index
-                        title: modelData.t; description: modelData.d; isLast: index === 3
+                        title: modelData.t; description: modelData.d; isLast: index === 0
                         textColor: root.cText; descColor: root.cSub; dividerColor: root.cDivider
                         ToggleSwitch {
                             checked: Boolean(root.cfgBar(modelData.k, true))
@@ -611,16 +605,13 @@ Item {
                         { id: "mini-launcher", t: "Mini / Cyber Launcher", d: "Fast fuzzy command palette (Mod+Space)", b: "Open Palette", pri: false },
                         { id: "dashboard", t: "Control Center / Dashboard", d: "Media, lyrics, perf & weather drawer (Mod+N)", b: "Open Dashboard", pri: false },
                         { id: "quick-settings", t: "Quick Settings Panel", d: "Audio, Wi-Fi, Bluetooth, DND & power (Mod+S)", b: "Open Panel", pri: false },
-                        { id: "kali-launcher", t: "Kali Tools Menu", d: "Hierarchical 01-15 Kali Linux pentest app menu", b: "Open Kali", pri: false },
-                        { id: "db-launcher", t: "Distrobox Apps", d: "Launch isolated apps across containers", b: "Open DB", pri: false },
-                        { id: "nix-launcher", t: "Nix Apps", d: "Browse software installed in your Nix profile", b: "Open Nix", pri: false },
                         { id: "bsd-launcher", t: "FreeBSD VM Apps", d: "Browse X11 GUI apps from bsdctl FreeBSD VM", b: "Open BSD", pri: false },
                         { id: "fly-pie-settings", t: "Fly-Pie Radial Editor", d: "Configure radial categories, rings & shortcuts", b: "Open Editor", pri: false }
                     ]
                     delegate: SettingRow {
                         required property var modelData
                         required property int index
-                        title: modelData.t; description: modelData.d; isLast: index === 9
+                        title: modelData.t; description: modelData.d; isLast: index === 6
                         textColor: root.cText; descColor: root.cSub; dividerColor: root.cDivider
                         ActionButton {
                             text: modelData.b

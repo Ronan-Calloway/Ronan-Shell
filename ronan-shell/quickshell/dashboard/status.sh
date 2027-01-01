@@ -122,7 +122,7 @@ media_album=""
 media_art=""
 media_pos=""
 media_len=""
-if command -v playerctl >/dev/null 2>&1; then
+if [ "${1:-}" != "--skip-media" ] && command -v playerctl >/dev/null 2>&1; then
     # Block browser/YouTube players; prioritize special local MP3 & dedicated music apps
     chosen_player=""
     fallback_player=""

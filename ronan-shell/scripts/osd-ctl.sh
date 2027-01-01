@@ -2,11 +2,18 @@
 set -eu
 
 action="${1:-}"
+config="$HOME/.config/ronan-shell"
 runtime="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/ronan-shell"
 fifo="$runtime/osd.fifo"
-scripts="$HOME/.config/ronan-shell/scripts"
+scripts="$config/scripts"
+qs_host="$config/quickshell"
 
-ensure_osd() {
+osd_backend="quickshell"
+if [ -r "$config/osd-backend" ]; then
+    osd_backend=$(tr -d '[:space:]' < "$config/osd-backend" 2>/dev/null || printf 'quickshell')
+fi
+
+ensure_gtk_osd() {
     if [ -p "$fifo" ] && [ -f "$runtime/daemon.pid" ]; then
         dpid=$(cat "$runtime/daemon.pid" 2>/dev/null || true)
         if [ -n "${dpid:-}" ] && kill -0 "$dpid" 2>/dev/null; then
@@ -16,19 +23,11 @@ ensure_osd() {
     if ! pgrep -u "$(id -u)" -f "^/usr/bin/python3 .*/ronan-shell/scripts/osd\\.py" >/dev/null 2>&1; then
         mkdir -p "$runtime"
         /usr/bin/python3 "$scripts/osd.py" >/dev/null 2>&1 &
-        # Wait briefly for FIFO creation on cold start
         i=0
         while [ ! -p "$fifo" ] && [ "$i" -lt 20 ]; do
             sleep 0.05
             i=$((i + 1))
         done
-    fi
-}
-
-send_osd() {
-    ensure_osd
-    if [ -p "$fifo" ]; then
-        printf '%s\n' "$1" > "$fifo" 2>/dev/null || true
     fi
 }
 
@@ -56,17 +55,26 @@ esac
 case "$action" in
     vol-*)
         out=$(wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null || true)
-        # Format: "Volume: 0.45" or "Volume: 0.45 [MUTED]"
         pct=$(printf '%s' "$out" | awk '{for(i=1;i<=NF;i++) if($i ~ /^[0-9.]+$/){printf "%d", ($i*100)+0.5; exit}}')
-        muted=0
+        muted_bool="false"
+        muted_num=0
         case "$out" in
-            *MUTED*) muted=1 ;;
+            *MUTED*) muted_bool="true"; muted_num=1 ;;
         esac
-        send_osd "volume ${pct:-0} $muted"
+        if [ "$osd_backend" = "quickshell" ] && [ -x /usr/bin/qs ]; then
+            timeout 1s /usr/bin/qs -p "$qs_host" ipc call osd showVolume "${pct:-0}" "$muted_bool" >/dev/null 2>&1 || true
+        else
+            ensure_gtk_osd
+            [ -p "$fifo" ] && printf 'volume %s %s\n' "${pct:-0}" "$muted_num" > "$fifo" 2>/dev/null || true
+        fi
         ;;
     bri-*)
         pct=$(brightnessctl -m 2>/dev/null | awk -F, '{gsub(/%/, "", $4); print $4; exit}')
-        send_osd "brightness ${pct:-0}"
+        if [ "$osd_backend" = "quickshell" ] && [ -x /usr/bin/qs ]; then
+            timeout 1s /usr/bin/qs -p "$qs_host" ipc call osd showBrightness "${pct:-0}" >/dev/null 2>&1 || true
+        else
+            ensure_gtk_osd
+            [ -p "$fifo" ] && printf 'brightness %s\n' "${pct:-0}" > "$fifo" 2>/dev/null || true
+        fi
         ;;
 esac
-

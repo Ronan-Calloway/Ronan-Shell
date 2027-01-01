@@ -23,9 +23,6 @@ Scope {
     readonly property string menuScriptPath: Qt.resolvedUrl("menu_data.py").toString().replace(/^file:\/\//, "")
 
     FileView { id: cfLauncher; path: root.cacheDir + "/menu-cache-launcher.json"; watchChanges: false; blockLoading: true; printErrors: false }
-    FileView { id: cfKali;     path: root.cacheDir + "/menu-cache-kali-launcher.json"; watchChanges: false; blockLoading: true; printErrors: false }
-    FileView { id: cfDb;       path: root.cacheDir + "/menu-cache-db-launcher.json"; watchChanges: false; blockLoading: true; printErrors: false }
-    FileView { id: cfNix;      path: root.cacheDir + "/menu-cache-nix-launcher.json"; watchChanges: false; blockLoading: true; printErrors: false }
     FileView { id: cfBsd;      path: root.cacheDir + "/menu-cache-bsd-launcher.json"; watchChanges: false; blockLoading: true; printErrors: false }
 
     FileView {
@@ -177,9 +174,6 @@ Scope {
     }
 
     function defaultMetaFor(kind) {
-        if (kind === "kali-launcher") return { title: "Kali Linux Tools", glyph: "" }
-        if (kind === "db-launcher") return { title: "Distrobox Containers", glyph: "󰆦" }
-        if (kind === "nix-launcher") return { title: "NixOS", glyph: "" }
         if (kind === "bsd-launcher") return { title: "FreeBSD VMs", glyph: "" }
         return { title: "Applications", glyph: "󰣇" }
     }
@@ -216,9 +210,6 @@ Scope {
     }
 
     function cacheFileFor(kind) {
-        if (kind === "kali-launcher") return cfKali
-        if (kind === "db-launcher") return cfDb
-        if (kind === "nix-launcher") return cfNix
         if (kind === "bsd-launcher") return cfBsd
         return cfLauncher
     }
@@ -380,9 +371,9 @@ Scope {
         }
     }
 
-    // Pre-hydrate all 5 menu caches synchronously from disk on startup, then verify desktop mtimes lazily
+    // Pre-hydrate menu caches synchronously from disk on startup (APPS & BSD only)
     Component.onCompleted: {
-        const order = ["launcher", "kali-launcher", "db-launcher", "nix-launcher", "bsd-launcher"]
+        const order = ["launcher", "bsd-launcher"]
         for (let i = 0; i < order.length; i++) {
             root.readDiskCache(order[i], false)
         }
@@ -395,7 +386,7 @@ Scope {
         running: true
         repeat: true
         onTriggered: {
-            const order = ["launcher", "kali-launcher", "db-launcher", "nix-launcher", "bsd-launcher"]
+            const order = ["launcher", "bsd-launcher"]
             if (root.prewarmStep >= order.length) {
                 running = false
                 return
@@ -985,14 +976,11 @@ Scope {
                 }
             }
 
-            // Root cascading box (anchored cleanly under the Waybar top-left buttons)
+            // Root cascading box (anchored cleanly under the top-left APPS / BSD buttons)
             MenuBox {
                 id: rootBox
                 x: {
-                    if (root.activeKind === "db-launcher") return 84
-                    if (root.activeKind === "nix-launcher") return 145
-                    if (root.activeKind === "bsd-launcher") return 195
-                    if (root.activeKind === "kali-launcher") return 245
+                    if (root.activeKind === "bsd-launcher") return 84
                     return 8
                 }
                 y: root.opened ? 30 : 20

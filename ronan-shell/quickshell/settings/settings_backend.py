@@ -73,9 +73,6 @@ LAUNCHER_SCRIPTS = {
     "mini-launcher": ["sh", str(SCRIPTS_DIR / "quickshell-mini-launcher-toggle.sh")],
     "dashboard": ["sh", str(SCRIPTS_DIR / "quickshell-dashboard-toggle.sh")],
     "quick-settings": ["sh", str(SCRIPTS_DIR / "quickshell-quick-settings-toggle.sh")],
-    "kali-launcher": ["/usr/bin/python3", str(SCRIPTS_DIR / "kali-launcher.py")],
-    "db-launcher": ["/usr/bin/python3", str(SCRIPTS_DIR / "db-launcher.py")],
-    "nix-launcher": ["/usr/bin/python3", str(SCRIPTS_DIR / "nix-launcher.py")],
     "bsd-launcher": ["/usr/bin/python3", str(SCRIPTS_DIR / "bsd-launcher.py")],
     "fly-pie-settings": ["/usr/bin/python3", str(SCRIPTS_DIR / "fly-pie-settings.py")],
     "wallswitch": [str(HOME / ".local" / "bin" / "wallswitch"), "carousel"],
@@ -152,6 +149,9 @@ def _read_dnd() -> bool:
 def _write_dnd(on: bool) -> None:
     RUNTIME_DIR.mkdir(parents=True, exist_ok=True)
     DND_STATE_FILE.write_text("1\n" if on else "0\n", encoding="utf-8")
+    qs_host = str(CONFIG_DIR / "quickshell")
+    if os.path.exists("/usr/bin/qs"):
+        _run_text(["/usr/bin/qs", "-p", qs_host, "ipc", "call", "notifications", "setDnd", "true" if on else "false"], timeout=1.5)
     if not _send_daemon_cmd("notify-dnd"):
         pid_file = RUNTIME_DIR / "notify.pid"
         if pid_file.is_file():
@@ -844,15 +844,14 @@ def _discover_rollbacks() -> list[dict[str, str]]:
 
 
 def _diagnostics() -> dict[str, Any]:
+    qs_ok = _systemd_active("ronan-quickshell.service") or _proc_stats(r"/usr/bin/qs .* -p ")[0]
     services = [
-        {"label": "User Systemd Service", "target": "ronan-shell.service", "ok": _systemd_active("ronan-shell.service")},
-        {"label": "Unified Quickshell Host", "target": "qs -p quickshell", "ok": _proc_stats(r"/usr/bin/qs -p ")[0]},
-        {"label": "Ronan Shell Daemon", "target": "ronan-daemon.py", "ok": _proc_stats(r"/ronan-daemon\.py")[0]},
-        {"label": "Popups IPC Router", "target": "ronan-popups.py", "ok": _proc_stats(r"/ronan-popups\.py")[0]},
-        {"label": "Waybar Top Bar", "target": "waybar", "ok": subprocess.run(["pgrep", "-u", str(os.getuid()), "-x", "waybar"], stdout=subprocess.DEVNULL).returncode == 0},
-        {"label": "Swaybg Static Backdrop", "target": "swaybg", "ok": _proc_stats(r"^swaybg ")[0]},
-        {"label": "Live GLES3 Wallpaper", "target": "ronan-live-bg", "ok": _proc_stats(r"/ronan-live-bg$")[0]},
+        {"label": "User Shell Session", "target": "ronan-shell.service", "ok": _systemd_active("ronan-shell.service")},
+        {"label": "Supervised Quickshell Host", "target": "ronan-quickshell.service", "ok": qs_ok},
+        {"label": "Native Top Bar / Notif / OSD", "target": "quickshell (unified)", "ok": qs_ok},
+        {"label": "Swaybg Static 8K Backdrop", "target": "swaybg", "ok": _proc_stats(r"^swaybg ")[0]},
         {"label": "Swayidle Lock / DPMS", "target": "swayidle", "ok": _proc_stats(r"^swayidle ")[0]},
+        {"label": "Super Tap Listener", "target": "super-tap-grid.py", "ok": _proc_stats(r"/super-tap-grid\.py")[0]},
         {"label": "Hardware Power Service", "target": "ronan-power.service", "ok": _systemd_active("ronan-power.service", system=True)},
     ]
     return {"ok": True, "services": services, "rollbacks": _discover_rollbacks()}
@@ -1646,6 +1645,12 @@ def main(argv: list[str]) -> None:
             return
 
         if cmd == "restart-quickshell":
+            unit = "ronan-quickshell.service"
+            _, state, _ = _run_text(["systemctl", "--user", "show", unit, "-p", "LoadState", "--value"], timeout=2.0)
+            if state.strip() == "loaded":
+                rc, _, err = _run_text(["systemctl", "--user", "restart", "--no-block", unit], timeout=3.0)
+                _out({"ok": rc == 0, "message": err.strip()})
+                return
             qs_dir = str(CONFIG_DIR / "quickshell")
             rc, out, _ = _run_text(["pgrep", "-u", str(os.getuid()), "-f", f"^/usr/bin/qs -p {qs_dir}$"], timeout=2.0)
             if rc == 0 and out:

@@ -99,6 +99,7 @@ static int send_sock_cmd(const char *sock_path, const char *cmd, char *reply, si
 
 static const char *script_for_kind(const char *kind) {
     if (strcmp(kind, "launcher") == 0) return "launcher.py";
+    if (strcmp(kind, "app-grid") == 0) return "app-grid.py";
     if (strcmp(kind, "kali-launcher") == 0) return "kali-launcher.py";
     if (strcmp(kind, "db-launcher") == 0) return "db-launcher.py";
     if (strcmp(kind, "nix-launcher") == 0) return "nix-launcher.py";
@@ -112,7 +113,54 @@ static const char *script_for_kind(const char *kind) {
     return NULL;
 }
 
+static int try_quickshell_toggle(const char *kind, const char *arg) {
+    char dir[4096];
+    char sh_path[4200];
+    get_scripts_dir(dir, sizeof(dir));
+
+    const char *sh_name = NULL;
+    const char *fixed_arg = NULL;
+    if (strcmp(kind, "center") == 0) {
+        sh_name = "quickshell-dashboard-toggle.sh";
+    } else if (strcmp(kind, "quick-settings") == 0) {
+        sh_name = "quickshell-quick-settings-toggle.sh";
+    } else if (strcmp(kind, "ronan-settings") == 0) {
+        sh_name = "quickshell-settings-toggle.sh";
+    } else if (strcmp(kind, "app-grid") == 0) {
+        sh_name = "quickshell-app-grid-toggle.sh";
+        if (!arg || arg[0] == '\0') fixed_arg = "home";
+    } else if (strcmp(kind, "cyber-launcher") == 0) {
+        sh_name = "quickshell-mini-launcher-toggle.sh";
+    } else if (strcmp(kind, "wifi-popup") == 0) {
+        sh_name = "quickshell-bar-popup.sh";
+        fixed_arg = "wifi";
+    } else if (strcmp(kind, "launcher") == 0 || strcmp(kind, "db-launcher") == 0 ||
+               strcmp(kind, "nix-launcher") == 0 || strcmp(kind, "bsd-launcher") == 0 ||
+               strcmp(kind, "kali-launcher") == 0) {
+        sh_name = "quickshell-menu-toggle.sh";
+        fixed_arg = kind;
+    }
+
+    if (!sh_name) return -1;
+    snprintf(sh_path, sizeof(sh_path), "%s/%s", dir, sh_name);
+    if (access(sh_path, R_OK) != 0) return -1;
+
+    char *argv[5];
+    int idx = 0;
+    argv[idx++] = "/bin/sh";
+    argv[idx++] = sh_path;
+    if (fixed_arg && fixed_arg[0] != '\0') {
+        argv[idx++] = (char *)fixed_arg;
+    } else if (arg && arg[0] != '\0') {
+        argv[idx++] = (char *)arg;
+    }
+    argv[idx] = NULL;
+    execv("/bin/sh", argv);
+    return -1;
+}
+
 static int fallback_exec(const char *kind, const char *arg) {
+    try_quickshell_toggle(kind, arg);
     const char *script = script_for_kind(kind);
     if (!script) {
         fprintf(stderr, "ronan-ctl: unknown popup kind '%s'\n", kind);

@@ -123,8 +123,25 @@ Scope {
     readonly property string fMono: "Departure Mono"
 
     // ---- Live state ----
-    property string mediaSource: "auto"
-    property var stats: ({
+    required property var mediaService
+    property var systemService: null
+    readonly property string mediaSource: mediaService.selectedSource
+    readonly property var mediaPlayer: mediaService.globalPlayer
+    readonly property var media: mediaService.snapshot(mediaPlayer)
+    readonly property var mediaSources: mediaService.sources
+
+    function selectMediaSource(source) {
+        return mediaService.selectSource(source)
+    }
+
+    IpcHandler {
+        target: "widget-media"
+        function selectSource(source: string): bool {
+            return root.selectMediaSource(source)
+        }
+        function snapshot(): string { return JSON.stringify(root.media) }
+    }
+    property var _fallbackStats: ({
         cpu: 0, gpu: 0, ram: 0, ram_used: 0, ram_total: 0,
         bat: 100, bat_status: "Full", temp: 0, uptime: "up 0m",
         disk_used: 0, disk_total: 0, disk_pct: 0,
@@ -132,33 +149,65 @@ Scope {
         os_name: "Arch Linux", hostname: "Ronan-ArchLinux", wm: "Niri",
         procs: [], dbs: [],
         weather: { temp_c: "", desc: "", location: "" },
-        holiday: { name: "", days: "" },
-        media: { status: "Stopped", title: "", artist: "", art: "", pos: 0, len: 0, player: "" }
+        holiday: { name: "", days: "" }
     })
 
-    property var cpuHistory: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-    property var ramHistory: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    readonly property var stats: systemService ? ({
+        cpu: systemService.cpuPct,
+        gpu: systemService.gpuPct,
+        ram: systemService.ramPct,
+        ram_used: systemService.ramUsedGb,
+        ram_total: systemService.ramTotalGb,
+        zram_pct: systemService.zramPct,
+        swap_pct: systemService.swapPct,
+        has_zram: systemService.hasZram,
+        has_swap: systemService.hasSwap,
+        bat: systemService.batteryPct,
+        bat_status: systemService.batteryStatus,
+        temp: systemService.cpuTemp,
+        uptime: systemService.uptimeText,
+        disk_used: systemService.diskUsedGb,
+        disk_total: systemService.diskTotalGb,
+        disk_pct: systemService.diskPct,
+        ip: systemService.ipAddress,
+        rx: systemService.rxText,
+        tx: systemService.txText,
+        kernel: systemService.kernelVersion,
+        os_name: systemService.osName,
+        hostname: systemService.hostName,
+        wm: systemService.wmName,
+        procs: systemService.topProcs,
+        dbs: systemService.distroboxes,
+        weather: systemService.weather,
+        holiday: systemService.holiday
+    }) : _fallbackStats
+
+    property var _fallbackCpuHistory: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    property var _fallbackRamHistory: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    readonly property var cpuHistory: systemService ? systemService.cpuHistory : _fallbackCpuHistory
+    readonly property var ramHistory: systemService ? systemService.ramHistory : _fallbackRamHistory
     property var cavaBars: [4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4]
 
-    readonly property bool isPlaying: (stats.media && stats.media.status === "Playing")
-    readonly property bool hasMedia: (stats.media && stats.media.title && stats.media.title.length > 0)
-    readonly property bool desktopOccluded: Boolean(stats.desktop_occluded)
+    readonly property bool isPlaying: media.status === "Playing"
+    readonly property bool hasMedia: media.title.length > 0
+    property var niriService: null
+    readonly property bool desktopOccluded: niriService ? niriService.desktopOccluded : Boolean(stats.desktop_occluded)
 
     // ---- Synced Lyrics state ----
-    property string lyricsKey: ""
+    readonly property string lyricsKey: media.artist + "\0" + media.title
+    onLyricsKeyChanged: fetchLyrics()
     property string lyricsMode: "idle"   // idle | loading | synced | plain | none
     property var lyricsLines: []
     property int activeLyricIdx: -1
-    property real smoothMediaPos: 0
-    property real mediaAnchorPos: 0
-    property double mediaAnchorMs: 0
+    readonly property real mediaPosition: media.position
+    onMediaPositionChanged: updateActiveLyric()
 
     function updateActiveLyric() {
         if (lyricsMode !== "synced" || !lyricsLines || lyricsLines.length === 0) {
             if (activeLyricIdx !== -1) activeLyricIdx = -1
             return
         }
-        const pos = smoothMediaPos
+        const pos = mediaPosition
         let idx = -1
         for (let i = 0; i < lyricsLines.length; i++) {
             if (pos + 0.15 >= lyricsLines[i].ts) idx = i
@@ -168,8 +217,8 @@ Scope {
     }
 
     function fetchLyrics() {
-        const title = (stats.media && stats.media.title) ? stats.media.title : ""
-        const artist = (stats.media && stats.media.artist) ? stats.media.artist : ""
+        const title = media.title
+        const artist = media.artist
         if (!title) {
             lyricsMode = "idle"
             lyricsLines = []
@@ -179,25 +228,25 @@ Scope {
         lyricsMode = "loading"
         lyricsLines = []
         activeLyricIdx = -1
-        lyricsProc.targetKey = artist + "\0" + title
-        lyricsProc.command = ["python3", root.dashboardDir + "/lyrics.py", artist, title]
-        lyricsProc.running = false
-        lyricsProc.running = true
-    }
-
-    Timer {
-        interval: 250
-        running: root.hasMedia && root.isPlaying && !root.desktopOccluded
-        repeat: true
-        onTriggered: {
-            if (root.mediaAnchorMs > 0) {
-                let p = root.mediaAnchorPos + Math.max(0, (Date.now() - root.mediaAnchorMs) / 1000.0)
-                const len = (root.stats.media && root.stats.media.len) ? root.stats.media.len : 0
-                if (len > 0) p = Math.min(p, len)
-                root.smoothMediaPos = p
-                root.updateActiveLyric()
-            }
+        if (root.systemService) {
+            const wantKey = lyricsKey
+            root.systemService.fetchLyrics(artist, title, false, function(obj) {
+                if (wantKey !== root.lyricsKey) return
+                if (obj && obj.ok) {
+                    root.lyricsMode = obj.mode || "none"
+                    root.lyricsLines = Array.isArray(obj.lines) ? obj.lines : []
+                    root.updateActiveLyric()
+                } else {
+                    root.lyricsMode = "none"
+                    root.lyricsLines = []
+                }
+            })
+            return
         }
+        if (lyricsProc.running) return
+        lyricsProc.targetKey = lyricsKey
+        lyricsProc.command = ["python3", root.dashboardDir + "/lyrics.py", artist, title]
+        lyricsProc.running = true
     }
 
     Process {
@@ -210,7 +259,10 @@ Scope {
             onRead: data => { lyricsProc.buf += data }
         }
         onExited: (code, status) => {
-            if (targetKey !== root.lyricsKey) return
+            if (targetKey !== root.lyricsKey) {
+                root.fetchLyrics()
+                return
+            }
             try {
                 const obj = JSON.parse(buf)
                 if (obj && obj.ok) {
@@ -256,13 +308,7 @@ Scope {
     }
 
     function playerAction(act) {
-        const p = (stats.media && stats.media.player) ? stats.media.player : ""
-        if (p.length > 0) {
-            runAction("playerctl -p '" + p.replace(/'/g, "'\\''") + "' " + act)
-        } else {
-            runAction("playerctl " + act)
-        }
-        root.restartTelemetry()
+        mediaService.action(mediaPlayer, act)
     }
 
     Process {
@@ -271,58 +317,43 @@ Scope {
 
     Process {
         id: telemetryProc
-        command: ["python3", root.widgetsDir + "/telemetry.py", root.mediaSource, "--watch"]
-        running: true
+        command: root.telemetryCommand()
+        running: !root.systemService
         stdout: SplitParser {
             onRead: data => {
                 if (!data || data.trim().length === 0) return
                 try {
                     const obj = JSON.parse(data)
                     if (obj && typeof obj === "object") {
-                        root.stats = obj
-                        const c = root.cpuHistory.slice(1)
+                        root._fallbackStats = obj
+                        const c = root._fallbackCpuHistory.slice(1)
                         c.push(Number(obj.cpu || 0))
-                        root.cpuHistory = c
-                        const r = root.ramHistory.slice(1)
+                        root._fallbackCpuHistory = c
+                        const r = root._fallbackRamHistory.slice(1)
                         r.push(Number(obj.ram || 0))
-                        root.ramHistory = r
+                        root._fallbackRamHistory = r
 
-                        const m = obj.media || {}
-                        root.mediaAnchorPos = Number(m.pos || 0)
-                        root.mediaAnchorMs = Date.now()
-                        root.smoothMediaPos = root.mediaAnchorPos
-                        const nextKey = (m.artist || "") + "\0" + (m.title || "")
-                        if (nextKey !== root.lyricsKey) {
-                            root.lyricsKey = nextKey
-                            root.fetchLyrics()
-                        } else {
-                            root.updateActiveLyric()
-                        }
                     }
                 } catch (e) {}
             }
         }
     }
 
-    function restartTelemetry() {
-        telemetryProc.command = ["python3", root.widgetsDir + "/telemetry.py", root.mediaSource, "--watch"]
-        telemetryProc.running = false
-        telemetryProc.running = true
+    function telemetryCommand() {
+        const command = ["python3", root.widgetsDir + "/telemetry.py", "--watch", "--skip-media"]
+        if (root.niriService) command.push("--skip-occlusion")
+        return command
     }
 
     Process {
         id: cavaProc
-        command: ["python3", root.widgetsDir + "/cava_stream.py"]
+        command: ["cava", "-p", root.widgetsDir + "/cava.conf"]
         running: root.isPlaying && root.showVisualizer && !root.desktopOccluded
         stdout: SplitParser {
-            onRead: data => {
-                if (!data || data.trim().length === 0) return
-                try {
-                    const arr = JSON.parse(data)
-                    if (Array.isArray(arr) && arr.length === 24) {
-                        root.cavaBars = arr
-                    }
-                } catch (e) {}
+            onRead: line => {
+                const data = line.trim().replace(/;$/, "").split(";")
+                if (data.length !== 24 || !data.every(value => /^[0-9]+$/.test(value))) return
+                root.cavaBars = data.map(Number)
             }
         }
         onRunningChanged: {
@@ -904,16 +935,13 @@ Scope {
                             MouseArea {
                                 anchors.fill: parent
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    root.mediaSource = modelData.key
-                                    root.restartTelemetry()
-                                }
+                                onClicked: root.mediaSource = modelData.key
                             }
                         }
                     }
                     Item { Layout.fillWidth: true }
                     Text {
-                        text: root.fmtTime(root.stats.media ? root.stats.media.pos : 0) + " / " + root.fmtTime(root.stats.media ? root.stats.media.len : 0)
+                        text: root.fmtTime(root.media.position) + " / " + root.fmtTime(root.media.length)
                         color: root.cMuted
                         font.family: root.fMono
                         font.pixelSize: 10
@@ -933,12 +961,12 @@ Scope {
                         Image {
                             anchors.fill: parent
                             fillMode: Image.PreserveAspectCrop
-                            source: (root.stats.media && root.stats.media.art) ? root.stats.media.art : ""
+                            source: root.media.art
                             visible: source.toString().length > 0
                         }
                         Text {
                             anchors.centerIn: parent
-                            visible: !(root.stats.media && root.stats.media.art)
+                            visible: !root.media.art
                             text: "󰎈"
                             color: root.cAccent
                             font.family: root.fMono
@@ -951,7 +979,7 @@ Scope {
                         spacing: 2
                         Text {
                             Layout.fillWidth: true
-                            text: (root.stats.media && root.stats.media.title) ? root.stats.media.title : "Nothing playing"
+                            text: root.media.title || "Nothing playing"
                             color: root.cText
                             font.family: root.fSans
                             font.pixelSize: 12
@@ -960,7 +988,7 @@ Scope {
                         }
                         Text {
                             Layout.fillWidth: true
-                            text: (root.stats.media && root.stats.media.artist) ? root.stats.media.artist : "Idle"
+                            text: root.media.artist || "Idle"
                             color: root.cSub
                             font.family: root.fSans
                             font.pixelSize: 10
@@ -1008,9 +1036,9 @@ Scope {
                     Rectangle {
                         height: parent.height
                         radius: 2
-                        readonly property real len: (root.stats.media && root.stats.media.len > 0) ? root.stats.media.len : 1
-                        readonly property real pos: (root.stats.media && root.stats.media.pos) ? root.stats.media.pos : 0
-                        width: Math.max(0, Math.min(parent.width, parent.width * (pos / len)))
+                        readonly property real len: root.media.length
+                        readonly property real pos: root.media.position
+                        width: Math.max(0, Math.min(parent.width, parent.width * (len > 0 ? pos / len : 0)))
                         color: root.cAccent
                         Behavior on width { NumberAnimation { duration: 300 } }
                     }
