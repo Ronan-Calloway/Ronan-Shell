@@ -265,24 +265,40 @@ Scope {
     }
 
     // ---- Dynamic Process Runner ----
+    property bool powerRefreshing: false
+    property bool liveBgRefreshing: false
+
     Component {
         id: procComponent
         Process {
             id: dynProc
             property var callback: null
+            property bool _handled: false
+            property int _exitCode: 0
+            function _finish(parsed) {
+                if (_handled) return
+                _handled = true
+                _exitFallbackTimer.stop()
+                const cb = dynProc.callback
+                dynProc.callback = null
+                if (cb) cb(parsed)
+                dynProc.destroy()
+            }
+            property Timer _exitFallbackTimer: Timer {
+                interval: 500
+                repeat: false
+                onTriggered: dynProc._finish({ ok: false, error: "Process exited (" + dynProc._exitCode + ")" })
+            }
             stdout: StdioCollector {
                 onStreamFinished: {
-                    const cb = dynProc.callback
-                    if (cb) {
-                        let parsed = null
-                        try { parsed = JSON.parse(text) } catch (e) { parsed = { ok: false, error: text || "Invalid JSON" } }
-                        cb(parsed)
-                    }
-                    dynProc.destroy()
+                    let parsed = null
+                    try { parsed = JSON.parse(text) } catch (e) { parsed = { ok: false, error: text || "Invalid JSON" } }
+                    dynProc._finish(parsed)
                 }
             }
             onExited: (code) => {
-                // stdout collector handles cleanup when output completes
+                dynProc._exitCode = code
+                if (!dynProc._handled) _exitFallbackTimer.start()
             }
         }
     }
@@ -393,13 +409,19 @@ Scope {
     }
 
     function refreshLiveBg() {
+        if (root.liveBgRefreshing) return
+        root.liveBgRefreshing = true
         runBackend(["live-bg-status"], function(res) {
+            root.liveBgRefreshing = false
             if (res && res.ok && res.live_bg) root.liveBg = res.live_bg
         })
     }
 
     function refreshPower() {
+        if (root.powerRefreshing) return
+        root.powerRefreshing = true
         runBackend(["power-status"], function(res) {
+            root.powerRefreshing = false
             if (res && res.ok) root.powerBundle = res
         })
     }
@@ -424,8 +446,8 @@ Scope {
 
     // ---- Live polling when on telemetry tabs ----
     Timer {
-        interval: 2200
-        running: root.opened && (root.activeTab === "live_bg" || root.activeTab === "power")
+        interval: 2500
+        running: root.opened && !root.animClosing && (root.activeTab === "live_bg" || root.activeTab === "power")
         repeat: true
         onTriggered: {
             if (root.activeTab === "live_bg") root.refreshLiveBg()

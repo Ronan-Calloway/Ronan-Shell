@@ -16,7 +16,7 @@ def main():
     cfg = (
         "[general]\n"
         "bars = 24\n"
-        "framerate = 24\n"
+        "framerate = 15\n"
         "autosens = 1\n"
         "[output]\n"
         "method = raw\n"
@@ -27,6 +27,7 @@ def main():
         "monstercat = 1\n"
     )
     fd, conf_path = tempfile.mkstemp(prefix="qs-cava-", suffix=".conf")
+    proc = None
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             fh.write(cfg)
@@ -37,13 +38,27 @@ def main():
             text=True,
             bufsize=1,
         )
+        last_silent = False
         for line in proc.stdout:
             vals = [int(x) for x in line.strip().rstrip(";").split(";") if x.isdigit()]
             if len(vals) == 24:
+                silent = not any(vals)
+                if silent and last_silent:
+                    continue
+                last_silent = silent
                 print(json.dumps(vals, separators=(",", ":")), flush=True)
     except (KeyboardInterrupt, BrokenPipeError):
         pass
     finally:
+        if proc is not None and proc.poll() is None:
+            try:
+                proc.terminate()
+                proc.wait(timeout=1.0)
+            except Exception:
+                try:
+                    proc.kill()
+                except Exception:
+                    pass
         try:
             os.remove(conf_path)
         except OSError:
@@ -52,4 +67,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-

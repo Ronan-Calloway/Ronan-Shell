@@ -58,14 +58,14 @@ Scope {
 
     readonly property bool settingEnabled: {
         const raw = settingsFile.text()
-        if (!raw || raw.length === 0) return true
+        if (!raw || raw.length === 0) return false
         try {
             const obj = JSON.parse(raw)
             if (obj && obj.appearance && obj.appearance.eye_tracker !== undefined) {
                 return Boolean(obj.appearance.eye_tracker)
             }
         } catch (e) {}
-        return true
+        return false
     }
 
     readonly property bool isActive: !root.suppressed && root.featureEnabled && root.settingEnabled && root.wallpaperMatches

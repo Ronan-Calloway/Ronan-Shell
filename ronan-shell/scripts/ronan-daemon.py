@@ -46,20 +46,18 @@ class RonanDaemon:
     def __init__(self):
         self._notify_mod = _load_module("ronan_notify_mod", "ronan-notify.py")
         self._osd_mod = _load_module("ronan_osd_mod", "osd.py")
-        self._widgets_mod = _load_module("ronan_widgets_mod", "desktop-widgets.py")
-        self._dock_mod = _load_module("ronan_dock_mod", "ronan-dock.py")
+        self._widgets_mod = None
+        self._dock_mod = None
         self._live_bg_mod = _load_module("ronan_live_bg_mod", "live-wallpaper.py")
 
         self.merged_css = b"\n".join(
             (
                 self._notify_mod.CSS,
                 self._osd_mod.CSS,
-                self._widgets_mod.CSS,
-                self._dock_mod.CSS,
             )
         )
         self.css_provider = ronan_common.load_themed_css(self.merged_css)
-        self.catalog = ronan_common.AppCatalog()
+        self.catalog = None
 
         self.notify = self._notify_mod.NotificationDaemon(register_signals=False)
         self.osd = self._osd_mod.OsdWindow(quit_on_destroy=False)
@@ -147,6 +145,22 @@ class RonanDaemon:
             sys.stderr.write(f"[ronan-daemon] live-wallpaper init error: {exc}\n")
             self.live_bg = None
 
+    def _ensure_widgets_mod(self):
+        if self._widgets_mod is None:
+            self._widgets_mod = _load_module("ronan_widgets_mod", "desktop-widgets.py")
+            self.merged_css = self.merged_css + b"\n" + self._widgets_mod.CSS
+            ronan_common.load_themed_css(self.merged_css, provider=self.css_provider)
+        return self._widgets_mod
+
+    def _ensure_dock_mod(self):
+        if self._dock_mod is None:
+            self._dock_mod = _load_module("ronan_dock_mod", "ronan-dock.py")
+            self.merged_css = self.merged_css + b"\n" + self._dock_mod.CSS
+            ronan_common.load_themed_css(self.merged_css, provider=self.css_provider)
+        if self.catalog is None:
+            self.catalog = ronan_common.AppCatalog()
+        return self._dock_mod
+
     def _start_widgets(self):
         backend_file = os.path.expanduser("~/.config/ronan-shell/widgets-backend")
         try:
@@ -157,8 +171,9 @@ class RonanDaemon:
             pass
         if self.left_widgets is not None and self.right_widgets is not None:
             return
-        self.left_widgets = self._widgets_mod.LeftDesktopWidgets()
-        self.right_widgets = self._widgets_mod.RightDesktopWidgets()
+        wmod = self._ensure_widgets_mod()
+        self.left_widgets = wmod.LeftDesktopWidgets()
+        self.right_widgets = wmod.RightDesktopWidgets()
         self.left_widgets.show_all()
         self.right_widgets.show_all()
         self.left_widgets.apply_config()
@@ -190,7 +205,8 @@ class RonanDaemon:
     def _start_dock(self):
         if self.dock is not None:
             return
-        self.dock = self._dock_mod.RonanDock(
+        dmod = self._ensure_dock_mod()
+        self.dock = dmod.RonanDock(
             css_provider=self.css_provider,
             catalog=self.catalog,
             register_signals=False,
@@ -277,7 +293,7 @@ class RonanDaemon:
         if cmd == "dock-reload-pins":
             if self.dock is not None:
                 self.dock._on_sigusr1()
-            else:
+            elif self.catalog is not None:
                 self.catalog.reload()
             return "ok"
         if cmd == "dock-enable":

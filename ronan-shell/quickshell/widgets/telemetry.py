@@ -6,6 +6,7 @@ import glob
 import json
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import time
@@ -490,6 +491,41 @@ def _read_os_info():
     return name, os.uname().nodename, wm
 
 
+def _niri_req(name):
+    sock_path = os.environ.get("NIRI_SOCKET", "")
+    if not sock_path:
+        return None
+    try:
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        s.settimeout(0.35)
+        s.connect(sock_path)
+        s.sendall((json.dumps(name) + "\n").encode("utf-8"))
+        s.shutdown(socket.SHUT_WR)
+        chunks = []
+        while True:
+            b = s.recv(65536)
+            if not b:
+                break
+            chunks.append(b)
+        s.close()
+        return json.loads(b"".join(chunks).decode("utf-8", errors="ignore"))
+    except Exception:
+        return None
+
+
+def _is_desktop_occluded():
+    ws_resp = _niri_req("Workspaces")
+    win_resp = _niri_req("Windows")
+    if not isinstance(ws_resp, dict) or not isinstance(win_resp, dict):
+        return False
+    workspaces = (ws_resp.get("Ok") or {}).get("Workspaces") or []
+    windows = (win_resp.get("Ok") or {}).get("Windows") or []
+    active_ids = {w.get("id") for w in workspaces if w.get("is_active") or w.get("is_focused")}
+    if not active_ids:
+        return False
+    return any(win.get("workspace_id") in active_ids for win in windows)
+
+
 def _collect(source):
     ram_pct, ram_used, ram_total = _read_mem()
     bat, bat_status = _read_bat()
@@ -531,6 +567,7 @@ def _collect(source):
         "holiday": _read_holiday(),
         "players": players_info,
         "media": _read_media(source, players_info),
+        "desktop_occluded": _is_desktop_occluded(),
     }
 
 

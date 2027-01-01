@@ -945,22 +945,42 @@ def _list_wallpapers() -> tuple[list[str], list[dict[str, Any]]]:
     return dirs, items
 
 
+def _read_power_profile() -> str:
+    if shutil.which("busctl"):
+        rc, out, _ = _run_text(
+            [
+                "busctl",
+                "--system",
+                "get-property",
+                "net.hadess.PowerProfiles",
+                "/net/hadess/PowerProfiles",
+                "net.hadess.PowerProfiles",
+                "ActiveProfile",
+            ],
+            timeout=1.5,
+        )
+        if rc == 0 and out:
+            m = re.search(r'"([^"]+)"', out)
+            if m:
+                return m.group(1).strip()
+    if shutil.which("powerprofilesctl"):
+        rc, out, _ = _run_text(["powerprofilesctl", "get"], timeout=2.0)
+        if rc == 0:
+            return out.strip()
+    return ""
+
+
 def _power_bundle() -> dict[str, Any]:
     _add_scripts_path()
     import shell_config
 
     pwr = shell_config.get_power_status()
     tdp = shell_config.get_tdp_status()
-    profile = ""
-    if shutil.which("powerprofilesctl"):
-        rc, out, _ = _run_text(["powerprofilesctl", "get"], timeout=2.0)
-        if rc == 0:
-            profile = out.strip()
     return {
         "power_status": pwr,
         "tdp_status": tdp,
         "cpu_temp": _read_cpu_temp(),
-        "power_profile": profile,
+        "power_profile": _read_power_profile(),
     }
 
 

@@ -12,10 +12,7 @@ import time
 
 import gi
 
-gi.require_version("Gtk", "3.0")
-gi.require_version("Gdk", "3.0")
-gi.require_version("GtkLayerShell", "0.1")
-from gi.repository import Gio, GLib, Gtk
+from gi.repository import Gio, GLib
 
 SCRIPTS_DIR = os.path.dirname(os.path.abspath(__file__))
 if SCRIPTS_DIR not in sys.path:
@@ -24,6 +21,20 @@ if SCRIPTS_DIR not in sys.path:
 import ronan_common
 import ronan_theme
 import shell_config
+
+Gtk = None
+
+
+def _ensure_gtk_loaded():
+    global Gtk
+    if Gtk is not None:
+        return Gtk
+    gi.require_version("Gtk", "3.0")
+    gi.require_version("Gdk", "3.0")
+    gi.require_version("GtkLayerShell", "0.1")
+    from gi.repository import Gtk as _Gtk
+    Gtk = _Gtk
+    return Gtk
 
 
 def _load_module(name, filename):
@@ -63,38 +74,28 @@ class PopupDaemon:
     )
     APPS_CACHE_META = os.path.join(ronan_common.CACHE_DIR, "apps-menu-cache.json")
 
-    def __init__(self):
-        self._launcher_mod = _load_module("ronan_launcher_mod", "launcher.py")
-        self._cyber_launcher_mod = _load_module("ronan_cyber_launcher_mod", "cyber-launcher.py")
-        self._app_grid_mod = _load_module("ronan_app_grid_mod", "app-grid.py")
-        self._kali_launcher_mod = _load_module("ronan_kali_launcher_mod", "kali-launcher.py")
-        self._db_launcher_mod = _load_module("ronan_db_launcher_mod", "db-launcher.py")
-        self._nix_launcher_mod = _load_module("ronan_nix_launcher_mod", "nix-launcher.py")
-        self._bsd_launcher_mod = _load_module("ronan_bsd_launcher_mod", "bsd-launcher.py")
-        self._qs_mod = _load_module("ronan_qs_mod", "quick-settings.py")
-        self._center_mod = _load_module("ronan_center_mod", "center-popup.py")
-        self._wifi_mod = _load_module("ronan_wifi_mod", "wifi-popup.py")
-        self._bt_mod = _load_module("ronan_bt_mod", "bluetooth-popup.py")
-        self._settings_mod = _load_module("ronan_settings_mod", "ronan-settings.py")
+    _MOD_SPECS = {
+        "launcher": ("ronan_launcher_mod", "launcher.py", "ronan-launcher"),
+        "cyber-launcher": ("ronan_cyber_launcher_mod", "cyber-launcher.py", "ronan-cyber-launcher"),
+        "app-grid": ("ronan_app_grid_mod", "app-grid.py", "ronan-app-grid"),
+        "kali-launcher": ("ronan_kali_launcher_mod", "kali-launcher.py", "kali-launcher"),
+        "db-launcher": ("ronan_db_launcher_mod", "db-launcher.py", "ronan-db-launcher"),
+        "nix-launcher": ("ronan_nix_launcher_mod", "nix-launcher.py", "ronan-nix-launcher"),
+        "bsd-launcher": ("ronan_bsd_launcher_mod", "bsd-launcher.py", "ronan-bsd-launcher"),
+        "quick-settings": ("ronan_qs_mod", "quick-settings.py", "ronan-quick-settings"),
+        "center": ("ronan_center_mod", "center-popup.py", "ronan-center"),
+        "wifi-popup": ("ronan_wifi_mod", "wifi-popup.py", "ronan-wifi-popup"),
+        "bluetooth-popup": ("ronan_bt_mod", "bluetooth-popup.py", "ronan-bluetooth-popup"),
+        "ronan-settings": ("ronan_settings_mod", "ronan-settings.py", "ronan-settings"),
+    }
 
-        self.merged_css = b"\n".join(
-            (
-                ronan_common.scope_css(self._launcher_mod.CSS, "ronan-launcher"),
-                ronan_common.scope_css(self._cyber_launcher_mod.CSS, "ronan-cyber-launcher"),
-                ronan_common.scope_css(self._app_grid_mod.CSS, "ronan-app-grid"),
-                ronan_common.scope_css(self._kali_launcher_mod.CSS, "kali-launcher"),
-                ronan_common.scope_css(self._db_launcher_mod.CSS, "ronan-db-launcher"),
-                ronan_common.scope_css(self._nix_launcher_mod.CSS, "ronan-nix-launcher"),
-                ronan_common.scope_css(self._bsd_launcher_mod.CSS, "ronan-bsd-launcher"),
-                ronan_common.scope_css(self._qs_mod.CSS, "ronan-quick-settings"),
-                ronan_common.scope_css(self._center_mod.CSS, "ronan-center"),
-                ronan_common.scope_css(self._wifi_mod.CSS, "ronan-wifi-popup"),
-                ronan_common.scope_css(self._bt_mod.CSS, "ronan-bluetooth-popup"),
-                ronan_common.scope_css(self._settings_mod.CSS, "ronan-settings"),
-            )
-        )
-        self.css_provider = ronan_common.load_themed_css(self.merged_css)
-        ronan_common.ensure_anim_css()
+    def __init__(self, main_loop=None):
+        self._main_loop = main_loop
+        self._gtk_ready = False
+        self._mods = {}
+        self._css_loaded_kinds = set()
+        self.merged_css = b""
+        self.css_provider = None
         self._extreme_battery = False
 
         self._pool = {}
@@ -121,11 +122,78 @@ class PopupDaemon:
         self._srv_watch = None
         self._shutting_down = False
 
-        self._rebuild_menu_caches(force=True)
         self._setup_control_socket()
-        GLib.timeout_add(450, self._prewarm)
         ronan_common.unix_signal_add(signal.SIGUSR2, self._on_sigusr2)
-        ronan_common.install_sigterm_quit(self.shutdown)
+        ronan_common.unix_signal_add(signal.SIGTERM, self.shutdown)
+        ronan_common.unix_signal_add(signal.SIGINT, self.shutdown)
+
+    def _ensure_gtk(self):
+        if not self._gtk_ready:
+            _ensure_gtk_loaded()
+            ronan_common.ensure_anim_css()
+            self._gtk_ready = True
+
+    def _get_mod(self, kind):
+        self._ensure_gtk()
+        mod = self._mods.get(kind)
+        if mod is None:
+            mname, fname, scope = self._MOD_SPECS[kind]
+            mod = _load_module(mname, fname)
+            self._mods[kind] = mod
+            if kind not in self._css_loaded_kinds and hasattr(mod, "CSS"):
+                self._css_loaded_kinds.add(kind)
+                chunk = ronan_common.scope_css(mod.CSS, scope)
+                self.merged_css = (self.merged_css + b"\n" + chunk) if self.merged_css else chunk
+                self.css_provider = ronan_common.load_themed_css(self.merged_css, provider=self.css_provider)
+        return mod
+
+    @property
+    def _launcher_mod(self):
+        return self._get_mod("launcher")
+
+    @property
+    def _cyber_launcher_mod(self):
+        return self._get_mod("cyber-launcher")
+
+    @property
+    def _app_grid_mod(self):
+        return self._get_mod("app-grid")
+
+    @property
+    def _kali_launcher_mod(self):
+        return self._get_mod("kali-launcher")
+
+    @property
+    def _db_launcher_mod(self):
+        return self._get_mod("db-launcher")
+
+    @property
+    def _nix_launcher_mod(self):
+        return self._get_mod("nix-launcher")
+
+    @property
+    def _bsd_launcher_mod(self):
+        return self._get_mod("bsd-launcher")
+
+    @property
+    def _qs_mod(self):
+        return self._get_mod("quick-settings")
+
+    @property
+    def _center_mod(self):
+        return self._get_mod("center")
+
+    @property
+    def _wifi_mod(self):
+        return self._get_mod("wifi-popup")
+
+    @property
+    def _bt_mod(self):
+        return self._get_mod("bluetooth-popup")
+
+    @property
+    def _settings_mod(self):
+        return self._get_mod("ronan-settings")
 
     def _reload_css(self):
         self._close_active(animate=False)
@@ -140,8 +208,8 @@ class PopupDaemon:
         ronan_theme.invalidate_cache()
         ronan_common.clear_icon_cache()
         self._extreme_battery = False
-        ronan_common.load_themed_css(self.merged_css, provider=self.css_provider)
-        GLib.idle_add(self._prewarm)
+        if self._gtk_ready and self.merged_css:
+            self.css_provider = ronan_common.load_themed_css(self.merged_css, provider=self.css_provider)
 
     def _is_instant(self, kind):
         return kind in self.INSTANT_POPUPS or self._extreme_battery
@@ -855,9 +923,11 @@ class PopupDaemon:
                 entry = self._pool.pop(kind, None)
                 if entry is not None:
                     entry["win"].destroy()
-            self._rebuild_menu_caches(force=True)
-            self._prewarm_icons()
-            self._queue_app_icon_prewarm()
+            self._menu_tree = None
+            self._menu_sig = None
+            self._app_grid_index = None
+            if self._gtk_ready and ("launcher" in self._mods or "kali-launcher" in self._mods):
+                self._rebuild_menu_caches(force=True)
             return "ok"
         if cmd == "status":
             return "ok " + json.dumps(
@@ -918,8 +988,10 @@ class PopupDaemon:
                     os.unlink(path)
             except OSError:
                 pass
-        if Gtk.main_level() > 0:
+        if Gtk is not None and Gtk.main_level() > 0:
             Gtk.main_quit()
+        if self._main_loop is not None and self._main_loop.is_running():
+            self._main_loop.quit()
         return False
 
 
@@ -928,9 +1000,12 @@ def main():
     with open(ronan_common.POPUPS_PID_FILE, "w", encoding="utf-8") as fh:
         fh.write(str(os.getpid()))
 
-    daemon = PopupDaemon()
+    main_loop = GLib.MainLoop()
+    daemon = PopupDaemon(main_loop=main_loop)
     try:
-        Gtk.main()
+        main_loop.run()
+    except KeyboardInterrupt:
+        pass
     finally:
         daemon.shutdown()
     return 0

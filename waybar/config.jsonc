@@ -146,9 +146,9 @@
     "on-click": "/usr/bin/python3 ~/.config/ronan-shell/scripts/media-bar.py --cmd previous"
   },
   "custom/media-play": {
-    "exec": "/usr/bin/python3 ~/.config/ronan-shell/scripts/media-bar.py play",
+    "exec": "/usr/bin/python3 ~/.config/ronan-shell/scripts/media-bar.py --watch play",
     "return-type": "json",
-    "interval": 1,
+    "restart-interval": 5,
     "on-click": "/usr/bin/python3 ~/.config/ronan-shell/scripts/media-bar.py --cmd play-pause"
   },
   "custom/media-next": {
@@ -157,15 +157,15 @@
     "on-click": "/usr/bin/python3 ~/.config/ronan-shell/scripts/media-bar.py --cmd next"
   },
   "custom/media-repeat": {
-    "exec": "/usr/bin/python3 ~/.config/ronan-shell/scripts/media-bar.py repeat",
+    "exec": "/usr/bin/python3 ~/.config/ronan-shell/scripts/media-bar.py --watch repeat",
     "return-type": "json",
-    "interval": 2,
+    "restart-interval": 5,
     "on-click": "/usr/bin/python3 ~/.config/ronan-shell/scripts/media-bar.py --cmd loop"
   },
   "custom/media-bar": {
-    "exec": "/usr/bin/python3 ~/.config/ronan-shell/scripts/media-bar.py bar",
+    "exec": "/usr/bin/python3 ~/.config/ronan-shell/scripts/media-bar.py --watch bar",
     "return-type": "json",
-    "interval": 1,
+    "restart-interval": 5,
     "on-click": "~/.config/ronan-shell/scripts/ronan-ctl toggle center"
   },
   "custom/sysinfo": {

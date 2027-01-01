@@ -200,24 +200,26 @@ Scope {
         readonly property real textW: m1.contentWidth
         readonly property bool overflow: textW > (width + 1)
 
+        readonly property bool canAnimate: mq.overflow && !(hud.rootRef && hud.rootRef.desktopOccluded)
+
         property real offsetX: 0
         Component.onCompleted: {
-            if (overflow) mqAnim.restart()
+            if (canAnimate) mqAnim.restart()
         }
         onTextChanged: {
             offsetX = 0
-            if (overflow) mqAnim.restart()
+            if (canAnimate) mqAnim.restart()
             else mqAnim.stop()
         }
-        onOverflowChanged: {
+        onCanAnimateChanged: {
             offsetX = 0
-            if (overflow) mqAnim.restart()
+            if (canAnimate) mqAnim.restart()
             else mqAnim.stop()
         }
 
         SequentialAnimation {
             id: mqAnim
-            running: mq.overflow
+            running: mq.canAnimate
             loops: Animation.Infinite
             PauseAnimation { duration: 1400 }
             NumberAnimation {
@@ -777,7 +779,10 @@ Scope {
                                 : (hud.cfgMedia.tone === "light"
                                     ? Qt.rgba(0.07, 0.08, 0.13, rootRef.isPlaying ? 0.72 : 0.36)
                                     : Qt.rgba(1, 0.98, 0.95, rootRef.isPlaying ? 0.80 : 0.42))
-                            Behavior on height { NumberAnimation { duration: 75; easing.type: Easing.OutQuad } }
+                            Behavior on height {
+                                enabled: rootRef.isPlaying && !rootRef.desktopOccluded
+                                NumberAnimation { duration: 75; easing.type: Easing.OutQuad }
+                            }
                         }
                     }
                 }

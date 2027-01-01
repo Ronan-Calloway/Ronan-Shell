@@ -17,9 +17,30 @@ Scope {
     // ---- Wallpaper-adaptive palette ----
     readonly property string palettePath: Quickshell.env("HOME") + "/.cache/ronan-shell/wallswitch-palette.json"
     readonly property string activeThemePath: Quickshell.env("HOME") + "/.cache/ronan-shell/active-theme.json"
+    readonly property string settingsFilePath: Quickshell.env("HOME") + "/.config/ronan-shell/shell-settings.json"
     readonly property string widgetsDir: Quickshell.env("HOME") + "/.config/ronan-shell/quickshell/widgets"
     readonly property string dashboardDir: Quickshell.env("HOME") + "/.config/ronan-shell/quickshell/dashboard"
     readonly property string scriptsDir: Quickshell.env("HOME") + "/.config/ronan-shell/scripts"
+
+    FileView {
+        id: shellSettingsFile
+        path: root.settingsFilePath
+        watchChanges: true
+        blockLoading: true
+        printErrors: false
+        onFileChanged: reload()
+    }
+    readonly property bool showVisualizer: {
+        const raw = shellSettingsFile.text()
+        if (!raw || raw.length === 0) return true
+        try {
+            const obj = JSON.parse(raw)
+            if (obj && obj.widgets && obj.widgets.show_visualizer !== undefined) {
+                return Boolean(obj.widgets.show_visualizer)
+            }
+        } catch (e) {}
+        return true
+    }
 
     FileView {
         id: paletteFile
@@ -121,6 +142,7 @@ Scope {
 
     readonly property bool isPlaying: (stats.media && stats.media.status === "Playing")
     readonly property bool hasMedia: (stats.media && stats.media.title && stats.media.title.length > 0)
+    readonly property bool desktopOccluded: Boolean(stats.desktop_occluded)
 
     // ---- Synced Lyrics state ----
     property string lyricsKey: ""
@@ -164,8 +186,8 @@ Scope {
     }
 
     Timer {
-        interval: 150
-        running: root.hasMedia && root.isPlaying
+        interval: 250
+        running: root.hasMedia && root.isPlaying && !root.desktopOccluded
         repeat: true
         onTriggered: {
             if (root.mediaAnchorMs > 0) {
@@ -291,7 +313,7 @@ Scope {
     Process {
         id: cavaProc
         command: ["python3", root.widgetsDir + "/cava_stream.py"]
-        running: root.isPlaying
+        running: root.isPlaying && root.showVisualizer && !root.desktopOccluded
         stdout: SplitParser {
             onRead: data => {
                 if (!data || data.trim().length === 0) return

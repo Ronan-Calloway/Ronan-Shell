@@ -40,7 +40,7 @@ Scope {
 
     readonly property bool settingEnabled: {
         const s = root.parsedSettings && root.parsedSettings.appearance
-        return (s && s.snow_fx !== undefined) ? Boolean(s.snow_fx) : true
+        return (s && s.snow_fx !== undefined) ? Boolean(s.snow_fx) : false
     }
 
     readonly property string settingIntensity: {
