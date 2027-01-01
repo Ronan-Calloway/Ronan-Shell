@@ -209,14 +209,46 @@ Scope {
         return resolved
     }
 
+    function parseContainerWindow(appId) {
+        const low = String(appId || "").toLowerCase()
+        if (!low || low.indexOf(".") === -1) return null
+        const parts = low.split(".")
+        const tail = parts[parts.length - 1]
+        for (let i = 0; i < knownContainers.length; i++) {
+            if (tail === knownContainers[i] && parts.length >= 2) {
+                const rest = parts.slice(0, parts.length - 1)
+                return {
+                    container: tail,
+                    stripped: rest.join("."),
+                    app: rest[rest.length - 1]
+                }
+            }
+        }
+        return null
+    }
+
     function resolveEntry(appId) {
         if (!appId) return null
         const id = String(appId)
         if (entryIndex.byId[id]) return entryIndex.byId[id]
         const low = id.toLowerCase()
         const stripped = low.replace(/\.desktop$/i, "")
+        if (entryIndex.byKey[low]) return entryIndex.byKey[low]
+        if (entryIndex.byKey[stripped]) return entryIndex.byKey[stripped]
+
+        // Container-suffixed window IDs like "org.mozilla.firefox.opensuse" must
+        // resolve to "opensuse-firefox" rather than falling through to tail "opensuse".
+        const cw = parseContainerWindow(stripped)
+        if (cw) {
+            const contKey = cw.container + "-" + cw.app
+            const contFull = cw.container + "-" + cw.stripped
+            if (entryIndex.byKey[contFull]) return entryIndex.byKey[contFull]
+            if (entryIndex.byKey[contKey]) return entryIndex.byKey[contKey]
+            return null
+        }
+
         const shortId = stripped.indexOf(".") !== -1 ? stripped.split(".").pop() : stripped
-        return entryIndex.byKey[low] || entryIndex.byKey[stripped] || entryIndex.byKey[shortId] || null
+        return entryIndex.byKey[shortId] || null
     }
 
     function detectContainer(desktopId, rawExec) {
@@ -232,14 +264,19 @@ Scope {
     function buildDockItems(niriWindows) {
         const wins = Array.isArray(niriWindows) ? niriWindows : []
         const winByKey = ({})
+        const winContByKey = ({})
         for (let i = 0; i < wins.length; i++) {
             const w = wins[i]
             const aid = String(w.app_id || "").toLowerCase()
             if (!aid) continue
-            if (!winByKey[aid]) winByKey[aid] = []
+            if (!winByKey[aid]) {
+                winByKey[aid] = []
+                winContByKey[aid] = parseContainerWindow(aid)
+            }
             winByKey[aid].push(w)
         }
 
+        const aids = Object.keys(winByKey)
         const items = []
         const matched = ({})
 
@@ -255,14 +292,29 @@ Scope {
             const shortId = stripped.indexOf(".") !== -1 ? stripped.split(".").pop() : stripped
             const wm = entry ? String(entry.startupClass || "").toLowerCase() : ""
             const wmDash = wm.replace(/\s+/g, "-")
-            const cands = [base, stripped, shortId, wm, wmDash].filter(Boolean)
+
+            const exactCands = pinCont
+                ? [wm, wmDash, base, stripped + "." + pinCont].filter(Boolean)
+                : [base, stripped, shortId, wm, wmDash].filter(Boolean)
 
             const matchedWins = []
-            for (let c = 0; c < cands.length; c++) {
-                const k = cands[c]
-                if (winByKey[k] && !matched[k]) {
-                    matched[k] = true
-                    for (let j = 0; j < winByKey[k].length; j++) matchedWins.push(winByKey[k][j])
+            for (let c = 0; c < exactCands.length; c++) {
+                const k = exactCands[c]
+                if (!winByKey[k] || matched[k]) continue
+                if (!pinCont && winContByKey[k]) continue
+                matched[k] = true
+                for (let j = 0; j < winByKey[k].length; j++) matchedWins.push(winByKey[k][j])
+            }
+
+            if (pinCont) {
+                for (let a = 0; a < aids.length; a++) {
+                    const aid = aids[a]
+                    if (matched[aid]) continue
+                    const cw = winContByKey[aid]
+                    if (cw && cw.container === pinCont && (cw.app === shortId || cw.app === stripped || cw.stripped === stripped)) {
+                        matched[aid] = true
+                        for (let j = 0; j < winByKey[aid].length; j++) matchedWins.push(winByKey[aid][j])
+                    }
                 }
             }
 
@@ -280,11 +332,9 @@ Scope {
         }
 
         // 2. Unpinned running windows
-        const aids = Object.keys(winByKey)
         for (let i = 0; i < aids.length; i++) {
             const aid = aids[i]
-            const shortAid = aid.indexOf(".") !== -1 ? aid.split(".").pop() : aid
-            if (matched[aid] || matched[shortAid]) continue
+            if (matched[aid]) continue
             const wlist = winByKey[aid]
             const entry = resolveEntry(aid)
             const rawExec = entry ? cleanExec(entry.execString || "") : ""
@@ -298,7 +348,7 @@ Scope {
                 focused: wlist.some(w => Boolean(w.is_focused)),
                 win_id: Number(wlist[0].id || 0),
                 pinned: false,
-                container: ""
+                container: winContByKey[aid] ? winContByKey[aid].container : ""
             })
         }
 

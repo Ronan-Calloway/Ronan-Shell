@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>RonanDrake</title>
-  <link rel="icon" type="image/png" href="rayin-browser-logo.png" />
+  <link rel="icon" type="image/png" href="rayin-browser-favicon.png" />
   <style>
     :root {
       --bg-canvas: #08080b;
@@ -73,7 +73,6 @@
       width: 84px;
       height: 84px;
       object-fit: contain;
-      filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.55));
     }
 
     .brand-name {
@@ -117,7 +116,6 @@
       background-color: var(--bg-surface);
       border: 1px solid var(--border-subtle);
       border-radius: 12px;
-      transition: border-color 140ms var(--ease-out), background-color 140ms var(--ease-out);
     }
 
     .command-bar:hover {
@@ -148,7 +146,6 @@
       font-weight: 500;
       line-height: 1.2;
       cursor: pointer;
-      transition: border-color 140ms var(--ease-out), background-color 140ms var(--ease-out), transform 60ms var(--ease-out);
     }
 
     .engine-trigger:hover {
@@ -191,7 +188,6 @@
       border-radius: 12px;
       padding: 8px;
       gap: 6px;
-      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.78);
       z-index: 50;
     }
 
@@ -240,7 +236,6 @@
       font-size: 0.75rem;
       text-align: left;
       cursor: pointer;
-      transition: background-color 100ms var(--ease-out), color 100ms var(--ease-out);
     }
 
     .engine-option:hover,
@@ -279,7 +274,6 @@
       flex-shrink: 0;
       color: var(--text-muted);
       margin-left: 4px;
-      transition: color 140ms var(--ease-out);
     }
 
     .command-bar:focus-within .search-icon {
@@ -364,7 +358,6 @@
       text-decoration: none;
       font-size: 0.875rem;
       color: var(--text-secondary);
-      transition: color 120ms var(--ease-out), background-color 120ms var(--ease-out), transform 60ms var(--ease-out);
     }
 
     .dir-link:hover {
@@ -402,7 +395,6 @@
       object-fit: contain;
       flex-shrink: 0;
       opacity: 0.92;
-      transition: opacity 120ms var(--ease-out);
     }
 
     .dir-link:hover .dir-icon,
@@ -417,15 +409,12 @@
     .dir-arrow {
       opacity: 0;
       color: var(--accent);
-      transform: translateX(-3px);
-      transition: opacity 120ms var(--ease-out), transform 120ms var(--ease-out);
       flex-shrink: 0;
     }
 
     .dir-link:hover .dir-arrow,
     .dir-link:focus-visible .dir-arrow {
       opacity: 1;
-      transform: translateX(0);
     }
 
     /* ---- Quiet Footer & Collapsible Notes Drawer ---- */
@@ -457,7 +446,6 @@
       font-size: 0.75rem;
       font-weight: 500;
       cursor: pointer;
-      transition: border-color 140ms var(--ease-out), color 140ms var(--ease-out), background-color 140ms var(--ease-out), transform 60ms var(--ease-out);
     }
 
     .notes-toggle:hover {
@@ -538,7 +526,6 @@
       font-family: var(--font-mono);
       font-size: 0.75rem;
       cursor: pointer;
-      transition: border-color 140ms var(--ease-out), color 140ms var(--ease-out), transform 60ms var(--ease-out);
     }
 
     .btn-ghost:hover {
@@ -568,7 +555,6 @@
       font-size: 0.8125rem;
       line-height: 1.6;
       outline: none;
-      transition: border-color 140ms var(--ease-out);
     }
 
     .notes-input::placeholder {
@@ -620,7 +606,7 @@
     <!-- Header -->
     <header class="header">
       <div class="brand">
-        <img class="brand-mark" src="rayin-browser-logo.png" alt="RonanDrake emblem" width="84" height="84" />
+        <img class="brand-mark" src="rayin-browser-hero.png" alt="RonanDrake emblem" width="84" height="84" />
         <span class="brand-name">RonanDrake</span>
       </div>
       <div class="chrono" aria-live="off">
@@ -779,7 +765,7 @@
 
       const ENGINES = [
         { key: "brave", name: "Brave Search", alias: "@brave", url: "https://search.brave.com/search?q=", icon: "icons/brave.png" },
-        { key: "drake", name: "DrakeSeek", alias: "@drake", url: "http://127.0.0.1:8888/search?q=", icon: "rayin-browser-logo.png" },
+        { key: "drake", name: "DrakeSeek", alias: "@drake", url: "http://127.0.0.1:8888/search?q=", icon: "rayin-browser-favicon.png" },
         { key: "tor", name: "Ahmia (Tor)", alias: "@tor", url: "https://ahmia.fi/search/?q=", icon: "icons/tor.ico" },
         { key: "ddgonion", name: "DuckDuckGo Onion", alias: "@ddgonion", url: "https://duckduckgogg42xjoc72x3sjasowoarfbgcmvfimaftt6twagswzczad.onion/?q=", icon: "icons/ddgonion.png" },
         { key: "sp", name: "Startpage", alias: "@sp", url: "https://www.startpage.com/sp/search?query=", icon: "icons/sp.png" },
@@ -978,8 +964,27 @@
         clockTime.textContent = `${String(h).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")} ${ampm}`;
         clockDate.textContent = `${DAYS[now.getDay()]}, ${String(now.getDate()).padStart(2, "0")} ${MONTHS[now.getMonth()]}`;
       }
+      let clockTimer = null;
+      function scheduleClock() {
+        if (clockTimer) clearTimeout(clockTimer);
+        if (document.hidden) return;
+        const msToNextMin = 60000 - (Date.now() % 60000) + 50;
+        clockTimer = setTimeout(() => {
+          updateClock();
+          scheduleClock();
+        }, msToNextMin);
+      }
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) {
+          updateClock();
+          scheduleClock();
+        } else if (clockTimer) {
+          clearTimeout(clockTimer);
+          clockTimer = null;
+        }
+      });
       updateClock();
-      setInterval(updateClock, 1000);
+      scheduleClock();
 
       // Collapsible Scratchpad
       const notesToggle = document.getElementById("notesToggle");

@@ -4,7 +4,7 @@
 
 // --- UI & Font Customization ---
 user_pref("extensions.activeThemeID", "firefox-compact-dark@mozilla.org");
-user_pref("widget.gtk.native-context-menus", false);
+user_pref("widget.gtk.native-context-menus", true);
 user_pref("browser.theme.toolbar-theme", 0);
 user_pref("browser.theme.content-theme", 0);
 user_pref("ui.systemUsesDarkTheme", 1);
@@ -122,3 +122,12 @@ user_pref("security.cert_pinning.enforcement_level", 2);
 user_pref("network.auth.subresource-http-auth-allow", 1);
 user_pref("security.mixed_content.block_display_content", true);
 user_pref("browser.urlbar.trimURLs", false);
+
+// --- Lightweight UI, Wayland Drag Responsiveness & Battery Tuning (Session-Safe) ---
+user_pref("accessibility.force_disabled", 1);
+user_pref("browser.tabs.animate", false);
+user_pref("browser.tabs.hoverPreview.enabled", false);
+user_pref("toolkit.cosmeticAnimations.enabled", false);
+user_pref("ui.prefersReducedMotion", 1);
+user_pref("browser.sessionstore.interval", 60000);
+user_pref("browser.sessionstore.max_tabs_undo", 10);
