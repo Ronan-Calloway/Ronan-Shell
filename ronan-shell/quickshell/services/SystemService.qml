@@ -395,7 +395,7 @@ Scope {
             const colon = nLines[i].indexOf(":")
             if (colon < 0) continue
             const iface = nLines[i].slice(0, colon).trim()
-            if (!iface || iface === "lo" || iface.indexOf("docker") === 0 || iface.indexOf("veth") === 0 || iface.indexOf("br-") === 0) continue
+            if (!iface || iface === "lo" || iface.indexOf("docker") === 0 || iface.indexOf("veth") === 0 || iface.indexOf("br-") === 0 || iface.indexOf("tailscale") === 0 || iface.indexOf("tun") === 0 || iface.indexOf("wg") === 0) continue
             const vals = nLines[i].slice(colon + 1).trim().split(/\s+/)
             if (vals.length >= 9) {
                 rxSum += parseFloat(vals[0] || "0")
@@ -494,15 +494,15 @@ Scope {
         }
     }
 
-    // ---- Native XMLHttpRequest Weather (Open-Meteo / wttr.in JSON, ZERO Python!) ----
-    function fetchWeather() {
-        const xhr = new XMLHttpRequest()
-        xhr.timeout = 8000
-        xhr.onreadystatechange = function() {
-            if (xhr.readyState !== XMLHttpRequest.DONE) return
-            if (xhr.status === 200 && xhr.responseText) {
+    // ---- Async curl Weather (avoids Qt 6.12 QHttp2Stream segfault, ZERO Python!) ----
+    Process {
+        id: weatherProc
+        command: ["/usr/bin/curl", "-fsSL", "--max-time", "8", "https://wttr.in/?format=j1"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (!text || text.length === 0) return
                 try {
-                    const data = JSON.parse(xhr.responseText)
+                    const data = JSON.parse(text)
                     const cur = (data.current_condition && data.current_condition[0]) || null
                     const area = (data.nearest_area && data.nearest_area[0]) || null
                     if (cur) {
@@ -531,11 +531,93 @@ Scope {
                 } catch (e) {}
             }
         }
-        xhr.open("GET", "https://wttr.in/?format=j1")
-        xhr.send()
     }
 
-    // ---- Native JS LRC Parser + XMLHttpRequest LRCLIB Lyrics (ZERO Python!) ----
+    function fetchWeather() {
+        if (!weatherProc.running) weatherProc.running = true
+    }
+
+    // ---- Native JS LRC Parser + Async curl LRCLIB Lyrics (avoids Qt QHttp2Stream crash!) ----
+    property int _lyricsReqSeq: 0
+    property var _lyricsActive: null
+    property var _lyricsPending: null
+    property string _lyricsBuf: ""
+
+    function _finishLyricsObj(req, obj) {
+        let res = { ok: true, mode: "empty", cached: false, lines: [] }
+        if (obj && obj.syncedLyrics && String(obj.syncedLyrics).trim().length > 0) {
+            res = { ok: true, mode: "synced", cached: false, lines: parseLrc(obj.syncedLyrics) }
+        } else if (obj && obj.plainLyrics && String(obj.plainLyrics).trim().length > 0) {
+            const pl = String(obj.plainLyrics).split(/\r?\n/).map(s => ({ ts: -1.0, text: s.trim() || " " }))
+            res = { ok: true, mode: "plain", cached: false, lines: pl }
+        }
+        priv.lyricsCache[req.key] = res
+        if (req.reqId === root._lyricsReqSeq && req.callback) req.callback(res)
+    }
+
+    function _dispatchLyrics() {
+        if (lyricsProc.running || !root._lyricsPending) return
+        const next = root._lyricsPending
+        root._lyricsPending = null
+        root._lyricsActive = next
+        root._lyricsBuf = ""
+        lyricsProc.command = ["/usr/bin/curl", "-fsSL", "--max-time", "7", next.url]
+        lyricsProc.running = true
+    }
+
+    Process {
+        id: lyricsProc
+        stdout: StdioCollector {
+            onStreamFinished: root._lyricsBuf = text || ""
+        }
+        onExited: (exitCode) => {
+            const req = root._lyricsActive
+            root._lyricsActive = null
+            const body = root._lyricsBuf || ""
+            root._lyricsBuf = ""
+
+            // If a newer song request replaced this one, discard stale result and run it now.
+            if (root._lyricsPending) {
+                root._dispatchLyrics()
+                return
+            }
+            if (!req || req.reqId !== root._lyricsReqSeq) return
+
+            if (exitCode === 0 && body.length > 0) {
+                try {
+                    const parsed = JSON.parse(body)
+                    if (req.stage === "get") {
+                        if (parsed && (parsed.syncedLyrics || parsed.plainLyrics)) {
+                            root._finishLyricsObj(req, parsed)
+                            return
+                        }
+                    } else if (Array.isArray(parsed) && parsed.length > 0) {
+                        const best = parsed.find(x => x && x.syncedLyrics) || parsed[0]
+                        root._finishLyricsObj(req, best)
+                        return
+                    }
+                } catch (e) {}
+            }
+
+            if (req.stage === "get" && req.searchUrl) {
+                root._lyricsPending = {
+                    reqId: req.reqId,
+                    key: req.key,
+                    stage: "search",
+                    url: req.searchUrl,
+                    searchUrl: "",
+                    callback: req.callback
+                }
+                root._dispatchLyrics()
+                return
+            }
+
+            const emptyRes = { ok: true, mode: "empty", cached: false, lines: [] }
+            priv.lyricsCache[req.key] = emptyRes
+            if (req.callback) req.callback(emptyRes)
+        }
+    }
+
     function parseLrc(rawText) {
         const lines = []
         if (!rawText) return lines
@@ -596,61 +678,22 @@ Scope {
             .replace(/\s*[\(\[](?:official\s*(?:music\s*)?video|lyrics?|mv|audio|hd|4k|sped\s*up|nightcore|remastered)[^\)\]]*[\)\]]/gi, "")
             .trim() || cleanTitle
 
-        const finishFromObj = function(obj) {
-            let res = { ok: true, mode: "empty", cached: false, lines: [] }
-            if (obj && obj.syncedLyrics && String(obj.syncedLyrics).trim().length > 0) {
-                res = { ok: true, mode: "synced", cached: false, lines: parseLrc(obj.syncedLyrics) }
-            } else if (obj && obj.plainLyrics && String(obj.plainLyrics).trim().length > 0) {
-                const pl = String(obj.plainLyrics).split(/\r?\n/).map(s => ({ ts: -1.0, text: s.trim() || " " }))
-                res = { ok: true, mode: "plain", cached: false, lines: pl }
-            }
-            priv.lyricsCache[key] = res
-            if (callback) callback(res)
-        }
-
-        const runSearchFallback = function() {
-            const xhr2 = new XMLHttpRequest()
-            xhr2.timeout = 7000
-            xhr2.onreadystatechange = function() {
-                if (xhr2.readyState !== XMLHttpRequest.DONE) return
-                if (xhr2.status === 200 && xhr2.responseText) {
-                    try {
-                        const arr = JSON.parse(xhr2.responseText)
-                        if (Array.isArray(arr) && arr.length > 0) {
-                            const best = arr.find(x => x && x.syncedLyrics) || arr[0]
-                            finishFromObj(best)
-                            return
-                        }
-                    } catch (e) {}
-                }
-                const emptyRes = { ok: true, mode: "empty", cached: false, lines: [] }
-                priv.lyricsCache[key] = emptyRes
-                if (callback) callback(emptyRes)
-            }
-            const q = encodeURIComponent((cleanArtist ? (cleanArtist + " ") : "") + normTitle)
-            xhr2.open("GET", "https://lrclib.net/api/search?q=" + q)
-            xhr2.send()
-        }
-
-        const xhr = new XMLHttpRequest()
-        xhr.timeout = 6000
-        xhr.onreadystatechange = function() {
-            if (xhr.readyState !== XMLHttpRequest.DONE) return
-            if (xhr.status === 200 && xhr.responseText) {
-                try {
-                    const obj = JSON.parse(xhr.responseText)
-                    if (obj && (obj.syncedLyrics || obj.plainLyrics)) {
-                        finishFromObj(obj)
-                        return
-                    }
-                } catch (e) {}
-            }
-            runSearchFallback()
-        }
-        const url = "https://lrclib.net/api/get?track_name=" + encodeURIComponent(normTitle) +
+        const reqId = ++root._lyricsReqSeq
+        const getUrl = "https://lrclib.net/api/get?track_name=" + encodeURIComponent(normTitle) +
             (cleanArtist ? ("&artist_name=" + encodeURIComponent(cleanArtist)) : "")
-        xhr.open("GET", url)
-        xhr.send()
+        const searchUrl = "https://lrclib.net/api/search?q=" +
+            encodeURIComponent((cleanArtist ? (cleanArtist + " ") : "") + normTitle)
+
+        root._lyricsPending = {
+            reqId: reqId,
+            key: key,
+            stage: "get",
+            url: getUrl,
+            searchUrl: searchUrl,
+            callback: callback
+        }
+        if (lyricsProc.running) lyricsProc.running = false
+        else root._dispatchLyrics()
     }
 
     // ---- Timers ----

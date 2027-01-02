@@ -68,6 +68,14 @@ Scope {
         return m + ":" + (r < 10 ? "0" + r : String(r))
     }
 
+    function fmtNetShort(bps) {
+        const v = Math.max(0, Number(bps) || 0)
+        if (v >= 1073741824) return (v / 1073741824).toFixed(1) + "G/s"
+        if (v >= 1048576) return (v / 1048576).toFixed(1) + "M/s"
+        if (v >= 1024) return Math.round(v / 1024) + "K/s"
+        return Math.round(v) + "B/s"
+    }
+
     function progressBarStr(pos, len) {
         const width = 8
         if (!len || len <= 0) return "────────"
@@ -487,7 +495,7 @@ Scope {
                             visible: themeService.showSysmon
                             anchors.verticalCenter: parent.verticalCenter
                             text: "󰻠 " + systemService.cpuPct + "% 󰍛 " + systemService.ramPct + "%" +
-                                  (systemService.cpuTemp > 0 ? (" 󰔏 " + systemService.cpuTemp + "°") : "")
+                                  (systemService.cpuTemp > 0 ? (" 󰔏 " + systemService.cpuTemp + "°C") : "")
                             color: sysMa.containsMouse ? themeService.accent
                                 : (systemService.cpuTemp >= 82 ? themeService.red
                                 : (systemService.cpuTemp >= 70 ? themeService.accent : themeService.subtextHi))
@@ -555,13 +563,32 @@ Scope {
                             }
                         }
 
-                        // Native Networking (Wi-Fi / Wired icon only — no SSID text)
-                        Text {
+                        // Native Networking (Wi-Fi / Wired icon + live speed — no SSID text)
+                        Item {
                             anchors.verticalCenter: parent.verticalCenter
-                            text: systemService.networkIcon
-                            color: netMa.containsMouse ? themeService.accent
-                                : (systemService.networkOnline ? themeService.green : themeService.red)
-                            font.family: themeService.fontMono; font.pixelSize: 12; font.weight: Font.DemiBold
+                            implicitWidth: netInnerRow.implicitWidth
+                            implicitHeight: netInnerRow.implicitHeight
+
+                            Row {
+                                id: netInnerRow
+                                anchors.centerIn: parent
+                                spacing: 5
+                                Text {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: systemService.networkIcon
+                                    color: netMa.containsMouse ? themeService.accent
+                                        : (systemService.networkOnline ? themeService.green : themeService.red)
+                                    font.family: themeService.fontMono; font.pixelSize: 12; font.weight: Font.DemiBold
+                                }
+                                Text {
+                                    visible: systemService.networkOnline
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: "↓" + root.fmtNetShort(systemService.rxBytesPerSec) +
+                                          " ↑" + root.fmtNetShort(systemService.txBytesPerSec)
+                                    color: netMa.containsMouse ? themeService.accent : themeService.subtextHi
+                                    font.family: themeService.fontMono; font.pixelSize: 10; font.weight: Font.DemiBold
+                                }
+                            }
                             MouseArea {
                                 id: netMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                                 onClicked: root.triggerBarPopup("wifi")
